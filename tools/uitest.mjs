@@ -1958,12 +1958,12 @@ const boardPixel = (page, x, y) =>
     res([...cv.getContext('2d').getImageData(x * k, y * k, 1, 1).data].slice(0, 3).join());
   }))), [x, y]);
 
-await test('themes: the 🎨 menu lists Space alone, and test-mono only when asked for', async (open) => {
+await test('themes: the 🎨 menu lists Space and Steampunk, and test-mono only when asked for', async (open) => {
   const { page, errors } = await open(board('first-take'));
   await page.click('#theme-btn');
   let t = await themeState(page);
   expect(t.body.join() === 'theme-space', `default theme is ${t.body}`);
-  expect(t.menu.join() === 'space*', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space*,steampunk', `menu lists ${t.menu}`);
   expect(await page.evaluate(() => document.activeElement?.dataset.theme) === 'space', 'the checked item is not focused');
   await page.keyboard.press('Escape');
   expect(await page.locator('#theme-menu').isHidden(), 'Esc did not close the menu');
@@ -1973,7 +1973,7 @@ await test('themes: the 🎨 menu lists Space alone, and test-mono only when ask
   await p2.page.click('#theme-btn');
   t = await themeState(p2.page);
   expect(t.body.join() === 'theme-test-mono', `?theme=test-mono gave ${t.body}`);
-  expect(t.menu.join() === 'space,test-mono*', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space,steampunk,test-mono*', `menu lists ${t.menu}`);
   expect(t.stored === null, '?theme should not be remembered by itself');
   const p3 = await open(`${board('first-take')}&theme=nope`);
   expect((await themeState(p3.page)).body.join() === 'theme-space', 'an unknown ?theme did not fall back to Space');
@@ -2036,11 +2036,102 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   const first = () => page.evaluate(() => document.querySelector('#select-grid img').src);
   const before = await first();
   await page.locator('#theme-btn-picker').tap();
-  expect((await themeState(page)).menu.join() === 'space,test-mono*', 'the menu did not open from the picker');
+  expect((await themeState(page)).menu.join() === 'space,steampunk,test-mono*', 'the menu did not open from the picker');
   await page.locator('#theme-menu [data-theme="space"]').tap();
   expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
   expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');
   expect((await first()) !== before, 'the picker thumbnails were not redrawn');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('steampunk: every board renders built, mid-run and solved with no page errors', async (open) => {
+  const { page, errors } = await open(`${board('first-take')}&theme=steampunk`);
+  const bad = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const spread = () => {
+      const cv = document.getElementById('board');
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let lo = 255;
+      let hi = 0;
+      for (let i = 0; i < d.length; i += 4 * 97) {
+        const v = d[i] + d[i + 1] + d[i + 2];
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      return hi - lo;
+    };
+    const out = [];
+    for (let i = 0; i < g.LEVELS.length; i++) {
+      g.loadLevel(i);
+      const sol = g.state.level.solution;
+      sol.forEach((take, k) => {
+        g.place(take);
+        if (k < sol.length - 1) {
+          g.run();
+          g.finish();
+          g.keep();
+        }
+      });
+      await frame();
+      if (spread() < 200) out.push(`${g.LEVELS[i].id} build looks blank`);
+      g.run();
+      g.state.paused = true;
+      g.state.tick = Math.floor(g.state.rec.ticks * 0.6);
+      await frame();
+      g.finish();
+      await frame();
+      if (!g.state.rec.success) out.push(`${g.LEVELS[i].id} golden did not solve`);
+    }
+    return out;
+  });
+  expect(await page.evaluate(() => game.theme()) === 'steampunk', 'steampunk is not active');
+  expect(bad.length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('steampunk: every part in every state, the picker, the editor and a phone render with no page errors', async (open) => {
+  const { page, errors } = await open(`${board('billiards')}&theme=steampunk`);
+  await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const types = ['plank', 'long', 'seesaw', 'trampoline', 'conveyor', 'bumper'];
+    g.state.level = { ...g.state.level, takes: 3, tray: Object.fromEntries(types.map((t) => [t, 9])) };
+    g.place(types.map((type, i) => ({ type, x: 90 + i * 125, y: 470, angle: -10 })));
+    g.run();
+    g.finish();
+    g.keep();
+    g.place(types.map((type, i) => ({ type, x: 90 + i * 125, y: 400, angle: 0 })));
+    g.state.selected = g.state.current[0];
+    g.state.held = { part: g.state.current[1] };
+    await frame();
+    g.state.held = null;
+    g.run();
+    await frame();
+  });
+  expect((await page.evaluate(() => document.querySelectorAll('#tray img').length)) === 6, 'a tray icon is missing');
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Palatino')), 'the page is not in the serif font');
+  await page.evaluate(() => game.openSelect());
+  await page.click('#make-board');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.body.classList.contains('editing')), 'the editor did not open');
+  const phone = await open('?theme=steampunk', null, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await phone.page.waitForTimeout(300);
+  expect(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the phone page overflows sideways');
+  expect(errors.length + phone.errors.length === 0, [...errors, ...phone.errors].join('; '));
+});
+
+await test('steampunk: picking it from the 🎨 menu restyles the page and redraws the board', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const space = await boardPixel(page, 5, 5);
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#run')).backgroundImage);
+  const spaceBg = await bg();
+  await page.click('#theme-btn');
+  await page.click('#theme-menu [data-theme="steampunk"]');
+  const t = await themeState(page);
+  expect(t.body.join() === 'theme-steampunk' && t.stored === 'steampunk', `after picking Steampunk: ${JSON.stringify(t)}`);
+  expect((await boardPixel(page, 5, 5)) !== space, 'the board did not redraw');
+  expect((await bg()) !== spaceBg, 'the Run button did not turn brass');
   expect(errors.length === 0, errors.join('; '));
 });
 

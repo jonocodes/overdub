@@ -12,7 +12,7 @@ const lastKey = {};
  * Paints a static layer through an offscreen cache once the same layer is asked for twice in a row at one scale.
  * While the scale keeps changing (the encore zoom) it stretches the cache it already has.
  */
-function layer(c, kind, key, paint) {
+export function layer(c, kind, key, paint) {
   const m = c.getTransform();
   const s = Math.hypot(m.a, m.b);
   const k = `${kind}|${s}|${key}`;
@@ -37,7 +37,7 @@ function layer(c, kind, key, paint) {
   c.drawImage(img, 0, 0, W, H);
 }
 
-function lightCentre(lv) {
+export function lightCentre(lv) {
   const g = lv.goal;
   const mx = (lv.spout.x + g.x + g.w / 2) / 2;
   const my = (lv.spout.y + g.y + g.h / 2) / 2;
