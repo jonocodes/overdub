@@ -167,7 +167,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract to /tmp/bs, integrate.py with the full order (25 boards + new), add STEPS, move extracted files to /tmp/bs/old.
+- Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract each to /tmp/bs/<id>.level.js/.steps.js and run `just addboard <level> <steps> <after id>` (it won't overwrite existing boards).
 - Queue 11: fresh-eyes review running; fix its confirmed findings when it lands.
 
 ## Next (in priority order)
@@ -299,3 +299,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Combo boards (3-agent workflow): Brittle (16; glass + scaffolding: ghost 1 rides the vanished bridge and breaks the pane from behind while you wait in front; key 154, diff 2), Jet Stream (19; follow ghost 1 through the portal later, once it's on A and the jet blows; key 128, diff 3), Relay Race (22; 3 takes: ghost 1 powers the chimney fan, ghost 2 slams the seesaw that launches you into it; key 126, diff 4). All cheese lines 0; 25 boards, 50 recordings match. Integrate tip: integrate.py overwrites by id, so extracted files go to /tmp/bs/old after use.
   - Machine story: `machineStory()` on the solved card lists per ghost, in time order (up to 3 facts): longest plate hold ≥0.3 s (from its recording vs plate rects, cut at the mute), first seesaw slam, first knock, first glass touch, mute; plus when the glass broke. Only on boards with ghosts.
   - Living title: the picker's OVERDUB letters are spans; each attract-run hit (`pulseTitle`) flashes the letter above its x in that take's colour with a glow and small lift (no lift under reduced motion).
+  - `tools/addboard.mjs` (`just addboard`) replaces the /tmp integrate script: inserts a level object after a named board and its STEPS after that board's, refusing existing ids.
