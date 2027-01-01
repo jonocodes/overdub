@@ -147,9 +147,8 @@ function finishRun(allowEncore = true) {
       [
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
-      stars < 3 ? ['↺ Retry take', redoTake] : null,
-      ['🔗 Share', showShare],
-      last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
+      stars < 3 ? ['↺ Retry', redoTake] : null,
+      last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true],
     ]);
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
@@ -405,6 +404,7 @@ window.addEventListener('keyup', (e) => {
   if (e.key === 'f' || e.key === 'F') state.fast = false;
 });
 window.addEventListener('blur', () => (state.fast = false));
+window.addEventListener('resize', () => $('card').hidden || placeCard());
 
 const guard = (fn) => () => state.demo || fn();
 $('run').onclick = guard(runCurrent);
@@ -572,6 +572,21 @@ function showCard(html, buttons) {
     $('card-buttons').append(b);
   }
   $('card').hidden = false;
+  placeCard();
+}
+
+/** Puts the card in the canvas corner farthest from where the live marble ended. */
+function placeCard() {
+  const card = $('card');
+  const f = state.rec?.frames;
+  const fx = f ? f[f.length - 2] : W / 2;
+  const fy = f ? f[f.length - 1] : H / 2;
+  const margin = 12;
+  const maxLeft = canvas.offsetWidth - card.offsetWidth - margin;
+  const left = fx < W / 2 ? maxLeft : margin;
+  const top = fy > H / 2 ? margin : canvas.offsetHeight - card.offsetHeight - margin;
+  card.style.left = `${canvas.offsetLeft + Math.max(margin, Math.min(maxLeft, left))}px`;
+  card.style.top = `${canvas.offsetTop + top}px`;
 }
 
 function hideCard() {
