@@ -928,6 +928,23 @@ function drawTrail(c, rec, upto, color, alpha = 1, dashed = false) {
   c.globalAlpha = 1;
 }
 
+function drawAfterimages(c, rec, t, color) {
+  const [x0, y0] = recPos(rec, t);
+  for (let k = 4; k >= 1; k--) {
+    const tt = t - k * 5;
+    if (tt < 0) continue;
+    const [x, y] = recPos(rec, tt);
+    if (Math.hypot(x - x0, y - y0) < 4 || Math.hypot(x - x0, y - y0) > JUMP * k * 5) continue;
+    c.globalAlpha = 0.28 * (1 - k / 5);
+    c.strokeStyle = color;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(x, y, R * (1 - k * 0.06), 0, Math.PI * 2);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
 function drawComet(c, rec, t) {
   const n = Math.min(t, rec.ticks - 1);
   const len = 36;
@@ -1048,6 +1065,7 @@ function drawScene() {
     drawTrail(ctx, take.rec, t, TAKE_COLORS[i], 0.35);
     const [x, y] = recPos(take.rec, t);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
+    if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
     drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed');
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
   });
