@@ -196,6 +196,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Full-screen play on phones** (3,4,3,4 = 14): a ⛶ button in landscape that requests fullscreen so the browser bar stops eating the board.
 - [ ] **Theme crossfade** (2,3,4,3 = 12): switching themes dissolves the old look into the new over 300 ms instead of snapping.
 
+### Queue 17 (scored 2027-01-01 evening, while Tape-reverse is in review: fun, fits the brief, looks cool, cheapness)
+
+- [x] **Animated demo in the README** (2,4,5,4 = 15): the public repo shows stills only; a short looping GIF of Quartet's final take (four ghosts and you) says "loop pedal" in three seconds. A tool records it with Playwright and encodes it with ffmpeg, so it can be re-rendered.
+- [ ] **Colour-blind check** (2,4,2,4 = 12): a tool that simulates deuteranopia/protanopia/tritanopia on each theme's take colours and fails if two takes become hard to tell apart (the shapes already help; this guards the colours).
+- [ ] **Board spotlight in the picker** (3,3,3,4 = 13): the picker's top card shows one unsolved board with its machine replaying, so a returning player has a next step.
+- [ ] **Theme-aware loading splash** (2,2,4,3 = 11): the first paint shows the theme's backdrop and the icon instead of a blank page while modules load.
+- [ ] **Ghost count in the share card** (2,3,2,5 = 12): the solved card's share text says how many ghosts your machine used.
+
 ## Archive tags
 
 - `archive/hold-pad-wip`: an unfinished Hold pad (freeze a ghost mid-flight) with sim, render and codec but no board. Cancelled when new levels were ruled out.
@@ -481,3 +489,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Full-screen play on phones: a ⛶ header button on landscape touch screens (hidden where `document.fullscreenEnabled` is false, on desktop, in portrait and in an installed app) toggles `requestFullscreen`, with `aria-pressed` kept in step. Found and fixed on the way: at 667×375 (iPhone SE sideways) the page laid out ~90px too wide in every theme (Studio also at 740 and, with ⛶, 844), so the phone zoomed out. Now under 800px landscape the title and board number hide, and Boards shows as ▦ on all landscape phones. A uitest checks 667 and 844 in all four themes, toggles full screen, and that ⛶ stays hidden on desktop and portrait.
   - Phone haptics: `fx.buzz()` wraps `navigator.vibrate`, with a gate the game sets (sound on, playing, not the picker's attract loop, not the encore, not paused, page visible) and reduced motion respected. `kick()` buzzes in step with the screen shake (4 ms per unit), a ghost arming buzzes 18 ms, and the goal plays 30-60-30-60-60. A uitest stubs `navigator.vibrate` and checks arm and goal buzzes, silence when muted and behind the picker.
   - Fix-up: the crossfade commit reached main with four theme uitests red. They read the page straight after clicking a menu item, but a view transition swaps the theme a frame later. They now wait through a `themed(page, id)` helper. The slip: a `just check | grep | tail && …` chain carried on past the failure, so checks are now run with the exit code captured on its own (`just check > log; rc=$?`).
+  - Animated demo: `just demo-gif` plays Quartet's earlier golden takes, records the final take (four ghosts and the live marble to the goal) through a CDP screencast, and encodes a 480px looping GIF cropped to the board (~5 s, ~1.9 MB) that now heads the README. The encore is skipped and recording starts after the keep sweep settles. Playwright's own video recorder needs a bundled ffmpeg that isn't there, so the tool finds a working ffmpeg itself (`$FFMPEG`, `PATH`, then the Nix store).

@@ -31,6 +31,10 @@ contact theme="":
 readme-shots:
     node tools/readme-shots.mjs http://127.0.0.1:{{port}}/
 
+# The README animation docs/demo.gif (needs `just serve` and ffmpeg)
+demo-gif:
+    node tools/demo-gif.mjs http://127.0.0.1:{{port}}/
+
 # Render the app icon PNGs and the link-preview card from src/icons/icon.svg (needs `just serve`)
 icons:
     node tools/icons.mjs http://127.0.0.1:{{port}}/
