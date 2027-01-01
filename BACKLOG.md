@@ -408,3 +408,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - uitest asserts the board id after load.
       - The picker ✓ sits outside the ellipsis, and the difficulty dots sit above the hover run.
     - Fresh-eyes review 3 is done.
+  - Jono: Poster and Clip are overkill, so both are removed (the card buttons, `drawPoster`/`savePoster`, the recordClip flow, the clip encore caption, the audio MediaStreamDestination tap, their uitests and README paragraphs). The old code is in git history before this commit.

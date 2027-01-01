@@ -24,11 +24,7 @@ After three misses on a board, the miss card offers **💡 Nudge**: a glow near 
 
 Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
-**🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
-
 **🔍 Other ways** on a built-in board's solved card plays up to four other finishes the solver found (`src/gallery.js`), one after another, then **Back to mine** returns to your machine. Watching them doesn't touch your saved best.
-
-**🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
 **🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one. If the rebuilt machine reaches the goal, the board offers **▶ Watch it run**. It replays their takes with captions, doesn't count as your solve, and then lets you build your own or start from theirs.
 

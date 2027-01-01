@@ -829,21 +829,6 @@ await test('the solved card shows the time, the best and the maker time', async 
   expect(!second.includes('Solved') || /best \d|new best/.test(second), second);
 });
 
-await test('🎞 Clip records the winning run and its encore and downloads a webm', async (open) => {
-  const { page, errors } = await open(board('catapult'));
-  await playGolden(page);
-  await page.waitForFunction(() => game.state.encore, null, { timeout: 30000 });
-  await page.keyboard.press('Escape');
-  const clip = page.locator('#card-buttons button', { hasText: 'Clip' });
-  expect(await clip.count() === 1, 'no Clip button');
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 45000 }), clip.click()]);
-  expect(download.suggestedFilename() === 'overdub-catapult.webm', download.suggestedFilename());
-  const path = await download.path();
-  const { statSync } = await import('node:fs');
-  expect(statSync(path).size > 20000, `clip is ${statSync(path).size} bytes`);
-  expect(errors.length === 0, errors.join('; '));
-});
-
 // ---------- editor pieces: scaffolding, fans, belts, seesaws ----------
 
 const FAN_RELAY = {
@@ -987,21 +972,6 @@ await test('editor: a seesaw that cuts through a wall blocks Test and says why',
   await m.drag([400, 408], [200, 408]);
   await page.click('#ed-test');
   expect(await page.evaluate(() => !game.editor.active && game.state.level.seesaws[0].x === 200), 'moving the seesaw clear did not allow Test');
-  expect(errors.length === 0, errors.join('; '));
-});
-
-await test('🖼 Poster saves a PNG of the whole machine', async (open) => {
-  const { page, errors } = await open(board('relay'));
-  await playGolden(page);
-  await page.waitForFunction(() => game.state.encore || document.querySelector('#card-buttons')?.textContent.includes('Poster'), null, { timeout: 60000 });
-  if (await page.evaluate(() => !!game.state.encore)) await page.keyboard.press('Escape');
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.locator('#card-buttons button', { hasText: 'Poster' }).click()]);
-  expect(download.suggestedFilename() === 'overdub-relay.png', download.suggestedFilename());
-  const { readFileSync, copyFileSync } = await import('node:fs');
-  const png = readFileSync(await download.path());
-  copyFileSync(await download.path(), '/tmp/overdub-poster.png');
-  expect(png.readUInt32BE(0) === 0x89504e47, 'not a PNG');
-  expect(png.readUInt32BE(16) === 1600 && png.readUInt32BE(20) === 1368, `size ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
   expect(errors.length === 0, errors.join('; '));
 });
 
