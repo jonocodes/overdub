@@ -12,7 +12,7 @@ const only = args[0];
 const browser = await chromium.launch({ executablePath: chrome });
 
 async function open(path, init) {
-  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 } });
+  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 }, acceptDownloads: true });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
@@ -555,6 +555,21 @@ await test('the solved card shows the time, the best and the maker time', async 
   await page.evaluate(() => { game.loadLevel(0); game.place([{ type: 'plank', x: 300, y: 250, angle: 15 }]); game.run(); game.finish(); });
   const second = await cardText(page);
   expect(!second.includes('Solved') || /best \d|new best/.test(second), second);
+});
+
+await test('🎞 Clip records the winning run and its encore and downloads a webm', async (open) => {
+  const { page, errors } = await open(board('catapult'));
+  await playGolden(page);
+  await page.waitForFunction(() => game.state.encore, null, { timeout: 30000 });
+  await page.keyboard.press('Escape');
+  const clip = page.locator('#card-buttons button', { hasText: 'Clip' });
+  expect(await clip.count() === 1, 'no Clip button');
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 45000 }), clip.click()]);
+  expect(download.suggestedFilename() === 'overdub-catapult.webm', download.suggestedFilename());
+  const path = await download.path();
+  const { statSync } = await import('node:fs');
+  expect(statSync(path).size > 20000, `clip is ${statSync(path).size} bytes`);
+  expect(errors.length === 0, errors.join('; '));
 });
 
 await browser.close();

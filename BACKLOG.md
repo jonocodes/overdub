@@ -119,7 +119,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 6 (scored 2027-01-01 02:05)
 
 - [ ] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
-- [ ] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
+- [x] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
 - [ ] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
 - [ ] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
 
@@ -241,3 +241,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Editor review fixes (rebased on main): cancelling a drag restores the board (it used to leave a stale verified solution), `#edit` in the URL while editing and links dropped from the URL once you leave them, one undo step per rename, Enter/Space/M work in the editor, the share card closes on Esc or an edit, Test's par matches the link's, a link whose solution failed can't be re-shared, Clear and Remix ask before replacing a built board, a warning when a draft solves with no parts. Follow-ups: scaffolding and fans in the palette.
   - Tick medals: solved card shows ⏱ time, new best / best, and the maker's (golden) time; best time saved in `overdub.best[id].time`.
   - Hold the Door: no-parts band (y 200–470) so take 2 has to catch the marble above take 1's plank. take 1 -> A 181→106, take 2 2419→335, cheese 0.
+  - 🎞 Clip: records replay + encore (with game audio via a MediaStreamDestination tap) to `overdub-<board>.webm`; checked with ffprobe (vp9+opus, 800×600, ~9.5 s on Catapult) and frame grabs.

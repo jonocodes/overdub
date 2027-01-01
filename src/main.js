@@ -109,6 +109,7 @@ function takesLeft() {
 }
 
 function toBuild() {
+  cancelClip();
   state.encore = null;
   state.mode = 'build';
   state.rec = null;
@@ -178,6 +179,7 @@ function recordSolve() {
 function finishRun(allowEncore = true) {
   state.mode = 'result';
   recordSolve();
+  if (state.clip && clipNext()) return;
   if (state.rec.success && allowEncore && !state.rec.scripted && !state.rec.encored && startEncore()) return;
   if (state.rec.success) {
     const lv = state.level;
@@ -189,6 +191,7 @@ function finishRun(allowEncore = true) {
       [
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
+      clipSupported() ? ['🎞 Clip', recordClip] : null,
       stars < 3 ? ['↺ Retry', redoTake] : null,
       ...(state.custom ? state.custom.buttons() : [last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true]]),
     ]);
@@ -1390,7 +1393,7 @@ function draw() {
     ctx.globalAlpha = k;
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 13px system-ui';
-    ctx.fillText('🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
+    ctx.fillText(state.clip ? `OVERDUB  ·  ${state.level.name}  ·  ¼ speed` : '🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
     ctx.globalAlpha = 1;
   }
 }
@@ -1566,6 +1569,8 @@ const audio = {
     limiter.threshold.value = -10;
     limiter.ratio.value = 8;
     limiter.connect(c.destination);
+    this.tap = c.createMediaStreamDestination();
+    limiter.connect(this.tap);
     this.out.connect(limiter);
     this.out.connect(verb).connect(wet).connect(limiter);
   },
@@ -1724,6 +1729,56 @@ function endEncore() {
   state.encore = null;
   state.tick = state.rec.ticks - 1;
   finishRun(false);
+}
+
+// ---------- clips ----------
+
+const CLIP_TYPE = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => window.MediaRecorder?.isTypeSupported(t));
+
+function clipSupported() {
+  return !!(CLIP_TYPE && canvas.captureStream);
+}
+
+/** Records the winning take replayed in full, then its encore, and downloads it as a .webm. */
+function recordClip() {
+  const stream = canvas.captureStream(60);
+  for (const track of audio.tap?.stream.getAudioTracks() || []) stream.addTrack(track);
+  const recorder = new MediaRecorder(stream, { mimeType: CLIP_TYPE, videoBitsPerSecond: 6e6 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+    a.download = `overdub-${state.custom ? 'custom' : state.level.id}.webm`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    notify('Clip saved.');
+  };
+  state.clip = { recorder, stage: 'run' };
+  clearFx();
+  recorder.start();
+  replay();
+  notify('Recording a clip…');
+}
+
+function cancelClip() {
+  if (!state.clip) return;
+  state.clip.recorder.onstop = null;
+  state.clip.recorder.stop();
+  state.clip = null;
+}
+
+/** Advances the clip after a run ends; true while the clip still needs the screen. */
+function clipNext() {
+  const clip = state.clip;
+  if (clip.stage === 'run' && decisiveMoment(state.rec)) {
+    clip.stage = 'encore';
+    startEncore();
+    return true;
+  }
+  state.clip = null;
+  setTimeout(() => clip.recorder.state === 'recording' && clip.recorder.stop(), 700);
+  return false;
 }
 
 // ---------- timeline ----------
