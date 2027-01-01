@@ -77,6 +77,16 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Share link.** Encode the board plus the parts of each take into the URL hash, and load from it.
 - [x] **Firefox determinism check.** `tools/determinism.mjs` (part of `just check`): Firefox differed on 15 of 20 recordings until the sim stopped using `Math.hypot/sin/cos`; now bit-identical.
 
+### Queue 2 (scored 2026-12-31 night: fun, fits ghosts, looks cool, cheapness; each 1–5)
+
+- [ ] **Ghost afterimages** (3,5,4,5 = 17). Solid ghosts leave short fading echoes of themselves, so ghosts read as "recordings".
+- [ ] **Encore** (4,5,5,3 = 17). On a solve, replay the winning run in slow motion around the decisive ghost moment, with all takes' trails lit up. A "the machine works" payoff.
+- [ ] **More boards** (5,5,3,3 = 16): Counterweight (a resting ghost pins a seesaw), a conveyor + ghost board, a glass pane that needs 3 marbles over 3 takes, a portal + ghost-hit board.
+- [ ] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
+- [ ] **First-run coach** (4,4,3,3 = 14). On First Take, a pulsing arrow from the tray to a good spot, then to Run. On Hold the Door, a callout when the first take ends: "Keep it. It becomes a ghost."
+- [ ] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
+- [ ] **Level editor** (5,4,3,1 = 13). Walls, plates, gates, goal, spout and tray; share custom boards as links.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
