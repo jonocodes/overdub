@@ -96,6 +96,7 @@ Under each run an ambient bed drones on the board's root and fifth. Each ghost t
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
+| `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating and malicious `#custom/` links. `just check` runs it. |
 
 ## Designing a board

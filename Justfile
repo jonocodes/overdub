@@ -36,3 +36,7 @@ determinism:
 # Difficulty audit: solution counts for each board's key step and cheese lines, one worker thread per core
 audit level="all" tuning="{}":
     node tools/audit.mjs {{level}} '{{tuning}}'
+
+# Add a designed board and its audit steps after an existing board, e.g. `just addboard /tmp/x.level.js /tmp/x.steps.js wormhole`
+addboard level steps after:
+    node tools/addboard.mjs {{level}} {{steps}} {{after}}
