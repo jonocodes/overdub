@@ -75,7 +75,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Timeline scrubber.** A slider under the board during and after a run to scrub ticks, with markers where a ghost arms and where ghosts hit things.
 - [x] **Sound pass.** Softer tones, a pitch-snapped scale per board, subtle reverb, a mute toggle in the UI.
 - [x] **Share link.** Encode the board plus the parts of each take into the URL hash, and load from it.
-- [ ] **Firefox determinism check.** Run `tools/shots.mjs` in Firefox if Playwright has it in the nix store, and compare recording hashes.
+- [x] **Firefox determinism check.** `tools/determinism.mjs` (part of `just check`): Firefox differed on 15 of 20 recordings until the sim stopped using `Math.hypot/sin/cos`; now bit-identical.
 
 ## Idea pool (unscored)
 
@@ -104,7 +104,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Bigger touch targets.
   - A check on real phones through `http://lute:8123`.
 - **Art pass.** Proper part icons and materials. The current icons are drawn by the board renderer.
-- **Cross-browser determinism.** Golden solutions are only checked in Chromium. Seesaw trig could differ in Firefox or WebKit. Either add Firefox to `tools/shots.mjs` or use lookup-table trig.
 - More parts from BRAINSTORM.md: the Tally glass pane (breaks after touches from N different takes), and Sustain / Mute pads that freeze or erase a ghost.
 - A timeline scrubber with divergence markers, and shareable solution URLs.
 
@@ -161,3 +160,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Test that every golden solution survives 10px nudges (catches lucky solutions like the first Wormhole).
   - Sound pass: per-board scales, reverb, softer tones, mute button.
   - Share links; status line reserves two lines so the board doesn't jump.
+  - Cross-browser determinism: own hypot/sin/cos from IEEE-exact ops; Node, Chromium and Firefox recordings now match bit for bit. Billiards' star moved to (200,120) because its old star solution was too fragile to survive a 1e-12 trig change.

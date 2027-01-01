@@ -9,7 +9,7 @@ This is a hobby project for the browser only, with no build step and no dependen
 ```sh
 just serve   # http://127.0.0.1:8123
 just test    # node --test
-just check   # tests, then play every board's golden solution in Chromium (needs `just serve`)
+just check   # tests, golden solutions in Chromium, and cross-browser recording hashes (needs `just serve`)
 ```
 
 The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`.
@@ -54,6 +54,7 @@ Each solved board earns up to three stars: one for reaching the goal, one for us
 | `test/` | Golden solutions, determinism and the ghost-rule invariants. |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
 | `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
+| `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, takes screenshots and reports page errors. It uses the Nix-store Chromium. |
 

@@ -19,9 +19,14 @@ solve level type prior="[]" goal="success":
 shots out="shots":
     node tools/shots.mjs http://127.0.0.1:{{port}}/ {{out}}
 
-# Unit tests, then play every board's golden solution in Chromium (needs `just serve`)
+# Unit tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
 check: test
     node tools/shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-shots
+    node tools/determinism.mjs http://127.0.0.1:{{port}}/
+
+# Compare recording hashes across Node, Chromium and Firefox (needs `just serve`)
+determinism:
+    node tools/determinism.mjs http://127.0.0.1:{{port}}/
 
 # Difficulty audit: solution counts for each board's key step (slow: ~30 s per line)
 audit level="all" tuning="{}":

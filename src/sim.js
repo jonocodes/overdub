@@ -7,6 +7,23 @@ export const WALL_H = 4;
 export const PLANK_H = 4;
 export const MAX_TICKS = 120 * 14;
 
+// Built from + - * / and sqrt only, which IEEE 754 rounds identically in every JS engine,
+// so recordings match across browsers (Math.hypot/sin/cos differ in the last bit).
+const PI = 3.141592653589793;
+export function hypot(x, y) {
+  return Math.sqrt(x * x + y * y);
+}
+export function sin(x) {
+  x -= 2 * PI * Math.round(x / (2 * PI));
+  if (x > PI / 2) x = PI - x;
+  else if (x < -PI / 2) x = -PI - x;
+  const q = x * x;
+  return x * (1 - (q / 6) * (1 - (q / 20) * (1 - (q / 42) * (1 - (q / 72) * (1 - (q / 110) * (1 - (q / 156) * (1 - q / 210)))))));
+}
+export function cos(x) {
+  return sin(x + PI / 2);
+}
+
 /** Feel constants, exported so tools/audit.mjs can try alternatives. */
 export const TUNING = {
   wallBounce: 0.3,
@@ -43,8 +60,8 @@ export const PART_TYPES = {
 export function partSegment(p) {
   const a = (p.angle * Math.PI) / 180;
   const [left, right] = PART_TYPES[p.type].seesaw ? seesawArms(p) : [PART_TYPES[p.type].len / 2, PART_TYPES[p.type].len / 2];
-  const c = Math.cos(a);
-  const n = Math.sin(a);
+  const c = cos(a);
+  const n = sin(a);
   return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: PLANK_H, bounce: PART_TYPES[p.type].bounce, belt: PART_TYPES[p.type].belt };
 }
 
@@ -68,14 +85,14 @@ function closestOnSeg(px, py, s) {
 
 export function segDistance(px, py, s) {
   const [cx, cy] = closestOnSeg(px, py, s);
-  return Math.hypot(px - cx, py - cy);
+  return hypot(px - cx, py - cy);
 }
 
 function collideSeg(b, s) {
   const [cx, cy] = closestOnSeg(b.x, b.y, s);
   let nx = b.x - cx;
   let ny = b.y - cy;
-  const d = Math.hypot(nx, ny);
+  const d = hypot(nx, ny);
   const min = R + s.h;
   if (d >= min || d === 0) return 0;
   nx /= d;
@@ -90,7 +107,7 @@ function collideSeg(b, s) {
   b.vy -= (1 + e) * vn * ny;
   b.vx *= TUNING.slideKeep;
   b.vy *= TUNING.slideKeep;
-  const sp = Math.hypot(b.vx, b.vy);
+  const sp = hypot(b.vx, b.vy);
   const k = sp > 0 ? Math.max(0, 1 - (TUNING.rollDecel * DT) / sp) : 0;
   b.vx *= k;
   b.vy *= k;
@@ -98,7 +115,7 @@ function collideSeg(b, s) {
 }
 
 function driveBelt(b, s) {
-  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
+  const L = hypot(s.bx - s.ax, s.by - s.ay);
   const tx = (s.bx - s.ax) / L;
   const ty = (s.by - s.ay) / L;
   const vt = b.vx * tx + b.vy * ty;
@@ -115,7 +132,7 @@ function crosses(ax, ay, bx, by, s) {
 function collideEcho(b, ex, ey, evx, evy) {
   let nx = b.x - ex;
   let ny = b.y - ey;
-  const d = Math.hypot(nx, ny);
+  const d = hypot(nx, ny);
   if (d >= 2 * R || d === 0) return 0;
   nx /= d;
   ny /= d;
@@ -140,8 +157,8 @@ function makeSeesaw(p, take, id) {
 }
 
 export function seesawSegment(s, a = s.a) {
-  const c = Math.cos(a);
-  const n = Math.sin(a);
+  const c = cos(a);
+  const n = sin(a);
   return { ax: s.px - c * s.left, ay: s.py - n * s.left, bx: s.px + c * s.right, by: s.py + n * s.right, h: PLANK_H };
 }
 
@@ -180,7 +197,7 @@ function collideSeesaw(b, s, vx, vy, invMass) {
   let [cx, cy] = closestOnSeg(b.x, b.y, seg);
   let nx = b.x - cx;
   let ny = b.y - cy;
-  let d = Math.hypot(nx, ny);
+  let d = hypot(nx, ny);
   const min = R + PLANK_H;
   const side = invMass > 0 ? seesawSide(s, b.x, b.y) : 0;
   if (side && s.side && side !== s.side && d < 2 * min) {
@@ -196,7 +213,7 @@ function collideSeesaw(b, s, vx, vy, invMass) {
   const rx = cx - s.px;
   const ry = cy - s.py;
   const rn = rx * ny - ry * nx;
-  if (invMass === 0 && (Math.abs(rn) < 1 || Math.hypot(rx, ry) < R)) return 0;
+  if (invMass === 0 && (Math.abs(rn) < 1 || hypot(rx, ry) < R)) return 0;
   if (invMass > 0) {
     b.x = cx + nx * min;
     b.y = cy + ny * min;
@@ -213,7 +230,7 @@ function collideSeesaw(b, s, vx, vy, invMass) {
     b.vy += j * ny * invMass;
     b.vx *= TUNING.slideKeep;
     b.vy *= TUNING.slideKeep;
-    const sp = Math.hypot(b.vx, b.vy);
+    const sp = hypot(b.vx, b.vy);
     const k = sp > 0 ? Math.max(0, 1 - (TUNING.rollDecel * DT) / sp) : 0;
     b.vx *= k;
     b.vy *= k;
@@ -235,7 +252,7 @@ function echoVel(rec, t) {
   const i = t * 2;
   const dx = rec.frames[i] - rec.frames[i - 2];
   const dy = rec.frames[i + 1] - rec.frames[i - 1];
-  if (Math.hypot(dx, dy) > JUMP) return echoVel(rec, t - 1);
+  if (hypot(dx, dy) > JUMP) return echoVel(rec, t - 1);
   return [dx / DT, dy / DT];
 }
 
@@ -285,7 +302,7 @@ export function runTake(level, parts, echoes = []) {
     gateOpen.push(openMask);
 
     b.vy += GRAVITY * DT;
-    const sp = Math.hypot(b.vx, b.vy);
+    const sp = hypot(b.vx, b.vy);
     if (sp > MAX_SPEED) {
       b.vx *= MAX_SPEED / sp;
       b.vy *= MAX_SPEED / sp;
@@ -327,12 +344,12 @@ export function runTake(level, parts, echoes = []) {
     }
     if (portalLock >= 0) {
       const { a, b: e } = portals[portalLock];
-      if (Math.hypot(b.x - a[0], b.y - a[1]) > PORTAL_R + R && Math.hypot(b.x - e[0], b.y - e[1]) > PORTAL_R + R) portalLock = -1;
+      if (hypot(b.x - a[0], b.y - a[1]) > PORTAL_R + R && hypot(b.x - e[0], b.y - e[1]) > PORTAL_R + R) portalLock = -1;
     }
     portals.forEach((pp, i) => {
       if (portalLock >= 0) return;
       for (const [from, to] of [[pp.a, pp.b], [pp.b, pp.a]]) {
-        if (Math.hypot(b.x - from[0], b.y - from[1]) >= PORTAL_R) continue;
+        if (hypot(b.x - from[0], b.y - from[1]) >= PORTAL_R) continue;
         events.push({ t, kind: 'portal', pair: i, x: from[0], y: from[1], tx: to[0], ty: to[1] });
         b.x += to[0] - from[0];
         b.y += to[1] - from[1];
@@ -385,12 +402,12 @@ export function runTake(level, parts, echoes = []) {
     echoes.forEach((e, i) => {
       if (armedAt[i] >= 0) return;
       const [ex, ey] = echoPos(e, t);
-      if (Math.hypot(b.x - ex, b.y - ey) > ARM_GAP) armedAt[i] = t;
+      if (hypot(b.x - ex, b.y - ey) > ARM_GAP) armedAt[i] = t;
     });
 
     frames.push(b.x, b.y);
     if (starAt < 0 && level.star) {
-      const near = (x, y) => Math.hypot(x - level.star.x, y - level.star.y) < R + STAR_R;
+      const near = (x, y) => hypot(x - level.star.x, y - level.star.y) < R + STAR_R;
       if (near(b.x, b.y) || echoes.some((e) => near(...echoPos(e, t)))) {
         starAt = t;
         events.push({ t, kind: 'star', x: level.star.x, y: level.star.y });
@@ -409,7 +426,7 @@ export function runTake(level, parts, echoes = []) {
     const n = frames.length;
     let resting = n >= 2 * REST_TICKS;
     for (let k = n - 2 * REST_TICKS; resting && k < n; k += 2) {
-      resting = Math.hypot(frames[n - 2] - frames[k], frames[n - 1] - frames[k + 1]) < REST_DRIFT;
+      resting = hypot(frames[n - 2] - frames[k], frames[n - 1] - frames[k + 1]) < REST_DRIFT;
     }
     if ((out || resting) && t >= echoLen) {
       t++;
