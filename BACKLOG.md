@@ -370,3 +370,17 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - An unknown board link explains itself in the picker.
     - Ghost labels flip left at the right edge and step down near the top.
     - Fan and GOAL labels are reserved.
+  - Mobile pass merged (agent):
+    - Portrait: the board sits on top, then a sticky Run/Keep/Redo/Undo bar, then the tray grid, the hint and a compact row of secondary buttons. Cards become an opaque bottom sheet.
+    - Landscape: the board fills the height and the controls get a side column.
+    - Tablet: stacked.
+    - Picker: 2 columns.
+    - Taps register where you tap, handles are 44px, and double-tap zoom is off.
+    - `just mobile-shots` captures the phone/landscape/tablet set and is part of `just check`.
+    - On touch, the status line says "tap/drag" instead of naming keys.
+  - Editor review 3 fixes merged (agent): mid-drag Delete/R, cross-tab undo reset plus deleted-board tombstones, unreachable mute pads kept in drafts, the plate-erase notice, and solved starter boards.
+  - Open mobile follow-ups:
+    - Check on a real phone.
+    - Offset the dragged part above the finger.
+    - Handles could act on pointerup: in emulation, taps lost within ~300 ms of a drag.
+    - Tray drag relies on the tray re-rendering during the press (pointer capture lands on the inner span).

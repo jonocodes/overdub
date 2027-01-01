@@ -380,7 +380,7 @@ button { -webkit-tap-highlight-color: transparent; }
     left: 10px !important; right: 10px; top: auto !important; bottom: calc(10px + env(safe-area-inset-bottom));
     margin: 0 auto; max-width: 560px !important;
     max-height: max(240px, calc(100dvh - 75vw - 110px)) !important;
-    padding: 12px 14px; border-radius: 14px; background: #0a0d1cf5; box-shadow: 0 -6px 40px #000c;
+    padding: 12px 14px; border-radius: 14px; background: #0a0d1c; box-shadow: 0 -6px 40px #000c;
   }
   #card-buttons button { min-height: 42px; padding: 6px 14px; border-radius: 9px; }
   #share-url { min-width: 0; }
@@ -471,7 +471,7 @@ button { -webkit-tap-highlight-color: transparent; }
     position: fixed; z-index: 6;
     left: auto !important; top: 52px !important; right: max(10px, env(safe-area-inset-right));
     width: calc(100vw - var(--board-h) * 4 / 3 - 44px); max-width: none !important; max-height: calc(100dvh - 60px) !important;
-    padding: 10px 12px; border-radius: 14px; background: #0a0d1cf7;
+    padding: 10px 12px; border-radius: 14px; background: #0a0d1c;
   }
   #card-text { font-size: 14px; }
   #card .stars { font-size: 24px; }

@@ -899,17 +899,19 @@ function offerShared(takes) {
 
 // ---------- chrome ----------
 
+const touchOnly = matchMedia('(hover: none) and (pointer: coarse)');
+
 function statusText() {
-  if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'} (Esc ${state.demo.done ? 'to go back' : 'to stop'})`;
+  if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'}${touchOnly.matches ? '' : ` (Esc ${state.demo.done ? 'to go back' : 'to stop'})`}`;
   if (state.notice && performance.now() < state.notice.until) return state.notice.text;
   const lv = state.level;
   const k = takeIndex();
   const of = lv.takes > 1 ? `Take ${k + 1} of ${lv.takes}. ` : '';
-  if (state.mode === 'run' && state.paused) return `${of}Paused. Drag the timeline, or press P to play.`;
-  if (state.mode === 'run') return `${of}Running… hold F to fast-forward, P to pause.`;
+  if (state.mode === 'run' && state.paused) return `${of}Paused. Drag the timeline${touchOnly.matches ? ' or tap ▶' : ', or press P'} to play.`;
+  if (state.mode === 'run') return `${of}Running…${touchOnly.matches ? ' tap ❚❚ to pause.' : ' hold F to fast-forward, P to pause.'}`;
   if (state.mode === 'result') return state.rec.success ? 'Solved!' : lv.takes > 1 && takesLeft() > 0 ? `${of}Take recorded.` : 'Missed.';
   const again = state.lastRec ? ' The faint line is your last try.' : '';
-  if (k === 0) return `${of}Place parts from the tray, then press ▶ Run (Space).${again}`;
+  if (k === 0) return `${of}${touchOnly.matches ? 'Drag parts from the tray onto the board, then tap ▶ Run.' : 'Place parts from the tray, then press ▶ Run (Space).'}${again}`;
   const ghosts = k === 1 ? 'Ghost 1 will replay take 1' : `Ghosts 1–${k} will replay takes 1–${k}`;
   return `${of}${ghosts} exactly. Add new parts and run.${again}`;
 }
