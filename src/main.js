@@ -1,6 +1,6 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
-import { PART_TYPES, R, W, H, MAX_TICKS, partSegment, runTake, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
+import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes } from './custom.js';
 import { createEditor } from './editor.js';
 
@@ -138,6 +138,26 @@ function score() {
   return { n, takes, atPar, gotStar, stars: 1 + atPar + gotStar };
 }
 
+const makerTicks = new Map();
+/** The golden solution's goal tick: the time to beat. */
+function makerTime(lv) {
+  if (!lv.solution?.length) return null;
+  if (!makerTicks.has(lv.id)) makerTicks.set(lv.id, runAll(lv, lv.solution).at(-1).successTick);
+  return makerTicks.get(lv.id);
+}
+
+function timeLine() {
+  const secs = (t) => `${(t * DT).toFixed(2)}s`;
+  const t = state.rec.successTick;
+  const maker = state.custom ? null : makerTime(state.level);
+  const prev = state.rec.prevTime;
+  const parts = [`⏱ ${secs(t)}`];
+  if (prev != null && t < prev) parts.push('<span class="gold">new best</span>');
+  else if (prev != null) parts.push(`best ${secs(prev)}`);
+  if (maker != null) parts.push(t <= maker ? `<span class="gold">${t < maker ? 'beat' : 'matched'} the maker's ${secs(maker)}</span>` : `maker ${secs(maker)}`);
+  return `<div class="meta times">${parts.join(' · ')}</div>`;
+}
+
 function recordSolve() {
   const rec = state.rec;
   if (!rec.success || rec.scripted || rec.recorded || state.attract) return;
@@ -149,7 +169,9 @@ function recordSolve() {
   save('overdub.solved', [...state.solved]);
   const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
   const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
-  state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
+  rec.prevTime = prev.time;
+  const time = Math.min(rec.successTick, prev.time ?? Infinity);
+  state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0), time };
   save('overdub.best', state.best);
 }
 
@@ -163,7 +185,7 @@ function finishRun(allowEncore = true) {
     const last = state.levelIndex >= LEVELS.length - 1;
     const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
     showCard(
-      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${lv.star ? check(gotStar, 'a marble grabs the ★ (ghosts count)') : ''}</ul>`,
+      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${lv.star ? check(gotStar, 'a marble grabs the ★ (ghosts count)') : ''}</ul>${timeLine()}`,
       [
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,

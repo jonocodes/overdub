@@ -544,6 +544,19 @@ await test('custom link: a link whose solution fails cannot be re-shared', async
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('the solved card shows the time, the best and the maker time', async (open) => {
+  const { page } = await open(board('first-take'));
+  await playGolden(page, {});
+  await page.evaluate(() => game.finish());
+  const first = await cardText(page);
+  expect(first.includes('⏱') && /(beat|matched) the maker's/.test(first), first);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.best'))['first-take'].time);
+  expect(stored > 0, `stored time ${stored}`);
+  await page.evaluate(() => { game.loadLevel(0); game.place([{ type: 'plank', x: 300, y: 250, angle: 15 }]); game.run(); game.finish(); });
+  const second = await cardText(page);
+  expect(!second.includes('Solved') || /best \d|new best/.test(second), second);
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);

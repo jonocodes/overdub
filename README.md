@@ -53,7 +53,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Stars
 
-Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board.
+Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. The solved card also shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.
 
 ## Sound
 

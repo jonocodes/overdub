@@ -237,3 +237,4 @@ body.picking.editing aside { display: none; }
 #ed-verify.ok { color: #7dff9a; }
 #ed-verify.warn { color: #ffd166; }
 .ed-rules { flex-wrap: wrap; row-gap: 4px; }
+#card .times { margin-top: 6px; }
