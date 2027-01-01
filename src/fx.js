@@ -42,8 +42,19 @@ export function ring(x, y, color, radius = 40) {
   add({ x, y, vx: 0, vy: 0, life: 0.45, age: 0, color, size: radius, g: 0, kind: 'ring' });
 }
 
+let hapticGate = () => false;
+/** Decides when the phone may buzz (the game passes "playing, with sound on"). */
+export const gateHaptics = (fn) => (hapticGate = fn);
+
+/** A short vibration on phones that have it; `pattern` is milliseconds, or on/off milliseconds. */
+export function buzz(pattern) {
+  if (calm.matches || !hapticGate() || typeof navigator === 'undefined' || !navigator.vibrate) return;
+  navigator.vibrate(pattern);
+}
+
 export function kick(amount, color = theme.colors.flash, flashAmount = 0) {
   if (calm.matches) return;
+  buzz(Math.round(amount * 4));
   shake = Math.max(shake, amount);
   if (flashAmount > flash) {
     flash = flashAmount;

@@ -2360,6 +2360,45 @@ await test('phones held sideways: the header fits at 667 and 844 wide in every t
   expect(await phone.page.evaluate(() => getComputedStyle(document.getElementById('fs-btn')).display === 'none'), '⛶ shows on a portrait phone');
 });
 
+await test('haptics: a phone buzzes when a ghost arms and at the goal, but not when muted or behind the picker', async (open) => {
+  const stub = () => {
+    window.__buzz = [];
+    navigator.vibrate = (p) => (window.__buzz.push(p), true);
+  };
+  const device = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  const play = async (page) => {
+    await page.evaluate(() => {
+      const g = window.game;
+      const sol = g.state.level.solution;
+      g.place(sol[0]);
+      g.run();
+      g.finish();
+      g.keep();
+      g.place(sol[1]);
+      window.__buzz.length = 0;
+      g.run();
+    });
+    await page.waitForFunction(() => game.state.rec && game.state.tick >= game.state.rec.ticks - 1, null, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    return page.evaluate(() => window.__buzz);
+  };
+  const on = await open(board('hold-the-door'), stub, device);
+  const buzzes = await play(on.page);
+  expect(buzzes.includes(18), `no arm buzz: ${JSON.stringify(buzzes)}`);
+  expect(buzzes.some((b) => Array.isArray(b) && b.length === 5), `no goal pattern: ${JSON.stringify(buzzes)}`);
+  const muted = await open(board('hold-the-door'), () => {
+    window.__buzz = [];
+    navigator.vibrate = (p) => (window.__buzz.push(p), true);
+    localStorage.setItem('overdub.muted', '1');
+  }, device);
+  expect(await muted.page.evaluate(() => game.audio.muted), 'the stored mute did not apply');
+  expect((await play(muted.page)).length === 0, 'buzzed while muted');
+  const picker = await open('', stub, device);
+  await picker.page.waitForTimeout(3000);
+  expect((await picker.page.evaluate(() => window.__buzz)).length === 0, 'buzzed behind the board picker');
+  expect(on.errors.length + muted.errors.length + picker.errors.length === 0, [...on.errors, ...muted.errors, ...picker.errors].join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

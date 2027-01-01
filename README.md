@@ -92,6 +92,8 @@ Under 900px wide (portrait) the sidebar stacks under the board: the board fills 
 
 On touch, drag a part from the tray onto the board (it rides a little above your finger so you can see where it lands), or tap it in the tray and then tap the board. Tap a placed part to get its ⟲ ⟳ ⇄ ✕ handles, which grow to finger size on coarse pointers, as do the timeline scrubber's thumb and the buttons. The board has `touch-action: none`, so dragging a part never scrolls the page, and double-tap zoom is off for the controls. `tools/mobile-shots.mjs` screenshots a portrait phone, a landscape phone and a tablet with touch emulation.
 
+Phones that can vibrate give a short buzz when a ghost arms, a tap on each hard knock (the same moments the screen shakes), and a rhythm at the goal. It's off when the sound is muted, behind the board picker and with reduced motion. Android browsers vibrate; iPhone Safari doesn't.
+
 Held sideways on a touch screen, the header offers ⛶ to go full screen, so the browser bar stops taking height from the board (it isn't shown where the browser can't do it, as on iPhone Safari, or once the game is installed to the home screen). The Boards button shrinks to ▦, and under 800px wide the title and board number give way to the buttons.
 
 ## Stars

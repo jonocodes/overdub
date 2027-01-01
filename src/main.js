@@ -1,5 +1,5 @@
 import { LEVELS } from './levels.js';
-import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
+import { sparks, confetti, ring, puff, kick, buzz, gateHaptics, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { struck, strike, stringLength, clearRings, ringState } from './ring.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
@@ -1882,6 +1882,7 @@ $('mute').onclick = () => {
   audio.setMuted(!audio.muted);
 };
 audio.setMuted(audio.muted);
+gateHaptics(() => !audio.muted && !state.attract && !state.encore && !state.paused && document.visibilityState === 'visible');
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => (document.hidden ? audio.ctx?.suspend() : audio.ctx?.resume()));
 
@@ -1991,6 +1992,7 @@ function playEvents(t) {
       confetti(g.x + g.w / 2, g.y + g.h / 2, [theme.colors.goal, theme.colors.flash, ...theme.colors.takes]);
       ring(g.x + g.w / 2, g.y + g.h / 2, theme.colors.goal, 90);
       kick(6, theme.colors.goal, 0.6);
+      buzz([30, 60, 30, 60, 60]);
     }
   };
   if (t === 0 && !state.encore) {
@@ -2006,6 +2008,7 @@ function playEvents(t) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, theme.colors.takes[i], 28);
       audio.bedArm(i);
+      buzz(18);
     }
     for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal' || ev.kind === 'bounce' || ev.kind === 'bump')) emit(ev, 0.7, theme.colors.takes[i], i);
   });
