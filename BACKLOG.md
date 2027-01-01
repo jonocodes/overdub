@@ -155,10 +155,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Mute pad: background agent on `iter/mute-pad` (sim, render, sound, one board). Rebase, check, merge when it reports.
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!).
-- Queue 9: generate.
+- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!). The order now includes step-aside (before playground).
+- Queue 9 next: Build-mode undo, Difficulty dots.
 
 ## Next (in priority order)
 
