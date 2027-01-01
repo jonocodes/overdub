@@ -416,3 +416,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - All five comes to ~6–8 sessions.
       - Ongoing cost: every new piece must be drawn once per theme.
   - `just contact [theme]` (`tools/contact.mjs`) puts all 30 boards mid-run on one 6×5 sheet for reviewing a look across every board at a glance. It's the review tool for the incoming themes. Tool only, so it stays clear of the seam agent's main.js/style.css refactor.
+  - `just perf [theme]` (`tools/perf.mjs`): p50/p95 frame times while the final take runs on quartet, pinball, relay, chord and bellows, with the frame-rate limit off.
+    - Desktop is gated at 16.7 ms. The Space baseline is p95 4.4–8.2 ms, with bellows the heaviest.
+    - Emulated phone (DPR 2, CPU 4×, software raster) is advisory. Baseline p95 is 30–50 ms, and bellows is ~80–90 ms.
+    - Follow-up once the theme seam lands: profile why Bellows is roughly twice as expensive as the rest (fans/wind?).
+    - Use this to compare Steampunk against Space.

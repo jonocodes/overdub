@@ -27,6 +27,10 @@ mobile-shots out="shots-mobile":
 contact theme="":
     node tools/contact.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-contact{{ if theme != "" { "-" + theme } else { "" } }}.png {{theme}}
 
+# Frame times on the busiest boards, desktop (gated at 60fps) and an emulated slow phone (advisory) (needs `just serve`)
+perf theme="":
+    node tools/perf.mjs http://127.0.0.1:{{port}}/ {{theme}}
+
 # Unit tests, UI regression tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
 check: test
     node tools/uitest.mjs http://127.0.0.1:{{port}}/
