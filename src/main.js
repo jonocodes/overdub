@@ -834,9 +834,6 @@ function drawBase(c, t, thumb = false) {
       line(c, ax, ay, bx, by, 2, '#ff9f4355');
       c.setLineDash([]);
     } else beam(c, ax, ay, bx, by, WALL_H * 2 + 2, '#ff9f43');
-    c.fillStyle = '#ff9f43';
-    c.font = '600 10px system-ui';
-    c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
   (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb));
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
@@ -845,6 +842,16 @@ function drawBase(c, t, thumb = false) {
   const take = thumb ? 0 : takeIndex();
   drawPhased(c, lv.scaffold, take === 0, TAKE_COLORS[0], 'take 1 only', thumb);
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
+  if (!thumb) {
+    c.fillStyle = '#ff9f43';
+    c.font = '600 10px system-ui';
+    c.textAlign = 'center';
+    for (const gt of lv.gates || []) {
+      const [ax, ay, bx, by] = gt.wall;
+      c.fillText(`gate: ${gt.opensWhen.join('+')}`, (ax + bx) / 2, Math.min(ay, by) - 8);
+    }
+    c.textAlign = 'left';
+  }
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
   const s = lv.spout;
@@ -1831,7 +1838,7 @@ function closeSelect() {
   }
 }
 
-const ATTRACT = ['catapult', 'relay', 'knock-twice', 'billiards', 'wormhole', 'uphill'];
+const ATTRACT = ['echo-of-an-echo', 'chord', 'updraft', 'catapult', 'relay', 'knock-twice', 'vanishing-bridge', 'billiards', 'uphill'];
 function startAttract() {
   state.attract = { home: state.levelIndex, k: 0, wait: 0 };
   attractNext();
