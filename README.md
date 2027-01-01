@@ -14,6 +14,8 @@ just check   # tests, then play every board's golden solution in Chromium (needs
 
 The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`.
 
+**🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one.
+
 Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
 ## The ghost rules

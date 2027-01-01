@@ -112,6 +112,7 @@ function finishRun() {
       [
       ['↺ Replay', replay],
       stars < 3 ? ['↺ Retry take', redoTake] : null,
+      ['🔗 Share', showShare],
       last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
     ]);
   } else if (takesLeft() > 0) {
@@ -435,7 +436,7 @@ function statusText() {
   const again = state.lastRec ? ' The faint line is your last try.' : '';
   if (k === 0) return `${of}Place parts from the tray, then press ▶ Run (Space).${again}`;
   const ghosts = k === 1 ? 'Ghost 1 will replay take 1' : `Ghosts 1–${k} will replay takes 1–${k}`;
-  return `${of}${ghosts} exactly. Earlier parts are locked, so add new ones and run.${again}`;
+  return `${of}${ghosts} exactly. Add new parts and run.${again}`;
 }
 
 function renderChrome() {
@@ -1320,6 +1321,56 @@ function scrubTo(t) {
 $('scrub').oninput = (e) => scrubTo(Number(e.target.value));
 $('tl-play').onclick = togglePlay;
 
+// ---------- share links ----------
+
+const CODES = { plank: 'p', long: 'l', seesaw: 's', trampoline: 't', conveyor: 'c' };
+const TYPES = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k]));
+
+function shareLink() {
+  const takes = state.committed.map((t) => t.parts).concat([state.current]);
+  const enc = takes.map((ps) => ps.map((p) => `${CODES[p.type]}${p.x}.${p.y}.${p.angle}`).join('_')).join('~');
+  return `${location.origin}${location.pathname}#${state.level.id}/${enc}`;
+}
+
+function loadShare(hash) {
+  const [id, enc = ''] = hash.replace(/^#/, '').split('/');
+  const i = LEVELS.findIndex((l) => l.id === id);
+  if (i < 0) return false;
+  loadLevel(i);
+  const takes = enc.split('~').slice(0, state.level.takes).map((t) =>
+    t ? t.split('_').map((c) => {
+      const [x, y, angle] = c.slice(1).split('.').map(Number);
+      return { type: TYPES[c[0]], x, y, angle };
+    }).filter((p) => p.type && [p.x, p.y, p.angle].every(Number.isFinite)) : [],
+  );
+  takes.forEach((parts, k) => {
+    for (const p of parts) {
+      if (used(p.type) >= (state.level.tray[p.type] || 0)) continue;
+      const part = { id: state.nextId++, ...p };
+      if (validPlacement(state.level, part, allParts())) state.current.push(part);
+    }
+    if (k < takes.length - 1) {
+      runCurrent();
+      game.finish();
+      if (state.rec.success) return;
+      keepTake();
+    }
+  });
+  renderChrome();
+  return true;
+}
+
+function showShare() {
+  const url = shareLink();
+  navigator.clipboard?.writeText(url).catch(() => {});
+  showCard(`<b>Share these takes</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', hideCard, true]]);
+  const input = $('share-url');
+  input.focus();
+  input.select();
+}
+
+$('share').onclick = () => !state.demo && showShare();
+
 // ---------- board select ----------
 
 const thumbs = new Map();
@@ -1393,6 +1444,10 @@ window.game = {
 };
 
 const params = new URLSearchParams(location.search);
-loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
-if (!params.has('level')) openSelect();
+const game = window.game;
+if (!(location.hash.length > 1 && loadShare(location.hash))) {
+  loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
+  if (!params.has('level')) openSelect();
+}
 requestAnimationFrame(frame);
+window.addEventListener('hashchange', () => location.hash.length > 1 && loadShare(location.hash));
