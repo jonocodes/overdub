@@ -128,7 +128,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
 - [ ] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
 - [x] ~~**Encore zoom**~~ (already there: the encore eases in between the ghost and the live marble) (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
-- [ ] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
+- [x] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
 - [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
 
 ## Idea pool (unscored)
@@ -257,3 +257,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Editor my boards: up to 20 boards in `overdub.boards` ({current, list}; migrates the old single `overdub.draft`). Switcher select + ＋ New + 🗑 Delete (asks unless untouched) at the top of the editor; undo is per board; Remix adds a new board instead of asking to replace yours; picker entry reads "✎ Your boards (N)".
   - Machine poster: 🖼 Poster on the solved card saves a 1600×1368 PNG: board at the last tick, every take's full path glowing in its colour, locked-part badges, marbles where they ended, and a footer (OVERDUB, name, take legend with lane shapes, stars, takes · parts · time). uitest checks PNG magic and size.
   - Boards for the new pieces (3-agent workflow): Memory Lane (8; ghost 1 still runs the vanished scaffold lane and knocks you up a kicker; key 57, cheese 0), Belt Relay (12; your take-1 belt flings the ghost round a loop so its knock lifts you up a chimney above the spout; shelf added so plank-first flukes are 0; key 192), Crosswind (14; plate-powered sideways fan, timing decides it; key 117). Memory Lane golden moved to y 410 (10px grid for the editor round-trip; 4/4 nudges). Picker widened to 7 columns so 21 boards fit in 3 rows at 1280×720. New boards in the attract loop. 42 recordings match.
+  - My boards in the picker: "Your boards" section after the built-ins, a card per non-blank board (thumbnail via `thumbnailOf(level, key)`, takes · par, ✓ ready to share / draft) that opens it in the editor, plus a dashed ＋ New board card. Hidden until you've built something.

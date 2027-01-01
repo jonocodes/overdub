@@ -967,6 +967,17 @@ export function createEditor(api) {
     render,
     onKey,
     openLink,
+    boards() {
+      shelf.list[shelf.current] = draft;
+      return shelf.list.map((d, i) => ({ i, name: cleanName(d.name) || 'Untitled board', solved: !!d.solution, blank: isBlank(d), level: toLevel(d) }));
+    },
+    openBoard(i) {
+      if (i !== shelf.current) switchTo(i);
+      open();
+    },
+    openNew() {
+      if (untouched() || newBoard()) open();
+    },
     test,
     shareUrl,
   };

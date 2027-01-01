@@ -2076,20 +2076,23 @@ $('share').onclick = () => !state.demo && showShare();
 // ---------- board select ----------
 
 const thumbs = new Map();
-function thumbnail(i) {
-  if (thumbs.has(i)) return thumbs.get(i);
+const thumbnail = (i) => thumbnailOf(LEVELS[i], i);
+
+function thumbnailOf(level, key) {
+  if (thumbs.has(key)) return thumbs.get(key);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = '#0a0d1c';
   g.fillRect(0, 0, W, H);
-  const saved = state.level;
-  state.level = LEVELS[i];
+  const { level: saved, committed } = state;
+  state.level = level;
+  state.committed = [];
   drawBase(g, null, true);
-  state.level = saved;
+  Object.assign(state, { level: saved, committed });
   const url = c.toDataURL();
-  thumbs.set(i, url);
+  thumbs.set(key, url);
   return url;
 }
 
@@ -2113,8 +2116,30 @@ function openSelect() {
   });
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
+  renderMine();
   $('select').hidden = false;
   document.body.classList.add('picking');
+}
+
+function renderMine() {
+  const mine = editor.boards().filter((b) => !b.blank);
+  $('select-mine').hidden = !mine.length;
+  const grid = $('mine-grid');
+  grid.innerHTML = '';
+  for (const b of mine) {
+    const card = document.createElement('button');
+    card.className = 'board-card mine' + (b.solved ? ' solved' : '');
+    card.title = `Edit ${b.name}`;
+    card.innerHTML = `<img src="${thumbnailOf(b.level, `custom:${JSON.stringify(b.level)}`)}" alt="" draggable="false"><div class="row"><span class="name"></span></div><div class="row meta"><span>${b.level.takes} take${b.level.takes > 1 ? 's' : ''} · par ${b.level.par}</span><span>${b.solved ? '✓ ready to share' : 'draft'}</span></div>`;
+    card.querySelector('.name').textContent = b.name;
+    card.onclick = () => editor.openBoard(b.i);
+    grid.append(card);
+  }
+  const add = document.createElement('button');
+  add.className = 'board-card new-board';
+  add.innerHTML = '<span class="plus">＋</span><span>New board</span>';
+  add.onclick = () => editor.openNew();
+  grid.append(add);
 }
 
 function closeSelect() {

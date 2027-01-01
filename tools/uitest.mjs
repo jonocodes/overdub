@@ -754,6 +754,28 @@ await test('my boards: New, switch, rename, delete, and they survive a reload', 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('my boards: the picker lists your boards and opens the one you click', async (open) => {
+  const boards = { current: 0, list: [DROP, { ...DROP, name: 'Second' }] };
+  const { page, errors } = await open('', `localStorage.setItem('overdub.boards', ${JSON.stringify(JSON.stringify(boards))})`);
+  expect(await picking(page), 'picker not open');
+  const names = await page.$$eval('#mine-grid .board-card.mine .name', (els) => els.map((e) => e.textContent));
+  expect(JSON.stringify(names) === '["Straight down","Second"]', JSON.stringify(names));
+  await page.locator('#mine-grid .board-card.mine', { hasText: 'Second' }).click();
+  expect(await page.evaluate(() => game.editor.active && game.editor.draft.name === 'Second'), 'clicking a board did not open it');
+  await page.keyboard.press('b');
+  await page.locator('#mine-grid .new-board').click();
+  expect(await page.evaluate(() => game.editor.active && game.editor.draft.name === 'My board'), 'New board did not open a fresh board');
+  await page.evaluate(() => game.openSelect());
+  expect(await page.$$eval('#mine-grid .board-card.mine', (els) => els.length) === 2, 'an untouched board was listed');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('my boards: no section until you build something', async (open) => {
+  const { page, errors } = await open('');
+  expect(await page.evaluate(() => document.getElementById('select-mine').hidden), 'Your boards shown with nothing built');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
