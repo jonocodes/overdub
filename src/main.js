@@ -1977,6 +1977,67 @@ function frame() {
   placeHandles();
   placeTip();
   syncTimeline();
+  drawLooper();
+}
+
+/** The loop pedal: a ring per take around a sweeping playhead; a ghost's ring lights while it's solid. */
+function drawLooper() {
+  const c = $('looper').getContext('2d');
+  const S = 120;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, S, S);
+  if (!state.level) return;
+  const n = state.level.takes;
+  const k = takeIndex();
+  const plan = planning();
+  const rec = plan ? null : state.rec;
+  const span = plan ? planSpan() : rec?.ticks || 0;
+  const t = plan ? state.peek ?? 0 : rec ? state.tick : 0;
+  const f = span > 1 ? Math.min(1, t / (span - 1)) : 0;
+  const a0 = -Math.PI / 2;
+  const at = (v) => a0 + (Math.PI * 2 * v) / Math.max(1, span - 1);
+  const radius = (i) => (n === 1 ? 40 : 18 + (i * 34) / (n - 1));
+  c.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const r = radius(i);
+    const color = i === k ? LIVE : TAKE_COLORS[i];
+    c.lineWidth = 5;
+    c.setLineDash(i > k ? [2, 6] : []);
+    c.strokeStyle = i > k ? '#ffffff22' : `${TAKE_COLORS[i]}40`;
+    c.beginPath();
+    c.arc(S / 2, S / 2, r, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+    if (i > k || !span || (i === k && !rec)) continue;
+    let from = 0;
+    let to = t;
+    if (i < k) {
+      const armed = rec ? rec.armedAt[i] : 0;
+      const muted = rec ? mutedAt(i) : -1;
+      if (armed < 0 || t < armed) continue;
+      from = armed;
+      to = muted >= 0 ? Math.min(t, muted) : t;
+      const since = t - armed;
+      if (rec && state.mode === 'run' && since < 30) {
+        c.shadowColor = color;
+        c.shadowBlur = 12 * (1 - since / 30);
+      }
+    }
+    if (to <= from) continue;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(S / 2, S / 2, r, at(from), at(to));
+    c.stroke();
+    c.shadowBlur = 0;
+  }
+  if (!span) return;
+  const a = a0 + Math.PI * 2 * f;
+  c.strokeStyle = '#ffffffcc';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(S / 2 + Math.cos(a) * 8, S / 2 + Math.sin(a) * 8);
+  c.lineTo(S / 2 + Math.cos(a) * (radius(n - 1) + 5), S / 2 + Math.sin(a) * (radius(n - 1) + 5));
+  c.stroke();
 }
 
 // ---------- audio ----------

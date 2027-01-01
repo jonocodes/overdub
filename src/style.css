@@ -69,6 +69,8 @@ main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; 
 }
 #title { font-size: 16px; font-weight: 600; }
 #takes { display: flex; gap: 6px; align-items: center; }
+#hud-right { display: flex; align-items: center; gap: 10px; }
+#looper { width: 60px; height: 60px; margin: -12px 0 -14px; }
 .takes-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; margin-right: 2px; }
 .take-dot {
   width: 26px; height: 26px; border-radius: 50%;

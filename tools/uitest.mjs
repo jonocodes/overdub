@@ -1280,6 +1280,23 @@ await test('solution gallery: Other ways plays solver finishes, steps through th
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('looper: a ring per take, and a ghost ring lights once its ghost arms', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const lit = () => page.evaluate(() => {
+    const d = document.getElementById('looper').getContext('2d').getImageData(0, 0, 120, 120).data;
+    let blue = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > 200 && d[i] < 140) blue++;
+    return blue;
+  });
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); g.place(g.state.level.solution[1]); });
+  const before = await lit();
+  await page.evaluate(() => { game.run(); game.finish(); });
+  await page.waitForTimeout(100);
+  const after = await lit();
+  expect(after > before + 50, `ghost 1 ring did not light: ${before} -> ${after}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

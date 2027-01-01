@@ -16,6 +16,8 @@ The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden
 
 **🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one. If the rebuilt machine reaches the goal, the board offers **▶ Watch it run**. It replays their takes with captions, doesn't count as your solve, and then lets you build your own or start from theirs.
 
+Beside the take dots, a small **looper** draws one ring per take around a playhead that sweeps through the run, like a loop pedal. A kept take's ring lights from the moment its ghost arms until the run ends or the ghost is muted, and it flashes as the ghost arms. Rings for takes still to come are dotted.
+
 **🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
 
 **🔍 Other ways** on a built-in board's solved card plays up to four other finishes the solver found (`src/gallery.js`), one after another, then **Back to mine** returns to your machine. Watching them doesn't touch your saved best.
