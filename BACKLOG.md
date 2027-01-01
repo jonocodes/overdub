@@ -169,7 +169,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Delay gate** (4,5,4,2 = 15): a gate with `delay` ticks opens that long after its plates are pressed and shuts that long after they're released, like a delay pedal. It gets a fill meter on the gate, an editor stepper, the codec and a solver-checked board. Agent in a worktree.
 - [x] **Loop-pedal HUD** (2,4,5,3 = 14): a small circular looper beside the TAKES dots. Each kept take is a coloured ring, a playhead sweeps during runs, and rings flash when their ghost arms or mutes.
 - [x] **Review 2 leftovers** (1,2,3,3 = 9): canvas label collisions (ghost labels on glass/scaffold/zone labels), card/tip scaling on short windows, a notice when erasing a plate rewires gates/fans.
-- [ ] ~~**Counterweight**~~ (parked: ghosts already have infinite mass, so a ghost resting on an arm should already hold it down as a ramp; check that in the sim before building anything, and it would change existing seesaw recordings) (4,5,3,2 = 14, from the pool): a ghost resting on a seesaw pins it, so the next take gets a fixed ramp. Needs sim work and a board.
+- [ ] ~~**Counterweight**~~ (dropped, already emergent: `collideSeesaw` with invMass 0 corrects `s.a` out of any overlap with a ghost every tick, so a ghost resting on an arm pins the seesaw at its recorded pose, and a live marble on the other arm can't lift it. A board could use that as-is) (4,5,3,2 = 14, from the pool): a ghost resting on a seesaw pins it, so the next take gets a fixed ramp. Needs sim work and a board.
 
 ### Queue 14 (2027-01-01 08:00)
 
