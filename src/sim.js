@@ -500,24 +500,29 @@ function seesawSweep(p) {
  * Whether `part` may go on the board: on screen, out of no-build zones, clear of the
  * spout, and no seesaw may swing into a wall or another part (it would carry the marble through).
  */
-export function validPlacement(level, part, others = []) {
+/** Why `part` may not go where it is, or null if it may. */
+export function placementProblem(level, part, others = []) {
   const s = partSegment(part);
   const pts = [[s.ax, s.ay], [s.bx, s.by], [part.x, part.y]];
-  if (pts.some(([x, y]) => x < 0 || x > W || y < 0 || y > H)) return false;
+  if (pts.some(([x, y]) => x < 0 || x > W || y < 0 || y > H)) return 'off the board';
   for (const z of level.noBuild || []) {
     for (let i = 0; i <= 8; i++) {
       const x = s.ax + ((s.bx - s.ax) * i) / 8;
       const y = s.ay + ((s.by - s.ay) * i) / 8;
-      if (inRect(x, y, z)) return false;
+      if (inRect(x, y, z)) return 'no building in the shaded zone';
     }
   }
-  if (segDistance(level.spout.x, level.spout.y, s) < R + s.h + 2) return false;
+  if (segDistance(level.spout.x, level.spout.y, s) < R + s.h + 2) return 'too close to the spout';
   const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)), (level.belts || []).map(beltSegment));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));
-  if (isSeesaw(part) && mine.some((m) => blockers.some((b) => segsNear(m, b, PLANK_H + WALL_H)))) return false;
+  if (isSeesaw(part) && mine.some((m) => blockers.some((b) => segsNear(m, b, PLANK_H + WALL_H)))) return 'a seesaw needs room to swing';
   const swings = others.filter(isSeesaw).flatMap(seesawSweep).concat((level.seesaws || []).flatMap(seesawSweep));
-  if (mine.some((m) => swings.some((w) => segsNear(m, w, 2 * PLANK_H)))) return false;
-  return true;
+  if (mine.some((m) => swings.some((w) => segsNear(m, w, 2 * PLANK_H)))) return "in a seesaw's swing";
+  return null;
+}
+
+export function validPlacement(level, part, others = []) {
+  return !placementProblem(level, part, others);
 }

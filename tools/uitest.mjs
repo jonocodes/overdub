@@ -151,6 +151,40 @@ await test('R rotates the selected part', async (open) => {
   expect(st.angle === 15 && st.mode === 'build', JSON.stringify(st));
 });
 
+const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
+const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
+
+await test('a miss with no parts says to place one', async (open) => {
+  const { page } = await open('?level=1');
+  await page.evaluate(() => { game.run(); game.finish(); });
+  expect((await cardText(page)).includes('Drag a part'), await cardText(page));
+  expect((await status(page)) === 'Missed.', await status(page));
+});
+
+await test('a miss at a shut gate names the plate', async (open) => {
+  const { page } = await open('?level=3');
+  await page.evaluate(() => { game.run(); game.finish(); game.keep(); game.place(game.state.level.solution[1]); game.run(); game.finish(); });
+  const text = await cardText(page);
+  expect(text.includes('nothing was holding plate A'), text);
+});
+
+await test('keeping a take that missed plate A warns', async (open) => {
+  const { page } = await open('?level=3');
+  await page.evaluate(() => { game.run(); game.finish(); });
+  expect((await cardText(page)).includes("didn't end on plate A"), await cardText(page));
+});
+
+await test('an invalid drop says why', async (open) => {
+  const { page } = await open('?level=1');
+  const box = await page.locator('#board').boundingBox();
+  const spout = await page.evaluate(() => game.state.level.spout);
+  await page.locator('#tray button').first().click();
+  await page.mouse.move(box.x + (spout.x / 800) * box.width, box.y + (spout.y / 600) * box.height);
+  await page.mouse.down();
+  await page.mouse.up();
+  expect((await status(page)).includes('too close to the spout'), await status(page));
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);

@@ -1,6 +1,6 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
-import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
+import { PART_TYPES, R, W, H, MAX_TICKS, partSegment, runTake, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -153,18 +153,39 @@ function finishRun(allowEncore = true) {
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
     const held = state.rec.platesDown[state.rec.ticks - 1];
-    const ended = held ? ` It ended holding plate ${held.split('').join(' + ')}.` : '';
+    const plates = state.level.plates || [];
+    const ended = held
+      ? ` It ended holding plate ${held.split('').join(' + ')}.`
+      : plates.length ? ` It didn't end on plate ${plates.map((p) => p.id).join(' or ')}, so as a ghost it won't hold ${plates.length > 1 ? 'a' : 'the'} gate open.` : '';
     showCard(
       `<b>Take ${k} recorded.</b>${ended}<br>Keep it and it replays as ghost ${k} next take, or redo it.`,
       [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake]],
     );
   } else {
     showCard(
-      state.level.takes > 1 ? '<b>Out of takes.</b><br>Redo this take, or undo a ghost to change an earlier take.' : '<b>Missed.</b><br>Move your parts and try again.',
+      `<b>${state.level.takes > 1 ? 'Out of takes.' : 'Missed.'}</b> ${missReason()}<br>${state.level.takes > 1 ? 'Redo this take, or undo a ghost to change an earlier take.' : 'Move your parts and try again.'}`,
       [['↺ Redo take', redoTake, true], state.committed.length ? ['⤺ Undo last ghost', undoEcho] : null],
     );
   }
   renderChrome();
+}
+
+/** A one-line guess at why the live marble missed, from where it ended. */
+function missReason() {
+  const lv = state.level;
+  const rec = state.rec;
+  const f = rec.frames;
+  const x = f[f.length - 2];
+  const y = f[f.length - 1];
+  if (!allParts().length && lv.solution.flat().length) return 'Drag a part from the tray onto the board first.';
+  if (y > H || x < 0 || x > W) return 'The marble left the board.';
+  const hitShut = (g, i) => rec.gateOpen.some((mask, t) => !(mask & (1 << i)) && segDistance(f[2 * t], f[2 * t + 1], wallSegment(g.wall)) < R + WALL_H + 2);
+  const gate = (lv.gates || []).find(hitShut);
+  if (gate) return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
+  const glass = (lv.tallies || []).findIndex((g, i) => rec.tallyBrokenAt[i] < 0 && segDistance(x, y, wallSegment(g.wall)) < 4 * R);
+  if (glass >= 0) return `The glass needs ${lv.tallies[glass].need} different marbles to touch it; it got ${rec.tallyTouches[glass].length}.`;
+  if (rec.ticks >= MAX_TICKS) return 'Time ran out before it reached the goal.';
+  return 'It came to rest short of the goal.';
 }
 
 function keepTake() {
@@ -244,7 +265,9 @@ function dropHeld(cancel = false) {
   const h = state.held;
   if (!h) return;
   state.held = null;
-  const ok = placeable(h.part);
+  const problem = problemFor(h.part);
+  const ok = !problem;
+  if (!ok && !cancel) notify(`Can't put it there: ${problem}.`);
   if (h.isNew && (!ok || cancel)) removePart(h.part);
   else {
     if (!ok && h.from) Object.assign(h.part, h.from);
@@ -254,8 +277,18 @@ function dropHeld(cancel = false) {
   renderChrome();
 }
 
+function notify(text) {
+  state.notice = { text, until: performance.now() + 2500 };
+  renderChrome();
+  setTimeout(renderChrome, 2600);
+}
+
+function problemFor(part) {
+  return placementProblem(state.level, part, allParts().filter((p) => p.id !== part.id));
+}
+
 function placeable(part) {
-  return validPlacement(state.level, part, allParts().filter((p) => p.id !== part.id));
+  return !problemFor(part);
 }
 
 function removePart(part) {
@@ -299,7 +332,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (state.encore) return endEncore();
   if (e.button !== 0 || state.demo) return;
   if (state.held) {
-    if (placeable(state.held.part)) dropHeld();
+    const problem = problemFor(state.held.part);
+    if (problem) notify(`Can't put it there: ${problem}.`);
+    else dropHeld();
     return;
   }
   if (state.mode !== 'build') toBuild();
@@ -474,12 +509,13 @@ async function watchSolution() {
 
 function statusText() {
   if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'} (Esc to stop)`;
+  if (state.notice && performance.now() < state.notice.until) return state.notice.text;
   const lv = state.level;
   const k = takeIndex();
   const of = lv.takes > 1 ? `Take ${k + 1} of ${lv.takes}. ` : '';
   if (state.mode === 'run' && state.paused) return `${of}Paused. Drag the timeline, or press P to play.`;
   if (state.mode === 'run') return `${of}Running… hold F to fast-forward, P to pause.`;
-  if (state.mode === 'result') return state.rec.success ? 'Solved!' : `${of}Take recorded.`;
+  if (state.mode === 'result') return state.rec.success ? 'Solved!' : lv.takes > 1 && takesLeft() > 0 ? `${of}Take recorded.` : 'Missed.';
   const again = state.lastRec ? ' The faint line is your last try.' : '';
   if (k === 0) return `${of}Place parts from the tray, then press ▶ Run (Space).${again}`;
   const ghosts = k === 1 ? 'Ghost 1 will replay take 1' : `Ghosts 1–${k} will replay takes 1–${k}`;
@@ -720,8 +756,30 @@ function drawBase(c, t, thumb = false) {
   const lv = state.level;
   drawBackground(c);
   for (const z of lv.noBuild || []) {
-    c.fillStyle = '#ff446611';
+    c.save();
+    c.fillStyle = '#ff44660d';
     c.fillRect(z.x, z.y, z.w, z.h);
+    c.beginPath();
+    c.rect(z.x, z.y, z.w, z.h);
+    c.clip();
+    c.strokeStyle = '#ff446622';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let d = -z.h; d < z.w; d += 14) {
+      c.moveTo(z.x + d, z.y + z.h);
+      c.lineTo(z.x + d + z.h, z.y);
+    }
+    c.stroke();
+    c.restore();
+    c.strokeStyle = '#ff446655';
+    c.setLineDash([5, 5]);
+    c.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
+    c.setLineDash([]);
+    c.fillStyle = '#ff7a95cc';
+    c.font = '600 10px system-ui';
+    c.textAlign = 'right';
+    c.fillText('NO PARTS HERE', z.x + z.w - 6, z.y + z.h - 6);
+    c.textAlign = 'left';
   }
   const g = lv.goal;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
