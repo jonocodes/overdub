@@ -33,20 +33,20 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
 - Tooling:
   - `tools/solve.mjs`: a brute-force single-part solver, used for solvability, cheese and difficulty.
+  - `just audit`: solution counts for each board's key step. Physics constants live in `TUNING` in `src/sim.js`, and the audit can override them.
   - `tools/shots.mjs`: a Chromium run of every board.
   - 26 node tests, including the ghost-rule invariants and regression tests for the seesaw bugs.
 
 ## In progress
 
-- Physics tuning pass to make placement more forgiving (branch `iter/tune-physics`). See the 2026-12-31 entry in the session log.
+- Nothing. Pick from **Next**.
 
 ## Next (in priority order)
 
-1. **Forgiving physics.** Many solutions fail if a part is 10 px off. Measure the working region of each board's key step with the solver, then tune restitution and friction, or add catch lips to landing spots. Keep one-take cheese at 0.
-2. **Select, then edit.** Tap or click a part to select it, and show rotate / flip / delete buttons on it. This replaces the hidden Q/E, scroll and right-click controls, and it's the first step towards mobile.
-3. **Goal rule.** Brushing the goal and bouncing back out counts as a win. Either make that feel intended (flash and chime at the touch, which already happens) or require the marble to stay in for a moment.
-4. **Readability polish.** A caption for the take dots, the seesaw's long and short arms, a lock hint when hovering a locked part, and ghost labels that don't overlap plate labels.
-5. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
+1. **Select, then edit.** Tap or click a part to select it, and show rotate / flip / delete buttons on it. This replaces the hidden Q/E, scroll and right-click controls, and it's the first step towards mobile.
+2. **Goal rule.** Brushing the goal and bouncing back out counts as a win. Either make that feel intended (flash and chime at the touch, which already happens) or require the marble to stay in for a moment.
+3. **Readability polish.** A caption for the take dots, the seesaw's long and short arms, a lock hint when hovering a locked part, and ghost labels that don't overlap plate labels.
+4. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
 
 ## Later
 
@@ -60,6 +60,28 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - More parts from BRAINSTORM.md: the Tally glass pane (breaks after touches from N different takes), and Sustain / Mute pads that freeze or erase a ghost.
 - A timeline scrubber with divergence markers, and shareable solution URLs.
 
+## Findings
+
+- **Lowering bounciness makes boards harder, not easier** (audit, 2026-12-31). With `wallBounce` cut from 0.3 to 0.15 or 0.1:
+  - Billiards went from 60 solutions to 0–5, because it needs the bounces.
+  - Hold the Door and Playground lost 10–30% of their solutions.
+  - Catapult gained about 10%.
+
+  So keep the current physics and get forgiveness from each board's geometry: funnels, wider goal mouths, catch lips.
+- Difficulty baseline, as single-part placements out of about 10k for the key step:
+
+  | Board | Key step | Solutions |
+  |---|---|---|
+  | First Take | take 1 | 554 |
+  | Hold the Door | take 1 to plate A | 181 |
+  | Hold the Door | take 2 | 3441 |
+  | Catapult | take 2 | 136 |
+  | Billiards | take 2 | 102, after lowering its lip (was 60) |
+  | Playground | take 1 to plate A | 336 |
+  | Playground | take 2 | 977 |
+
+  One-take cheese is 0 for both Catapult and Billiards.
+
 ## Session log
 
 - **2026-12-31:**
@@ -67,4 +89,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Added seesaws and the Catapult board, removed the diorama, and did a clarity pass.
   - A 3-reviewer review (new player, physics, levels) led to a batch of fixes. Dropped Two Hands because it repeated Hold the Door.
   - Added the trampoline, serving over Tailscale, and the first commit.
-  - Started the physics tuning pass.
+  - Tuning pass: added `TUNING` and `just audit`, learned that lower bounce hurts (see Findings), and widened Billiards' goal mouth.

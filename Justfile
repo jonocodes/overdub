@@ -22,3 +22,7 @@ shots out="shots":
 # Unit tests, then play every board's golden solution in Chromium (needs `just serve`)
 check: test
     node tools/shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-shots
+
+# Difficulty audit: solution counts for each board's key step (slow: ~30 s per line)
+audit level="all" tuning="{}":
+    node tools/audit.mjs {{level}} '{{tuning}}'

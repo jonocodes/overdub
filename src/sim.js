@@ -7,10 +7,14 @@ export const WALL_H = 4;
 export const PLANK_H = 4;
 export const MAX_TICKS = 120 * 14;
 
-const E_WALL = 0.3;
-const E_ECHO = 0.75;
-const SLIDE_KEEP = 0.9995;
-const ROLL_DECEL = 30;
+/** Feel constants, exported so tools/audit.mjs can try alternatives. */
+export const TUNING = {
+  wallBounce: 0.3,
+  wallBounceMinSpeed: 40,
+  ghostBounce: 0.75,
+  slideKeep: 0.9995,
+  rollDecel: 30,
+};
 const MAX_SPEED = 1400;
 const REST_TICKS = 40;
 const REST_DRIFT = 2;
@@ -69,13 +73,13 @@ function collideSeg(b, s) {
   b.y = cy + ny * min;
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return 0;
-  const e = s.bounce ? (-vn < 60 ? 0 : s.bounce) : -vn < 40 ? 0 : E_WALL;
+  const e = s.bounce ? (-vn < 60 ? 0 : s.bounce) : -vn < TUNING.wallBounceMinSpeed ? 0 : TUNING.wallBounce;
   b.vx -= (1 + e) * vn * nx;
   b.vy -= (1 + e) * vn * ny;
-  b.vx *= SLIDE_KEEP;
-  b.vy *= SLIDE_KEEP;
+  b.vx *= TUNING.slideKeep;
+  b.vy *= TUNING.slideKeep;
   const sp = Math.hypot(b.vx, b.vy);
-  const k = sp > 0 ? Math.max(0, 1 - (ROLL_DECEL * DT) / sp) : 0;
+  const k = sp > 0 ? Math.max(0, 1 - (TUNING.rollDecel * DT) / sp) : 0;
   b.vx *= k;
   b.vy *= k;
   return -vn;
@@ -92,8 +96,8 @@ function collideEcho(b, ex, ey, evx, evy) {
   b.y = ey + ny * 2 * R;
   const rel = (b.vx - evx) * nx + (b.vy - evy) * ny;
   if (rel >= 0) return 0;
-  b.vx -= (1 + E_ECHO) * rel * nx;
-  b.vy -= (1 + E_ECHO) * rel * ny;
+  b.vx -= (1 + TUNING.ghostBounce) * rel * nx;
+  b.vy -= (1 + TUNING.ghostBounce) * rel * ny;
   return -rel;
 }
 
@@ -180,10 +184,10 @@ function collideSeesaw(b, s, vx, vy, invMass) {
   if (invMass > 0) {
     b.vx += j * nx * invMass;
     b.vy += j * ny * invMass;
-    b.vx *= SLIDE_KEEP;
-    b.vy *= SLIDE_KEEP;
+    b.vx *= TUNING.slideKeep;
+    b.vy *= TUNING.slideKeep;
     const sp = Math.hypot(b.vx, b.vy);
-    const k = sp > 0 ? Math.max(0, 1 - (ROLL_DECEL * DT) / sp) : 0;
+    const k = sp > 0 ? Math.max(0, 1 - (TUNING.rollDecel * DT) / sp) : 0;
     b.vx *= k;
     b.vy *= k;
   }
