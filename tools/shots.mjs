@@ -1,13 +1,24 @@
 // Screenshots each board while playing its golden solution: the first missed take,
 // the build view of the final take, a mid-run frame and the result card.
+// Usage: node tools/shots.mjs [url] [outdir] [--theme <id>]
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
 const { chromium } = await import(`${pwPath}/index.mjs`);
-const url = process.argv[2] || 'http://127.0.0.1:8123/';
-const out = process.argv[3] || 'shots';
+const args = process.argv.slice(2);
+const themeAt = args.indexOf('--theme');
+const theme = themeAt >= 0 ? args.splice(themeAt, 2)[1] : null;
+/** Opens pages in the theme asked for with `--theme <id>`, through `?theme=`. */
+const themed = (u) => {
+  if (!theme) return u;
+  const x = new URL(u);
+  x.searchParams.set('theme', theme);
+  return x.href;
+};
+const url = themed(args[0] || 'http://127.0.0.1:8123/');
+const out = args[1] || 'shots';
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: chrome });
@@ -101,7 +112,7 @@ await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/editor-4-solved.png` });
 await page.locator('#card-buttons button', { hasText: 'Share board' }).click();
 await page.screenshot({ path: `${out}/editor-5-share.png` });
-await page.goto(await page.inputValue('#share-url'));
+await page.goto(themed(await page.inputValue('#share-url')));
 await page.waitForFunction(() => window.game?.state.custom);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/editor-6-link.png` });

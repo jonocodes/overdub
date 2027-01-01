@@ -1,15 +1,15 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
-import { struck, strike, stringLength, bendFor, strokeBent, tintUnder, tintOver, clearRings, ringState } from './ring.js';
-import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
+import { struck, strike, stringLength, clearRings, ringState } from './ring.js';
+import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
 import { echoSend } from './mix.js';
-import { drawBackdrop, drawWalls, drawAtmosphere, goalNear } from './atmosphere.js';
+import { goalNear } from './atmosphere.js';
+import { theme, themeList, setTheme, onThemeChange } from './themes/index.js';
+import { line, rgba } from './themes/space.js';
 
-const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
-const LIVE = '#ffffff';
 const GRID = 10;
 const TICKS_PER_FRAME = 2;
 
@@ -220,10 +220,10 @@ function machineStory() {
     first('tally-touch', 'touched the glass');
     first('mute', 'was muted');
     facts.sort((a, b) => a[0] - b[0]);
-    return facts.length ? `<li style="--c:${TAKE_COLORS[i]}"><b>ghost ${i + 1}</b> ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
+    return facts.length ? `<li style="--c:${theme.colors.takes[i]}"><b>ghost ${i + 1}</b> ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
   });
   const broke = rec.tallyBrokenAt?.find((t) => t >= 0);
-  if (broke != null) lines.push(`<li style="--c:#9be8ff">the glass broke at ${secs(broke)}</li>`);
+  if (broke != null) lines.push(`<li style="--c:${theme.colors.glass}">the glass broke at ${secs(broke)}</li>`);
   return lines.some(Boolean) ? `<ul class="story">${lines.join('')}</ul>` : '';
 }
 
@@ -503,7 +503,7 @@ function giveHint() {
 function drawHint(c) {
   const h = state.hint;
   const golden = state.level.solution?.[h.take] || [];
-  const color = TAKE_COLORS[h.take];
+  const color = theme.colors.takes[h.take];
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 400);
   for (const p of golden) {
     if (h.level === 1) {
@@ -943,7 +943,7 @@ function renderChrome() {
   for (let i = 0; i < lv.takes; i++) {
     const d = document.createElement('div');
     d.className = 'take-dot' + (i < takeIndex() ? ' done' : i === takeIndex() ? ' now' : '');
-    d.style.setProperty('--c', TAKE_COLORS[i]);
+    d.style.setProperty('--c', theme.colors.takes[i]);
     d.textContent = i + 1;
     d.title = i < takeIndex() ? `Take ${i + 1}: kept as a ghost` : i === takeIndex() ? `Take ${i + 1}: now` : `Take ${i + 1}`;
     $('takes').append(d);
@@ -987,19 +987,15 @@ function renderChrome() {
 
 const iconCache = {};
 function partIcon(type) {
-  if (!iconCache[type]) {
+  const key = `${theme.id}:${type}`;
+  if (!iconCache[key]) {
     const c = document.createElement('canvas');
     c.width = 160;
     c.height = 48;
-    const g = c.getContext('2d');
-    g.translate(80, 18);
-    g.scale(1, 1);
-    const len = PART_TYPES[type].len;
-    g.scale(Math.min(1, 140 / len), Math.min(1, 140 / len));
-    drawPart(g, { type, id: 'icon', x: PART_TYPES[type].seesaw ? (PART_TYPES[type].left - PART_TYPES[type].right) / 2 : 0, y: 0, angle: 0 }, TAKE_COLORS[0], null);
-    iconCache[type] = c.toDataURL();
+    theme.draw.partIcon(c.getContext('2d'), type, theme.colors.takes[0]);
+    iconCache[key] = c.toDataURL();
   }
-  return `<img class="icon" src="${iconCache[type]}" alt="" draggable="false">`;
+  return `<img class="icon" src="${iconCache[key]}" alt="" draggable="false">`;
 }
 
 function starString(n, total = 3) {
@@ -1044,41 +1040,7 @@ function hideCard() {
 }
 
 // ---------- drawing ----------
-
-function line(c, ax, ay, bx, by, width, color) {
-  c.strokeStyle = color;
-  c.lineWidth = width;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(ax, ay);
-  c.lineTo(bx, by);
-  c.stroke();
-}
-
-const SHADOW = 'rgba(0,0,0,0.38)';
-
-function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, shine = 0.35, bend = null } = {}) {
-  const seg = { ax, ay, bx, by };
-  const stroke = (f0, f1, ox, oy, w, col) =>
-    bend ? strokeBent(c, seg, bend, { f0, f1, ox, oy, width: w, color: col }) : line(c, ax + (bx - ax) * f0 + ox, ay + (by - ay) * f0 + oy, ax + (bx - ax) * f1 + ox, ay + (by - ay) * f1 + oy, w, col);
-  if (shadow) stroke(0, 1, 3, 5, width, SHADOW);
-  stroke(0, 1, 0, 0, width, color);
-  const L = Math.hypot(bx - ax, by - ay) || 1;
-  let nx = -(by - ay) / L;
-  let ny = (bx - ax) / L;
-  if (ny > 0) {
-    nx = -nx;
-    ny = -ny;
-  }
-  const o = width * 0.22;
-  if (grain) {
-    c.save();
-    c.globalAlpha = 0.28;
-    for (const [k, a, b] of [[0.18, 0.08, 0.6], [-0.2, 0.35, 0.95], [0.02, 0.55, 0.85]]) stroke(a, b, -nx * width * k, -ny * width * k, 1, '#000');
-    c.restore();
-  }
-  if (shine) stroke(0, 1, nx * o, ny * o, Math.max(1, width * 0.28), `rgba(255,255,255,${shine})`);
-}
+// Each visual primitive is a hook on the active theme (src/themes/); this section decides what to draw and when.
 
 function recAt(t) {
   return Math.min(t, state.rec.ticks - 1);
@@ -1090,174 +1052,47 @@ function seesawAngle(id, restDeg, t) {
   return s.angles[recAt(t)];
 }
 
-function drawSeesaw(c, p, a, color, { glow = false } = {}) {
-  const [left, right] = seesawArms(p);
-  const cs = Math.cos(a);
-  const sn = Math.sin(a);
-  const fg = c.createLinearGradient(p.x - 10, 0, p.x + 10, 0);
-  fg.addColorStop(0, '#8e97c4');
-  fg.addColorStop(1, '#4b5280');
-  c.fillStyle = SHADOW;
-  c.beginPath();
-  c.moveTo(p.x + 3, p.y + 5);
-  c.lineTo(p.x - 7, p.y + 23);
-  c.lineTo(p.x + 13, p.y + 23);
-  c.fill();
-  c.fillStyle = fg;
-  c.beginPath();
-  c.moveTo(p.x, p.y);
-  c.lineTo(p.x - 10, p.y + 18);
-  c.lineTo(p.x + 10, p.y + 18);
-  c.closePath();
-  c.fill();
-  c.fillStyle = '#3a4068';
-  c.fillRect(p.x - 13, p.y + 17, 26, 3);
-  if (glow) line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 8, color + '44');
-  const seg = { ax: p.x - cs * left, ay: p.y - sn * left, bx: p.x + cs * right, by: p.y + sn * right };
-  strung(c, p, seg, PLANK_H * 2 + 1, (bend) => {
-    beam(c, seg.ax, seg.ay, seg.bx, seg.by, PLANK_H * 2 + 1, color, { grain: true, bend });
-    if (left === right) return;
-    const k = (left > right ? right : -left) * 0.7;
-    c.save();
-    c.translate(p.x + cs * k, p.y + sn * k);
-    c.rotate(a);
-    c.fillStyle = color;
-    c.fillRect(-8, PLANK_H + (bend ? bend((left + k) / (left + right)) : 0), 16, 7);
-    c.restore();
-  });
-  c.fillStyle = '#d8ddf5';
-  c.beginPath();
-  c.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#2a2f50';
-  c.beginPath();
-  c.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
-  c.fill();
-}
-
-let hatchPattern = null;
-/** The no-parts zones' diagonal hatching as one repeating tile, so a big zone is a single fill instead of dozens of strokes. */
-function hatch(c) {
-  if (!hatchPattern) {
-    const k = 2;
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = 14 * k;
-    const g = tile.getContext('2d');
-    g.scale(k, k);
-    g.fillStyle = '#ff44660d';
-    g.fillRect(0, 0, 14, 14);
-    g.strokeStyle = '#ff446622';
-    g.lineWidth = 2;
-    g.beginPath();
-    for (const o of [-14, 0, 14]) {
-      g.moveTo(o, 14);
-      g.lineTo(o + 14, 0);
-    }
-    g.stroke();
-    hatchPattern = c.createPattern(tile, 'repeat');
-    hatchPattern.setTransform(new DOMMatrix().scale(1 / k));
-  }
-  return hatchPattern;
-}
-
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
+  const C = theme.colors;
+  const D = theme.draw;
   const labels = [];
-  drawBackdrop(c, lv, thumb);
-  for (const z of lv.noBuild || []) {
-    c.fillStyle = hatch(c);
-    c.fillRect(z.x, z.y, z.w, z.h);
-    c.strokeStyle = '#ff446655';
-    c.setLineDash([5, 5]);
-    c.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
-    c.setLineDash([]);
-    labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 6, y: z.y + z.h - 6, color: '#ff7a95cc', font: '600 10px system-ui', align: 'right' });
-  }
-  const g = lv.goal;
-  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+  D.backdrop(c, lv, thumb);
+  for (const z of lv.noBuild || []) D.noBuild(c, z, labels);
   const reached = t != null && state.rec.success && t >= state.rec.successTick;
-  c.fillStyle = thumb ? 'rgba(125,255,154,0.55)' : reached ? `rgba(125,255,154,${0.35 + 0.15 * pulse})` : `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
-  c.fillRect(g.x, g.y, g.w, g.h);
-  if (!thumb) {
-    c.save();
-    c.beginPath();
-    c.rect(g.x, g.y, g.w, g.h);
-    c.clip();
-    c.strokeStyle = reached ? '#7dff9a55' : '#7dff9a1c';
-    c.lineWidth = 6;
-    const off = (performance.now() / 60) % 24;
-    for (let x = g.x - g.h - 24 + off; x < g.x + g.w; x += 24) {
-      c.beginPath();
-      c.moveTo(x, g.y + g.h);
-      c.lineTo(x + g.h, g.y);
-      c.stroke();
-    }
-    c.restore();
-    c.strokeStyle = '#7dff9a88';
-    c.lineWidth = 1.5;
-    c.setLineDash([6, 4]);
-    c.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1);
-    c.setLineDash([]);
-  }
-  labels.push({ text: 'GOAL', x: g.x + 4, y: g.y + 13, color: '#7dff9a', font: '600 11px system-ui' });
+  D.goal(c, lv.goal, { reached, thumb }, labels);
   (lv.portals || []).forEach((pp, i) => {
-    drawPortal(c, pp.a, PORTAL_COLORS[i % PORTAL_COLORS.length], 'in', thumb);
-    drawPortal(c, pp.b, PORTAL_COLORS[i % PORTAL_COLORS.length], 'out', thumb);
+    D.portal(c, pp.a, C.portals[i % C.portals.length], 'in', thumb);
+    D.portal(c, pp.b, C.portals[i % C.portals.length], 'out', thumb);
   });
-  if (lv.star) drawStar(c, lv.star, t, thumb);
+  if (lv.star) D.star(c, lv.star, { got: t != null && state.rec.starAt >= 0 && t >= state.rec.starAt, thumb });
 
   const down = t == null ? '' : state.rec.platesDown[recAt(t)];
-  for (const p of lv.plates || []) {
-    const on = down.includes(p.id);
-    c.fillStyle = on ? '#ffd16666' : '#ffd16618';
-    c.fillRect(p.x, p.y, p.w, p.h);
-    c.fillStyle = on ? '#ffd166' : '#ffd16699';
-    c.fillRect(p.x, p.y + p.h - 5, p.w, 5);
-    labels.push({ text: p.id, x: p.x + p.w / 2 - 4, y: p.y - 4, color: on ? '#ffd166' : '#ffd16699', font: '700 13px system-ui' });
-  }
-  for (const m of lv.mutes || []) drawMute(c, m, t, thumb, labels);
+  for (const p of lv.plates || []) D.plate(c, p, { on: down.includes(p.id) }, labels);
+  for (const m of lv.mutes || []) D.mute(c, m, { t, at: t == null ? -1 : mutedAt(m.take), thumb }, labels);
   (lv.gates || []).forEach((gt, i) => {
     const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
-    const [ax, ay, bx, by] = gt.wall;
-    if (open) {
-      c.setLineDash([4, 6]);
-      line(c, ax, ay, bx, by, 2, '#ff9f4355');
-      c.setLineDash([]);
-    } else beam(c, ax, ay, bx, by, WALL_H * 2 + 2, '#ff9f43');
-    if (gt.delay && !thumb) drawDelay(c, lv, gt, t);
+    D.gate(c, gt.wall, { open });
+    if (gt.delay && !thumb) D.gateDelay(c, delayEnds(lv, gt), gt.delay, t == null ? null : delayHeld(gt, recAt(t)));
   });
-  (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb, labels));
-  for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
-  drawWalls(c, lv.walls, thumb);
+  (lv.fans || []).forEach((f, i) => D.fan(c, f, { on: t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb }, labels));
+  for (const b of lv.belts || []) D.belt(c, beltSegment(b));
+  D.walls(c, lv.walls, thumb);
   const take = thumb ? 0 : takeIndex();
-  drawPhased(c, lv.scaffold, take === 0, TAKE_COLORS[0], 'take 1 only', thumb);
-  (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
+  D.scaffold(c, lv.scaffold, { present: take === 0, color: C.takes[0], text: 'take 1 only', thumb });
+  (lv.tallies || []).forEach((ta, i) =>
+    D.glass(c, ta, {
+      touches: t == null ? 0 : state.rec.tallyTouches[i].filter((k) => k <= t).length,
+      broken: t != null && state.rec.tallyBrokenAt[i] >= 0 && t >= state.rec.tallyBrokenAt[i],
+      thumb,
+    }),
+  );
   if (!thumb) {
-    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), color: '#ff9f43', font: '600 10px system-ui' });
+    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), color: C.gate, font: '600 10px system-ui' });
   }
-  (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
-
-  const s = lv.spout;
-  c.fillStyle = thumb ? '#ffffff' : '#c9cfee44';
-  c.beginPath();
-  c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
-  c.fill();
-  drawLabels(c, labels);
-}
-
-function drawLabels(c, labels) {
-  c.save();
-  c.lineJoin = 'round';
-  c.lineWidth = 3;
-  c.strokeStyle = '#04050dcc';
-  for (const l of labels) {
-    c.font = l.font;
-    c.textAlign = l.align || 'left';
-    c.strokeText(l.text, l.x, l.y);
-    c.fillStyle = l.color;
-    c.fillText(l.text, l.x, l.y);
-  }
-  c.restore();
+  (lv.seesaws || []).forEach((p, i) => D.boardSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t)));
+  D.spout(c, lv.spout, thumb);
+  D.labels(c, labels);
 }
 
 const gateLabel = (gt) => (gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open') + (gt.delay ? ` · ${delayText(gt.delay)} delay` : '');
@@ -1271,53 +1106,9 @@ function delayEnds(lv, gt) {
   return d(ax, ay) <= d(bx, by) ? [ax, ay, bx, by] : [bx, by, ax, ay];
 }
 
-/**
- * A delayed gate as a delay line: the last `delay` ticks of its plates' state run along it from
- * the plate end, so a press enters there and the gate flips when it reaches the far end.
- */
-function drawDelay(c, lv, gt, t) {
-  const [ax, ay, bx, by] = delayEnds(lv, gt);
-  const L = Math.hypot(bx - ax, by - ay);
-  const ux = (bx - ax) / L;
-  const uy = (by - ay) / L;
-  const at = (f) => [ax + ux * L * f, ay + uy * L * f];
-  c.save();
-  c.lineCap = 'round';
-  line(c, ax, ay, bx, by, 3, '#2a160899');
-  c.lineCap = 'butt';
-  c.strokeStyle = '#2a1608cc';
-  c.lineWidth = 1.5;
-  const steps = gt.delay / 30;
-  for (let k = 0; k <= steps; k++) {
-    const [x, y] = at(k / steps);
-    c.beginPath();
-    c.moveTo(x - uy * 6, y + ux * 6);
-    c.lineTo(x + uy * 6, y - ux * 6);
-    c.stroke();
-  }
-  if (t != null) {
-    const now = recAt(t);
-    const held = (k) => k >= 0 && gt.opensWhen.every((id) => state.rec.platesDown[k].includes(id));
-    c.lineCap = 'round';
-    c.shadowColor = '#ffd166';
-    c.shadowBlur = 14;
-    let run = -1;
-    for (let j = 0; j <= gt.delay; j++) {
-      const on = j < gt.delay && held(now - j);
-      if (on && run < 0) run = j;
-      if (on || run < 0) continue;
-      const [sx, sy] = at(run / gt.delay);
-      const [hx, hy] = at(j / gt.delay);
-      line(c, sx, sy, hx, hy, 7, '#ffd16688');
-      line(c, sx, sy, hx, hy, 3, '#fff3c4');
-      c.fillStyle = '#fffbe8';
-      c.beginPath();
-      c.arc(hx, hy, 5.5, 0, Math.PI * 2);
-      c.fill();
-      run = -1;
-    }
-  }
-  c.restore();
+/** Whether all the gate's plates were down j ticks before tick `now`. */
+function delayHeld(gt, now) {
+  return (j) => now - j >= 0 && gt.opensWhen.every((id) => state.rec.platesDown[now - j].includes(id));
 }
 
 /**
@@ -1331,367 +1122,17 @@ function gateLabelAt(lv, [ax, ay, bx, by]) {
   return fromLeft ? { x: tx + 8, y: ty + 12, align: 'left' } : { x: tx - 6, y: ty + 12, align: 'right' };
 }
 
-/** Walls that exist only in some takes: solid when present, a faint dashed outline otherwise. */
-function drawPhased(c, walls = [], present, color, text, thumb) {
-  for (const [ax, ay, bx, by] of walls) {
-    if (present) {
-      line(c, ax + 3, ay + 5, bx + 3, by + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
-      beam(c, ax, ay, bx, by, WALL_H * (thumb ? 5 : 2) + 2, color, { shadow: false, shine: 0.5 });
-      if (!thumb) {
-        c.save();
-        c.setLineDash([6, 8]);
-        c.lineDashOffset = calm.matches ? 0 : -performance.now() / 80;
-        line(c, ax, ay, bx, by, 2, '#ffffffaa');
-        c.restore();
-      }
-    } else {
-      c.setLineDash([3, 7]);
-      line(c, ax, ay, bx, by, 2, `${color}77`);
-      c.setLineDash([]);
-    }
-    if (thumb) continue;
-    const len = Math.hypot(bx - ax, by - ay);
-    c.save();
-    c.translate((ax + bx) / 2, (ay + by) / 2);
-    let a = Math.atan2(by - ay, bx - ax);
-    if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI;
-    c.rotate(a);
-    c.fillStyle = present ? color : `${color}88`;
-    c.font = '600 10px system-ui';
-    c.textAlign = 'center';
-    if (len > 80) c.fillText(present ? text.toUpperCase() : `${text} (not now)`, 0, -10);
-    c.restore();
-  }
-}
-
 /** The tick ghost `k` was muted in the run on screen, or -1. */
 function mutedAt(k) {
   return state.rec?.mutedAt?.[k] ?? -1;
 }
 
-function drawMute(c, m, t, thumb, labels) {
-  const col = TAKE_COLORS[m.take % TAKE_COLORS.length];
-  const at = t == null ? -1 : mutedAt(m.take);
-  const done = at >= 0 && t >= at;
-  const flash = done ? Math.max(0, 1 - (t - at) / 40) : 0;
-  c.save();
-  c.fillStyle = '#04050dd0';
-  c.beginPath();
-  c.roundRect(m.x, m.y, m.w, m.h, 6);
-  c.fill();
-  if (flash) {
-    c.fillStyle = col;
-    c.globalAlpha = flash * 0.35;
-    c.fill();
-    c.globalAlpha = 1;
-  }
-  c.strokeStyle = done ? col : `${col}99`;
-  c.lineWidth = thumb ? 4 : 1.5;
-  c.setLineDash(done || thumb ? [] : [5, 4]);
-  c.stroke();
-  c.setLineDash([]);
-  const s = thumb ? Math.min(m.w, m.h) / 44 : Math.min(1.2, Math.min(m.w, m.h) / 40);
-  c.translate(m.x + m.w / 2, thumb ? m.y + m.h / 2 : m.y + 16 * s);
-  c.scale(s, s);
-  c.fillStyle = col;
-  c.strokeStyle = col;
-  c.lineWidth = 2.2;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(-14, -4);
-  c.lineTo(-9, -4);
-  c.lineTo(-2, -10);
-  c.lineTo(-2, 10);
-  c.lineTo(-9, 4);
-  c.lineTo(-14, 4);
-  c.closePath();
-  c.fill();
-  c.beginPath();
-  c.moveTo(4, -6);
-  c.lineTo(14, 6);
-  c.moveTo(14, -6);
-  c.lineTo(4, 6);
-  c.stroke();
-  c.restore();
-  if (!thumb) labels.push({ text: `MUTE ${m.take + 1}`, x: m.x + m.w / 2, y: m.y + 42, color: col, font: '700 11px system-ui', align: 'center' });
-}
-
-const AIR = '#8ff0ff';
-function drawFan(c, f, on, thumb, labels) {
-  const len = Math.hypot(f.push[0], f.push[1]);
-  const ux = f.push[0] / len;
-  const uy = f.push[1] / len;
-  c.save();
-  c.fillStyle = on ? '#8ff0ff14' : '#8ff0ff06';
-  c.fillRect(f.x, f.y, f.w, f.h);
-  c.beginPath();
-  c.rect(f.x, f.y, f.w, f.h);
-  c.clip();
-  const span = Math.abs(ux) * f.w + Math.abs(uy) * f.h;
-  const across = Math.abs(uy) * f.w + Math.abs(ux) * f.h;
-  const cx = f.x + f.w / 2;
-  const cy = f.y + f.h / 2;
-  const now = thumb ? 0 : performance.now() / 1000;
-  c.lineCap = 'round';
-  for (let k = 0; k < Math.max(3, across / 14); k++) {
-    const off = (k + 0.5) * 14 - across / 2;
-    const speed = on ? 120 + ((k * 37) % 60) : 0;
-    const along = ((((k * 53) % 97) / 97) * span + now * speed) % span - span / 2;
-    const x = cx + ux * along - uy * off;
-    const y = cy + uy * along + ux * off;
-    const tail = on ? 26 : 10;
-    c.strokeStyle = on ? `${AIR}${k % 2 ? '66' : '40'}` : `${AIR}22`;
-    c.lineWidth = on ? 2 : 1.5;
-    c.beginPath();
-    c.moveTo(x - ux * tail, y - uy * tail);
-    c.lineTo(x, y);
-    c.stroke();
-  }
-  c.restore();
-  c.strokeStyle = on ? `${AIR}88` : `${AIR}33`;
-  c.setLineDash([4, 6]);
-  c.lineWidth = 1.5;
-  c.strokeRect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1);
-  c.setLineDash([]);
-  if (!thumb) labels.push({ text: f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', x: f.x + 4, y: f.y + f.h - 5, color: on ? AIR : `${AIR}88`, font: '600 10px system-ui' });
-}
-
-const PORTAL_COLORS = ['#b48cff', '#5ef2c8'];
-function drawPortal(c, [x, y], col, end, thumb) {
-  const now = performance.now() / 1000;
-  const r = PORTAL_R + (thumb ? 4 : 0);
-  c.save();
-  const g = c.createRadialGradient(x, y, 2, x, y, r);
-  g.addColorStop(0, '#05060f');
-  g.addColorStop(0.7, '#0b0a1f');
-  g.addColorStop(1, col + '88');
-  c.fillStyle = g;
-  c.shadowColor = col;
-  c.shadowBlur = 16;
-  c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
-  c.fill();
-  c.shadowBlur = 0;
-  c.strokeStyle = col;
-  c.lineWidth = 2.5;
-  for (let k = 0; k < 3; k++) {
-    const a = (end === 'in' ? 1 : -1) * now * 2.2 + (k * Math.PI * 2) / 3;
-    c.beginPath();
-    c.arc(x, y, r - 1, a, a + 1.2);
-    c.stroke();
-  }
-  c.restore();
-}
-
-const GOLD = '#ffd166';
-function starPath(c, x, y, r, rot) {
-  c.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
-    const rr = i % 2 ? r * 0.45 : r;
-    c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  c.closePath();
-}
-
-function drawStar(c, st, t, thumb) {
-  const got = t != null && state.rec.starAt >= 0 && t >= state.rec.starAt;
-  const now = performance.now() / 1000;
-  if (got) {
-    c.strokeStyle = GOLD + '44';
-    c.lineWidth = 1;
-    starPath(c, st.x, st.y, 9, 0);
-    c.stroke();
-    return;
-  }
-  const r = thumb ? 16 : 10 + Math.sin(now * 3) * 1;
-  c.save();
-  c.shadowColor = GOLD;
-  c.shadowBlur = 14;
-  c.fillStyle = GOLD;
-  starPath(c, st.x, st.y, r, thumb ? 0 : Math.sin(now * 1.5) * 0.25);
-  c.fill();
-  c.restore();
-  c.fillStyle = '#fff8e0';
-  starPath(c, st.x - 1.5, st.y - 1.5, r * 0.35, 0);
-  c.fill();
-}
-
-const GLASS = '#9be8ff';
-function drawGlass(c, ta, i, t, thumb) {
-  const [ax, ay, bx, by] = ta.wall;
-  const touches = t == null ? 0 : state.rec.tallyTouches[i].filter((k) => k <= t).length;
-  const broken = t != null && state.rec.tallyBrokenAt[i] >= 0 && t >= state.rec.tallyBrokenAt[i];
-  const L = Math.hypot(bx - ax, by - ay);
-  const ux = (bx - ax) / L;
-  const uy = (by - ay) / L;
-  if (broken) {
-    line(c, ax, ay, ax + ux * 6, ay + uy * 6, WALL_H * 2, GLASS + '88');
-    line(c, bx, by, bx - ux * 6, by - uy * 6, WALL_H * 2, GLASS + '88');
-    c.setLineDash([2, 7]);
-    line(c, ax, ay, bx, by, 1, GLASS + '44');
-    c.setLineDash([]);
-    return;
-  }
-  const hw = thumb ? 10 : 6;
-  c.save();
-  c.translate(ax, ay);
-  c.rotate(Math.atan2(uy, ux));
-  c.fillStyle = GLASS + '40';
-  c.strokeStyle = GLASS;
-  c.lineWidth = 1.5;
-  c.shadowColor = GLASS;
-  c.shadowBlur = 8;
-  c.fillRect(0, -hw, L, hw * 2);
-  c.strokeRect(0, -hw, L, hw * 2);
-  c.shadowBlur = 0;
-  c.strokeStyle = '#ffffffaa';
-  for (const f of [0.2, 0.3, 0.75]) {
-    c.beginPath();
-    c.moveTo(L * f, hw - 1);
-    c.lineTo(L * f + hw * 1.6, -hw + 1);
-    c.stroke();
-  }
-  c.restore();
-  c.strokeStyle = '#ffffff';
-  c.lineWidth = 1.2;
-  for (let k = 0; k < touches; k++) {
-    const f = 0.3 + 0.4 * ((k * 0.618) % 1);
-    const cx = ax + ux * L * f;
-    const cy = ay + uy * L * f;
-    c.beginPath();
-    for (let j = 0; j < 5; j++) {
-      const a = j * 1.3 + k;
-      const r = 6 + ((j * 7 + k * 3) % 9);
-      c.moveTo(cx, cy);
-      c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    }
-    c.stroke();
-  }
-  if (!thumb) {
-    c.fillStyle = GLASS;
-    c.font = '600 10px system-ui';
-    c.fillText(`glass ${touches}/${ta.need}`, Math.min(ax, bx) - 20, Math.min(ay, by) - 6);
-  }
-}
-
-function drawConveyor(c, s, col) {
-  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
-  const ux = (s.bx - s.ax) / L;
-  const uy = (s.by - s.ay) / L;
-  beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 6, col, { shine: 0.3 });
-  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 - 1, '#15182c');
-  const gap = 12;
-  const off = ((performance.now() / 1000) * Math.abs(s.belt) * 0.25) % gap;
-  const dir = Math.sign(s.belt);
-  c.strokeStyle = col;
-  c.lineWidth = 1.5;
-  c.beginPath();
-  for (let d = 8 + (dir > 0 ? off : gap - off); d < L - 8; d += gap) {
-    const x = s.ax + ux * d;
-    const y = s.ay + uy * d;
-    c.moveTo(x - ux * 2.5 * dir - uy * 3, y - uy * 2.5 * dir + ux * 3);
-    c.lineTo(x + ux * 2.5 * dir, y + uy * 2.5 * dir);
-    c.lineTo(x - ux * 2.5 * dir + uy * 3, y - uy * 2.5 * dir - ux * 3);
-  }
-  c.stroke();
-  for (const [x, y] of [[s.ax, s.ay], [s.bx, s.by]]) {
-    c.fillStyle = col;
-    c.beginPath();
-    c.arc(x, y, 5, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#15182c';
-    c.beginPath();
-    c.arc(x, y, 1.8, 0, Math.PI * 2);
-    c.fill();
-  }
-}
-
-function drawBumper(c, p, col, t, glow) {
-  const r = PART_TYPES.bumper.r;
-  const lit = t != null && state.rec?.events.some((e) => e.kind === 'bump' && e.x === p.x && e.y === p.y && e.t <= t && t - e.t < 10);
-  c.fillStyle = SHADOW;
-  c.beginPath();
-  c.arc(p.x + 3, p.y + 5, r, 0, Math.PI * 2);
-  c.fill();
-  if (glow || lit) {
-    c.fillStyle = col + (lit ? '88' : '44');
-    c.beginPath();
-    c.arc(p.x, p.y, r + (lit ? 9 : 6), 0, Math.PI * 2);
-    c.fill();
-  }
-  const g = c.createRadialGradient(p.x - 4, p.y - 4, 1, p.x, p.y, r);
-  g.addColorStop(0, lit ? '#ffffff' : '#e8ecff');
-  g.addColorStop(0.45, col);
-  g.addColorStop(1, '#15182c');
-  c.fillStyle = g;
-  c.beginPath();
-  c.arc(p.x, p.y, r, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = lit ? '#ffffff' : col;
-  c.lineWidth = 2;
-  c.beginPath();
-  c.arc(p.x, p.y, r - 4, 0, Math.PI * 2);
-  c.stroke();
-}
-
-/** Draws a part a marble can strike through `body(bend)`, shivering and glowing while a strike rings on it. */
-function strung(c, key, seg, width, body) {
-  if (c !== ctx) return body(null);
-  const bend = bendFor(key);
-  tintUnder(c, seg, width, key, bend);
-  body(bend);
-  tintOver(c, seg, width, key, bend);
-}
-
-function drawTrampoline(c, s, col, key) {
-  strung(c, key, s, PLANK_H * 2, (bend) => trampoline(c, s, col, bend));
-}
-
-function trampoline(c, s, col, bend) {
-  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
-  const flip = s.bx - s.ax < 0 ? -1 : 1;
-  const nx = (-(s.by - s.ay) / L) * flip;
-  const ny = ((s.bx - s.ax) / L) * flip;
-  const fx = (f, k) => [s.ax + (s.bx - s.ax) * f + nx * k, s.ay + (s.by - s.ay) * f + ny * k];
-  const give = (f, k) => (bend ? bend(f) * flip * (1 - k / 11) : 0);
-  line(c, ...fx(0.1, 11).map((v, i) => v + (i ? 5 : 3)), ...fx(0.9, 11).map((v, i) => v + (i ? 5 : 3)), 4, SHADOW);
-  for (const f of [0.12, 0.88]) line(c, ...fx(f, give(f, 0)), ...fx(f, 11), 3, '#6b7299');
-  line(c, ...fx(0.08, 11), ...fx(0.92, 11), 3, '#555c8a');
-  c.strokeStyle = col;
-  c.lineWidth = 1.5;
-  c.beginPath();
-  for (let i = 0; i <= 8; i++) {
-    const f = 0.15 + (0.7 * i) / 8;
-    const k = i % 2 ? 7 : 3;
-    c.lineTo(...fx(f, k + give(f, k)));
-  }
-  c.stroke();
-  if (bend) {
-    strokeBent(c, s, bend, { width: PLANK_H * 2, color: col });
-    strokeBent(c, s, bend, { width: 2, color: '#ffffffaa' });
-  } else {
-    line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
-    line(c, s.ax, s.ay, s.bx, s.by, 2, '#ffffffaa');
-  }
-}
-
-function drawPart(c, p, color, t, { locked = false, held = false, hover = false, invalid = false } = {}) {
-  const col = invalid ? '#ff4466' : locked ? color + 'aa' : color;
-  if (PART_TYPES[p.type].seesaw) return drawSeesaw(c, p, seesawAngle(p.id, p.angle, t), col, { glow: held || hover });
-  const s = partSegment(p);
-  if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
-  if (p.type === 'trampoline') return drawTrampoline(c, s, col, p);
-  if (s.kick) return drawBumper(c, p, col, t, held || hover);
-  if (s.belt) return drawConveyor(c, s, col);
-  strung(c, p, s, PLANK_H * 2 + 1, (bend) => {
-    beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held, bend });
-    const d = bend ? bend(0.5) / PART_TYPES[p.type].len : 0;
-    c.fillStyle = '#0a0d1c';
-    c.beginPath();
-    c.arc(p.x - (s.by - s.ay) * d, p.y + (s.bx - s.ax) * d, 2.5, 0, Math.PI * 2);
-    c.fill();
-  });
+/** A part as it stands at tick t (null while building): a seesaw's tilt, and whether a bumper just kicked. */
+function drawPart(c, p, color, t, look = {}) {
+  const type = PART_TYPES[p.type];
+  const angle = type.seesaw ? seesawAngle(p.id, p.angle, t) : null;
+  const lit = !!type.kick && t != null && !!state.rec?.events.some((e) => e.kind === 'bump' && e.x === p.x && e.y === p.y && e.t <= t && t - e.t < 10);
+  theme.draw[p.type](c, p, color, { ...look, angle, lit });
 }
 
 /** An undone ghost rewinds: it runs back along its path as the trail retracts, over half a second. */
@@ -1701,15 +1142,15 @@ function drawRewind(c) {
   const p = (performance.now() - fx.start) / 500;
   if (p >= 1) return (state.rewindFx = null);
   const t = Math.round((1 - p * p) * (fx.rec.ticks - 1));
-  const color = TAKE_COLORS[fx.i];
+  const color = theme.colors.takes[fx.i];
   c.save();
   c.shadowColor = color;
   c.shadowBlur = 12;
-  drawTrail(c, fx.rec, t + 1, color, 1 - p * 0.5, false, 3);
+  theme.draw.trail(c, fx.rec, t + 1, color, 1 - p * 0.5, false, 3);
   c.restore();
   const [x, y] = recPos(fx.rec, t);
   c.globalAlpha = 1 - p;
-  drawMarble(c, x, y, color, 'armed', spinAt(fx.rec, t), fx.i + 1);
+  theme.draw.marble(c, x, y, color, 'armed', spinAt(fx.rec, t), fx.i + 1);
   c.globalAlpha = 1;
 }
 
@@ -1720,62 +1161,6 @@ function keepSweep() {
   const ms = performance.now() - fx.start;
   if (ms > 1100) return (state.keepFx = null);
   return { i: fx.i, p: Math.min(1, ms / 650), fade: ms < 650 ? 1 : 1 - (ms - 650) / 450 };
-}
-
-function drawTrail(c, rec, upto, color, alpha = 1, dashed = false, width = 2) {
-  const n = Math.min(upto, rec.ticks);
-  if (n < 2) return;
-  c.strokeStyle = color;
-  c.globalAlpha = alpha;
-  c.lineWidth = width;
-  if (dashed) c.setLineDash([3, 5]);
-  c.beginPath();
-  c.moveTo(rec.frames[0], rec.frames[1]);
-  for (let i = 1; i < n; i++) {
-    const x = rec.frames[i * 2];
-    const y = rec.frames[i * 2 + 1];
-    if (Math.hypot(x - rec.frames[i * 2 - 2], y - rec.frames[i * 2 - 1]) > JUMP) c.moveTo(x, y);
-    else c.lineTo(x, y);
-  }
-  c.stroke();
-  c.setLineDash([]);
-  c.globalAlpha = 1;
-}
-
-function drawAfterimages(c, rec, t, color) {
-  const [x0, y0] = recPos(rec, t);
-  for (let k = 4; k >= 1; k--) {
-    const tt = t - k * 5;
-    if (tt < 0) continue;
-    const [x, y] = recPos(rec, tt);
-    if (Math.hypot(x - x0, y - y0) < 4 || Math.hypot(x - x0, y - y0) > JUMP * k * 5) continue;
-    c.globalAlpha = 0.28 * (1 - k / 5);
-    c.strokeStyle = color;
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.arc(x, y, R * (1 - k * 0.06), 0, Math.PI * 2);
-    c.stroke();
-  }
-  c.globalAlpha = 1;
-}
-
-function drawComet(c, rec, t) {
-  const n = Math.min(t, rec.ticks - 1);
-  const len = 36;
-  c.save();
-  c.globalCompositeOperation = 'lighter';
-  c.lineCap = 'round';
-  for (let i = Math.max(1, n - len); i <= n; i++) {
-    if (Math.hypot(rec.frames[i * 2] - rec.frames[i * 2 - 2], rec.frames[i * 2 + 1] - rec.frames[i * 2 - 1]) > JUMP) continue;
-    const k = 1 - (n - i) / len;
-    c.strokeStyle = `rgba(190,205,255,${0.55 * k})`;
-    c.lineWidth = 2 + k * (R * 1.2);
-    c.beginPath();
-    c.moveTo(rec.frames[(i - 1) * 2], rec.frames[(i - 1) * 2 + 1]);
-    c.lineTo(rec.frames[i * 2], rec.frames[i * 2 + 1]);
-    c.stroke();
-  }
-  c.restore();
 }
 
 function spinAt(rec, t) {
@@ -1789,96 +1174,6 @@ function spinAt(rec, t) {
   return rec.spin[Math.min(t, rec.ticks - 1)];
 }
 
-function drawMarble(c, x, y, color, kind, spin = 0, notches = 1) {
-  if (kind !== 'unarmed') {
-    c.fillStyle = 'rgba(0,0,0,0.3)';
-    c.beginPath();
-    c.ellipse(x + 3, y + 6, R * 0.9, R * 0.6, 0, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.beginPath();
-  c.arc(x, y, R, 0, Math.PI * 2);
-  if (kind === 'live') {
-    const g = c.createRadialGradient(x - 3, y - 3, 1, x, y, R);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(1, '#b8c4ff');
-    c.shadowColor = '#ffffff';
-    c.shadowBlur = 10;
-    c.fillStyle = g;
-    c.fill();
-    c.shadowBlur = 0;
-    c.save();
-    c.translate(x, y);
-    c.rotate(spin);
-    c.strokeStyle = '#7f8fe0aa';
-    c.lineWidth = 2.2;
-    c.beginPath();
-    c.arc(0, 0, R * 0.55, -0.4, 1.4);
-    c.stroke();
-    c.strokeStyle = '#ff9fe088';
-    c.beginPath();
-    c.arc(0, 0, R * 0.55, 2.7, 4.5);
-    c.stroke();
-    c.restore();
-  } else if (kind === 'armed') {
-    c.fillStyle = color + '66';
-    c.fill();
-    c.strokeStyle = color;
-    c.lineWidth = 2;
-    c.stroke();
-    c.fillStyle = '#ffffffaa';
-    c.beginPath();
-    c.arc(x - 3.5, y - 3.5, 2.5, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = color;
-    c.lineWidth = 1.5;
-    c.beginPath();
-    for (let n = 0; n < notches; n++) {
-      const a = spin + (n * Math.PI * 2) / notches;
-      c.moveTo(x + Math.cos(a) * R * 0.2, y + Math.sin(a) * R * 0.2);
-      c.lineTo(x + Math.cos(a) * R * 0.75, y + Math.sin(a) * R * 0.75);
-    }
-    c.stroke();
-  } else {
-    c.strokeStyle = color + 'aa';
-    c.lineWidth = 1.5;
-    c.setLineDash([3, 3]);
-    c.stroke();
-    c.setLineDash([]);
-  }
-}
-
-function takeBadge(c, x, y, k) {
-  c.fillStyle = '#0a0d1c';
-  c.beginPath();
-  c.arc(x, y, 5.5, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = TAKE_COLORS[k];
-  c.font = '700 8px system-ui';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(String(k + 1), x, y + 0.5);
-  c.textAlign = 'left';
-  c.textBaseline = 'alphabetic';
-}
-
-function takeMark(c, x, y, r, k) {
-  c.beginPath();
-  if (k % 4 === 0) c.arc(x, y, r, 0, Math.PI * 2);
-  else if (k % 4 === 1) c.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
-  else if (k % 4 === 2) {
-    c.moveTo(x, y - r * 1.1);
-    c.lineTo(x + r, y + r * 0.75);
-    c.lineTo(x - r, y + r * 0.75);
-  } else {
-    c.moveTo(x, y - r * 1.15);
-    c.lineTo(x + r, y);
-    c.lineTo(x, y + r * 1.15);
-    c.lineTo(x - r, y);
-  }
-  c.fill();
-}
-
 function recPos(rec, t) {
   const i = Math.min(t, rec.ticks - 1) * 2;
   return [rec.frames[i], rec.frames[i + 1]];
@@ -1886,15 +1181,14 @@ function recPos(rec, t) {
 
 const placedLabels = [];
 function label(c, x, y, text, color) {
-  c.font = '600 11px system-ui';
-  const w = c.measureText(text).width;
-  const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
-  let ly = y - 10;
-  const step = ly < 60 ? 12 : -12;
-  while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += step;
-  placedLabels.push({ x: lx, y: ly, w });
-  c.fillStyle = color;
-  c.fillText(text, lx, ly);
+  theme.draw.ghostLabel(c, x, y, text, color, (w) => {
+    const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
+    let ly = y - 10;
+    const step = ly < 60 ? 12 : -12;
+    while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += step;
+    placedLabels.push({ x: lx, y: ly, w });
+    return [lx, ly];
+  });
 }
 
 function draw() {
@@ -1929,11 +1223,11 @@ function draw() {
   ctx.restore();
   const bar = state.encore && calm.matches ? 1 : k;
   if (bar) {
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = theme.colors.encoreBar;
     ctx.fillRect(0, 0, W, 34 * bar);
     ctx.fillRect(0, H - 34 * bar, W, 34 * bar);
     ctx.globalAlpha = bar;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = theme.colors.encoreText;
     ctx.font = '700 13px system-ui';
     ctx.fillText('🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
     ctx.globalAlpha = 1;
@@ -1958,29 +1252,27 @@ function reserveLabels(lv) {
   for (const [ax, ay, bx, by] of lv.scaffold || []) if (Math.abs(by - ay) < Math.abs(bx - ax)) add((ax + bx) / 2 - 45, (ay + by) / 2 - 10, 90);
 }
 
-const LIVE_LIGHT = '#c4d0ff';
-
 /** Lights the board: a pool round each marble in its take colour, and the goal beacon by how near the live marble is. */
 function lightScene(c, t) {
   const lights = [];
   const add = (x, y, color, a, r) => lights.push({ x, y, color, a, r });
   const lv = state.level;
   if (t == null) {
-    state.committed.forEach((take, i) => add(...recPos(take.rec, state.peek ?? take.rec.ticks), TAKE_COLORS[i], 0.12, 90));
-    add(lv.spout.x, lv.spout.y, LIVE_LIGHT, 0.14, 110);
-    drawAtmosphere(c, lv, lights, 0);
+    state.committed.forEach((take, i) => add(...recPos(take.rec, state.peek ?? take.rec.ticks), theme.colors.takes[i], 0.12, 90));
+    add(lv.spout.x, lv.spout.y, theme.colors.liveLight, 0.14, 110);
+    theme.draw.atmosphere(c, lv, lights, 0);
     return;
   }
   state.committed.forEach((take, i) => {
     const mt = mutedAt(i);
     if (mt >= 0 && t >= mt) return;
     const armed = state.rec.armedAt[i] >= 0 && t >= state.rec.armedAt[i];
-    add(...recPos(take.rec, t), TAKE_COLORS[i], armed ? 0.26 : 0.08, 100);
+    add(...recPos(take.rec, t), theme.colors.takes[i], armed ? 0.26 : 0.08, 100);
   });
   const [x, y] = recPos(state.rec, t);
-  add(x, y, LIVE_LIGHT, 0.3, 130);
+  add(x, y, theme.colors.liveLight, 0.3, 130);
   const reached = state.rec.success && t >= state.rec.successTick;
-  drawAtmosphere(c, lv, lights, reached ? 1 : goalNear(lv.goal, x, y));
+  theme.draw.atmosphere(c, lv, lights, reached ? 1 : goalNear(lv.goal, x, y));
 }
 
 function drawScene() {
@@ -1993,8 +1285,8 @@ function drawScene() {
 
   state.committed.forEach((take, i) => {
     for (const p of take.parts) {
-      drawPart(ctx, p, TAKE_COLORS[i], t, { locked: true });
-      takeBadge(ctx, p.x, p.y, i);
+      drawPart(ctx, p, theme.colors.takes[i], t, { locked: true });
+      theme.draw.takeBadge(ctx, p.x, p.y, i);
     }
   });
 
@@ -2002,32 +1294,32 @@ function drawScene() {
     const peek = state.peek;
     const sweep = keepSweep();
     state.committed.forEach((take, i) => {
-      drawTrail(ctx, take.rec, take.rec.ticks, TAKE_COLORS[i], 0.6, true);
+      theme.draw.trail(ctx, take.rec, take.rec.ticks, theme.colors.takes[i], 0.6, true);
       let at = peek ?? take.rec.ticks;
       if (sweep?.i === i && peek == null) {
         at = Math.round(sweep.p * (take.rec.ticks - 1));
         ctx.save();
-        ctx.shadowColor = TAKE_COLORS[i];
+        ctx.shadowColor = theme.colors.takes[i];
         ctx.shadowBlur = 14;
-        drawTrail(ctx, take.rec, at + 1, TAKE_COLORS[i], sweep.fade, false, 4);
+        theme.draw.trail(ctx, take.rec, at + 1, theme.colors.takes[i], sweep.fade, false, 4);
         ctx.restore();
       }
       const [x, y] = recPos(take.rec, at);
-      if (peek != null) drawAfterimages(ctx, take.rec, peek, TAKE_COLORS[i]);
-      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', peek == null ? 0 : spinAt(take.rec, peek), i + 1);
-      label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
+      if (peek != null) theme.draw.afterimages(ctx, take.rec, peek, theme.colors.takes[i]);
+      theme.draw.marble(ctx, x, y, theme.colors.takes[i], 'armed', peek == null ? 0 : spinAt(take.rec, peek), i + 1);
+      label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
     });
     drawRewind(ctx);
     if (peek != null && state.lastRec) {
       const [x, y] = recPos(state.lastRec, peek);
-      drawMarble(ctx, x, y, LIVE, 'unarmed');
-      label(ctx, x, y, 'last run', '#aab3e0');
+      theme.draw.marble(ctx, x, y, theme.colors.live, 'unarmed');
+      label(ctx, x, y, 'last run', theme.colors.lastRun);
     }
   }
 
   for (const p of state.current) {
     const held = state.held?.part === p;
-    drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
+    drawPart(ctx, p, theme.colors.takes[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
   }
 
   if (state.mode === 'build' && state.hint?.take === takeIndex()) drawHint(ctx);
@@ -2037,23 +1329,23 @@ function drawScene() {
     const sg = partSegment(p);
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
     ctx.setLineDash([6, 6]);
-    line(ctx, sg.ax, sg.ay, sg.bx, sg.by, PLANK_H * 2 + 2, `rgba(79,209,255,${0.25 + 0.35 * pulse})`);
+    line(ctx, sg.ax, sg.ay, sg.bx, sg.by, PLANK_H * 2 + 2, rgba(theme.colors.takes[0], 0.25 + 0.35 * pulse));
     ctx.setLineDash([]);
     ctx.font = '600 13px system-ui';
-    ctx.fillStyle = '#4fd1ff';
+    ctx.fillStyle = theme.colors.takes[0];
     ctx.fillText('drag a plank here ↓', sg.ax - 10, Math.min(sg.ay, sg.by) - 14);
   }
 
   if (state.mode === 'build' && state.lockedHover) {
     const { part, take } = state.lockedHover;
     ctx.font = '600 12px system-ui';
-    ctx.fillStyle = TAKE_COLORS[take];
+    ctx.fillStyle = theme.colors.takes[take];
     ctx.fillText(`🔒 locked (take ${take + 1})`, part.x + 10, part.y - 14);
   }
 
   if (state.mode === 'build') {
-    if (state.lastRec) drawTrail(ctx, state.lastRec, state.lastRec.ticks, LIVE, 0.3, true);
-    drawMarble(ctx, lv.spout.x, lv.spout.y, LIVE, 'live');
+    if (state.lastRec) theme.draw.trail(ctx, state.lastRec, state.lastRec.ticks, theme.colors.live, 0.3, true);
+    theme.draw.marble(ctx, lv.spout.x, lv.spout.y, theme.colors.live, 'live');
     return;
   }
 
@@ -2061,21 +1353,21 @@ function drawScene() {
   state.committed.forEach((take, i) => {
     const mt = mutedAt(i);
     const muted = mt >= 0 && t >= mt;
-    drawTrail(ctx, take.rec, muted ? mt : t, TAKE_COLORS[i], 0.35);
+    theme.draw.trail(ctx, take.rec, muted ? mt : t, theme.colors.takes[i], 0.35);
     const [x, y] = recPos(take.rec, t);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
     if (muted) {
       drawMutedGhost(ctx, x, y, i, t - mt, spinAt(take.rec, t));
       return;
     }
-    if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
-    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t), i + 1);
-    if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
+    if (armed) theme.draw.afterimages(ctx, take.rec, t, theme.colors.takes[i]);
+    theme.draw.marble(ctx, x, y, theme.colors.takes[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t), i + 1);
+    if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
   });
-  drawTrail(ctx, rec, t, LIVE, 0.35);
-  drawComet(ctx, rec, t);
+  theme.draw.trail(ctx, rec, t, theme.colors.live, 0.35);
+  theme.draw.comet(ctx, rec, t);
   const [x, y] = recPos(rec, t);
-  drawMarble(ctx, x, y, LIVE, 'live', spinAt(rec, t));
+  theme.draw.marble(ctx, x, y, theme.colors.live, 'live', spinAt(rec, t));
 }
 
 const mid = ([ax, ay, bx, by]) => [(ax + bx) / 2, (ay + by) / 2];
@@ -2160,15 +1452,8 @@ $('tip-ok').onclick = dismissTip;
 
 /** A muted ghost fades to a faint dashed outline that keeps replaying but touches nothing. */
 function drawMutedGhost(c, x, y, i, since, spin = 0) {
-  const fade = Math.min(1, since / 24);
-  if (fade < 1) {
-    c.globalAlpha = 1 - fade;
-    drawMarble(c, x, y, TAKE_COLORS[i], 'armed', spin, i + 1);
-  }
-  c.globalAlpha = 0.35 * fade;
-  drawMarble(c, x, y, TAKE_COLORS[i], 'unarmed');
-  c.globalAlpha = 1;
-  if (since < 90) label(c, x, y, `ghost ${i + 1} muted`, TAKE_COLORS[i]);
+  theme.draw.mutedMarble(c, x, y, theme.colors.takes[i], Math.min(1, since / 24), spin, i + 1);
+  if (since < 90) label(c, x, y, `ghost ${i + 1} muted`, theme.colors.takes[i]);
 }
 
 function placeHandles() {
@@ -2256,57 +1541,17 @@ function drawLooper() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, S, S);
   if (!state.level) return;
-  const n = state.level.takes;
-  const k = takeIndex();
   const plan = planning();
   const rec = plan ? null : state.rec;
-  const span = plan ? planSpan() : rec?.ticks || 0;
-  const t = plan ? state.peek ?? 0 : rec ? state.tick : 0;
-  const f = span > 1 ? Math.min(1, t / (span - 1)) : 0;
-  const a0 = -Math.PI / 2;
-  const at = (v) => a0 + (Math.PI * 2 * v) / Math.max(1, span - 1);
-  const radius = (i) => (n === 1 ? 40 : 18 + (i * 34) / (n - 1));
-  c.lineCap = 'round';
-  for (let i = 0; i < n; i++) {
-    const r = radius(i);
-    const color = i === k ? LIVE : TAKE_COLORS[i];
-    c.lineWidth = 5;
-    c.setLineDash(i > k ? [2, 6] : []);
-    c.strokeStyle = i > k ? '#ffffff22' : `${TAKE_COLORS[i]}40`;
-    c.beginPath();
-    c.arc(S / 2, S / 2, r, 0, Math.PI * 2);
-    c.stroke();
-    c.setLineDash([]);
-    if (i > k || !span || (i === k && !rec)) continue;
-    let from = 0;
-    let to = t;
-    if (i < k) {
-      const armed = rec ? rec.armedAt[i] : 0;
-      const muted = rec ? mutedAt(i) : -1;
-      if (armed < 0 || t < armed) continue;
-      from = armed;
-      to = muted >= 0 ? Math.min(t, muted) : t;
-      const since = t - armed;
-      if (rec && state.mode === 'run' && since < 30) {
-        c.shadowColor = color;
-        c.shadowBlur = 12 * (1 - since / 30);
-      }
-    }
-    if (to <= from) continue;
-    c.strokeStyle = color;
-    c.beginPath();
-    c.arc(S / 2, S / 2, r, at(from), at(to));
-    c.stroke();
-    c.shadowBlur = 0;
-  }
-  if (!span) return;
-  const a = a0 + Math.PI * 2 * f;
-  c.strokeStyle = '#ffffffcc';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(S / 2 + Math.cos(a) * 8, S / 2 + Math.sin(a) * 8);
-  c.lineTo(S / 2 + Math.cos(a) * (radius(n - 1) + 5), S / 2 + Math.sin(a) * (radius(n - 1) + 5));
-  c.stroke();
+  theme.draw.looper(c, S, {
+    n: state.level.takes,
+    k: takeIndex(),
+    rec,
+    span: plan ? planSpan() : rec?.ticks || 0,
+    t: plan ? state.peek ?? 0 : rec ? state.tick : 0,
+    running: state.mode === 'run',
+    mutedAt,
+  });
 }
 
 // ---------- audio ----------
@@ -2614,14 +1859,14 @@ function playEvents(t) {
     clearRings();
   }
   fxLastT = t;
-  const emit = (ev, gain, color = LIVE, src = 'live') => {
+  const emit = (ev, gain, color = theme.colors.live, src = 'live') => {
     if (!fxReady(`${src}:${ev.kind}:${ev.echo ?? ""}`, t)) return;
-    if (state.attract) pulseTitle(ev.x, src === 'live' ? TAKE_COLORS[takeIndex()] : color);
+    if (state.attract) pulseTitle(ev.x, src === 'live' ? theme.colors.takes[takeIndex()] : color);
     const voice = src === 'live' ? takeIndex() : src;
     const pluck = (who, rec, types) => {
       const cand = struck(ev.x, ev.y, strings(who, rec, ev.t).filter((s) => types.includes(s.type)));
       if (!cand) return 0;
-      strike(cand, ev.x, ev.y, ev.v, TAKE_COLORS[who]);
+      strike(cand, ev.x, ev.y, ev.v, theme.colors.takes[who]);
       return stringLength(cand, ev.x, ev.y);
     };
     const ownRec = src === 'live' ? state.rec : state.committed[src].rec;
@@ -2630,47 +1875,47 @@ function playEvents(t) {
       sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
     } else if (ev.kind === 'echo-hit') {
       audio.note(ev.x, 900, { bright: true, gain, voice: ev.echo });
-      const c = TAKE_COLORS[ev.echo];
+      const c = theme.colors.takes[ev.echo];
       sparks(ev.x, ev.y, c, 18, 300);
       ring(ev.x, ev.y, c, 50);
       kick(Math.min(9, 3 + ev.v / 150), c, 0.5);
     } else if (ev.kind === 'ghost-seesaw') {
       audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo, len: pluck(ev.echo, state.rec, ['seesaw']) });
-      const c = TAKE_COLORS[ev.echo];
+      const c = theme.colors.takes[ev.echo];
       sparks(ev.x, ev.y, c, 20, 320);
       ring(ev.x, ev.y, c, 60);
       kick(Math.min(10, 4 + ev.v / 120), c, 0.45);
     } else if (ev.kind === 'bounce') {
       const len = pluck(voice, ownRec, ['trampoline']);
       audio.note(ev.x, ev.v * 1.5, { bright: true, octave: len ? 0 : 1, gain, voice, len });
-      sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
-      ring(ev.x, ev.y, '#ff9fe0', 30);
+      sparks(ev.x, ev.y, theme.colors.bounce, 10, 220);
+      ring(ev.x, ev.y, theme.colors.bounce, 30);
     } else if (ev.kind === 'portal') {
       audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8, voice });
       audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6, voice });
-      ring(ev.x, ev.y, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 30);
-      ring(ev.tx, ev.ty, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 36);
-      sparks(ev.tx, ev.ty, color === LIVE ? '#d9c8ff' : color, 10, 200);
+      ring(ev.x, ev.y, theme.colors.portals[ev.pair % theme.colors.portals.length], 30);
+      ring(ev.tx, ev.ty, theme.colors.portals[ev.pair % theme.colors.portals.length], 36);
+      sparks(ev.tx, ev.ty, color === theme.colors.live ? theme.colors.portalSpark : color, 10, 200);
     } else if (ev.kind === 'bump') {
       audio.note(ev.x, 1100, { bright: true, gain, voice });
-      sparks(ev.x, ev.y, '#ffffff', 10, 260);
-      ring(ev.x, ev.y, '#ffffff', 34);
+      sparks(ev.x, ev.y, theme.colors.flash, 10, 260);
+      ring(ev.x, ev.y, theme.colors.flash, 34);
       kick(2);
     } else if (ev.kind === 'star') {
       [7, 12].forEach((s, i) => setTimeout(() => audio.note(W * (0.3 + 0.2 * i), 900, { bright: true, octave: 1 }), i * 70));
-      sparks(ev.x, ev.y, GOLD, 16, 240);
-      ring(ev.x, ev.y, GOLD, 40);
+      sparks(ev.x, ev.y, theme.colors.star, 16, 240);
+      ring(ev.x, ev.y, theme.colors.star, 40);
     } else if (ev.kind === 'tally-touch') {
       audio.note(ev.x, 700, { bright: true, octave: 1, gain: 0.6 });
-      sparks(ev.x, ev.y, GLASS, 8, 180);
+      sparks(ev.x, ev.y, theme.colors.glass, 8, 180);
     } else if (ev.kind === 'break') {
       [0, 3, 7, 10, 14].forEach((s, i) => setTimeout(() => audio.note(W * (0.2 + 0.12 * i), 1000, { bright: true, octave: 1 }), i * 35));
       const [ax, ay, bx, by] = state.level.tallies[ev.tally].wall;
-      for (let k = 0; k <= 6; k++) sparks(ax + ((bx - ax) * k) / 6, ay + ((by - ay) * k) / 6, k % 2 ? '#ffffff' : GLASS, 7, 260);
-      ring(ev.x, ev.y, GLASS, 70);
-      kick(7, GLASS, 0.5);
+      for (let k = 0; k <= 6; k++) sparks(ax + ((bx - ax) * k) / 6, ay + ((by - ay) * k) / 6, k % 2 ? theme.colors.flash : theme.colors.glass, 7, 260);
+      ring(ev.x, ev.y, theme.colors.glass, 70);
+      kick(7, theme.colors.glass, 0.5);
     } else if (ev.kind === 'mute') {
-      const c = TAKE_COLORS[ev.echo];
+      const c = theme.colors.takes[ev.echo];
       audio.cut(ev.x, ev.echo);
       puff(ev.x, ev.y, c);
       ring(ev.x, ev.y, c, 34);
@@ -2680,9 +1925,9 @@ function playEvents(t) {
     } else if (ev.kind === 'goal') {
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;
-      confetti(g.x + g.w / 2, g.y + g.h / 2, ['#7dff9a', '#ffffff', ...TAKE_COLORS]);
-      ring(g.x + g.w / 2, g.y + g.h / 2, '#7dff9a', 90);
-      kick(6, '#7dff9a', 0.6);
+      confetti(g.x + g.w / 2, g.y + g.h / 2, [theme.colors.goal, theme.colors.flash, ...theme.colors.takes]);
+      ring(g.x + g.w / 2, g.y + g.h / 2, theme.colors.goal, 90);
+      kick(6, theme.colors.goal, 0.6);
     }
   };
   if (t === 0 && !state.encore) {
@@ -2696,10 +1941,10 @@ function playEvents(t) {
     if (mutedAt(i) >= 0 && t > mutedAt(i)) return;
     if (t === armedAt) {
       const [x, y] = recPos(take.rec, t);
-      ring(x, y, TAKE_COLORS[i], 28);
+      ring(x, y, theme.colors.takes[i], 28);
       audio.bedArm(i);
     }
-    for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal' || ev.kind === 'bounce' || ev.kind === 'bump')) emit(ev, 0.7, TAKE_COLORS[i], i);
+    for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal' || ev.kind === 'bounce' || ev.kind === 'bump')) emit(ev, 0.7, theme.colors.takes[i], i);
   });
 }
 
@@ -2763,28 +2008,8 @@ function drawLanes() {
   const plan = !state.rec;
   const rec = state.rec;
   const recs = state.committed.map((t) => t.rec).concat(plan ? (state.lastRec ? [state.lastRec] : []) : [rec]);
-  const rowH = h / recs.length;
   const span = Math.max(1, (plan ? planSpan() : rec.ticks) - 1);
-  recs.forEach((r, k) => {
-    const y = (k + 0.5) * rowH;
-    const color = TAKE_COLORS[k % TAKE_COLORS.length];
-    c.fillStyle = `${color}22`;
-    c.fillRect(0, y - 0.5, w, 1);
-    const from = !plan && k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
-    const until = !plan && k < recs.length - 1 && mutedAt(k) >= 0 ? mutedAt(k) : span;
-    let lastX = -Infinity;
-    for (const ev of r.events) {
-      if (!LANE_KINDS.has(ev.kind) || ev.t > until) continue;
-      const x = (ev.t / span) * w;
-      if (x - lastX < 4) continue;
-      lastX = x;
-      const loud = Math.min(1, (ev.v || 600) / 900);
-      c.globalAlpha = ev.t < from ? 0.25 : 0.5 + 0.5 * loud;
-      c.fillStyle = color;
-      takeMark(c, x, y, 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud), k);
-    }
-    c.globalAlpha = 1;
-  });
+  theme.draw.lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds: LANE_KINDS });
 }
 
 function buildTimeline() {
@@ -2802,19 +2027,19 @@ function buildTimeline() {
     marks.append(i);
   };
   drawLanes();
-  rec.armedAt.forEach((t, i) => t >= 0 && add(t, TAKE_COLORS[i], 'arm', `ghost ${i + 1} turns solid`));
+  rec.armedAt.forEach((t, i) => t >= 0 && add(t, theme.colors.takes[i], 'arm', `ghost ${i + 1} turns solid`));
   const seen = new Set();
   for (const ev of rec.events) {
     const key = `${ev.kind}:${ev.echo ?? ''}:${Math.floor(ev.t / 30)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (ev.kind === 'echo-hit') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} hits you`);
-    else if (ev.kind === 'ghost-seesaw') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} slams a seesaw`);
-    else if (ev.kind === 'break') add(ev.t, GLASS, '', 'glass breaks');
-    else if (ev.kind === 'mute') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} muted`);
-    else if (ev.kind === 'star') add(ev.t, GOLD, '', 'star');
-    else if (ev.kind === 'goal') add(ev.t, '#7dff9a', '', 'goal');
-    else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], '', 'portal');
+    if (ev.kind === 'echo-hit') add(ev.t, theme.colors.takes[ev.echo], '', `ghost ${ev.echo + 1} hits you`);
+    else if (ev.kind === 'ghost-seesaw') add(ev.t, theme.colors.takes[ev.echo], '', `ghost ${ev.echo + 1} slams a seesaw`);
+    else if (ev.kind === 'break') add(ev.t, theme.colors.glass, '', 'glass breaks');
+    else if (ev.kind === 'mute') add(ev.t, theme.colors.takes[ev.echo], '', `ghost ${ev.echo + 1} muted`);
+    else if (ev.kind === 'star') add(ev.t, theme.colors.star, '', 'star');
+    else if (ev.kind === 'goal') add(ev.t, theme.colors.goal, '', 'goal');
+    else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, theme.colors.portals[ev.pair % theme.colors.portals.length], '', 'portal');
   }
 }
 
@@ -2971,7 +2196,7 @@ function thumbCanvas() {
   c.height = H * THUMB_SCALE;
   const g = c.getContext('2d');
   g.scale(THUMB_SCALE, THUMB_SCALE);
-  g.fillStyle = '#0a0d1c';
+  g.fillStyle = theme.colors.thumbBg;
   g.fillRect(0, 0, W, H);
   return [c, g];
 }
@@ -3019,14 +2244,14 @@ function playCard(card, level, machine) {
   base.height = H * S;
   const bg = base.getContext('2d');
   bg.scale(S, S);
-  bg.fillStyle = '#0a0d1c';
+  bg.fillStyle = theme.colors.thumbBg;
   bg.fillRect(0, 0, W, H);
   const { level: saved, committed } = state;
   state.level = level;
   state.committed = [];
   drawBase(bg, null, true);
   Object.assign(state, { level: saved, committed });
-  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(bg, { ...p, id: `run${k}-${j}` }, TAKE_COLORS[k], null)));
+  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(bg, { ...p, id: `run${k}-${j}` }, theme.colors.takes[k], null)));
   const cv = document.createElement('canvas');
   cv.className = 'card-run';
   cv.width = base.width;
@@ -3043,9 +2268,9 @@ function playCard(card, level, machine) {
     g.scale(S, S);
     g.lineCap = 'round';
     recs.forEach((r, k) => {
-      const color = k === recs.length - 1 ? LIVE : TAKE_COLORS[k];
+      const color = k === recs.length - 1 ? theme.colors.live : theme.colors.takes[k];
       const at = Math.min(t, r.ticks - 1);
-      drawTrail(g, r, at + 1, color, 0.5, false, 5);
+      theme.draw.trail(g, r, at + 1, color, 0.5, false, 5);
       const [x, y] = recPos(r, at);
       g.shadowColor = color;
       g.shadowBlur = 16;
@@ -3075,11 +2300,11 @@ function machineThumbnail(i, machine) {
   state.committed = [];
   drawBase(g, null, true);
   Object.assign(state, { level: saved, committed });
-  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(g, { ...p, id: `thumb${k}-${j}` }, TAKE_COLORS[k], null)));
+  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(g, { ...p, id: `thumb${k}-${j}` }, theme.colors.takes[k], null)));
   g.lineCap = 'round';
   g.lineJoin = 'round';
   recs.forEach((r, k) => {
-    const color = k === recs.length - 1 ? LIVE : TAKE_COLORS[k];
+    const color = k === recs.length - 1 ? theme.colors.live : theme.colors.takes[k];
     g.strokeStyle = color;
     g.shadowColor = color;
     g.shadowBlur = 12;
@@ -3111,6 +2336,16 @@ function openSelect() {
     audio.bedStop(0.3);
     renderChrome();
   }
+  renderSelect();
+  $('select').hidden = false;
+  document.body.classList.add('picking');
+  for (const el of document.querySelectorAll('header, main')) el.inert = true;
+  const grid = $('select-grid');
+  (grid.querySelector('.current') || grid.querySelector('button'))?.focus({ preventScroll: true });
+}
+
+/** The picker's cards, progress, stats and your boards. */
+function renderSelect() {
   const grid = $('select-grid');
   grid.innerHTML = '';
   LEVELS.forEach((l, i) => {
@@ -3143,10 +2378,6 @@ function openSelect() {
   }
   renderStats();
   renderMine();
-  $('select').hidden = false;
-  document.body.classList.add('picking');
-  for (const el of document.querySelectorAll('header, main')) el.inert = true;
-  (grid.querySelector('.current') || grid.querySelector('button'))?.focus({ preventScroll: true });
 }
 
 /** A strip of lifetime numbers under the picker header, and a shortcut to the first unsolved board. */
@@ -3292,7 +2523,79 @@ function halt() {
 }
 
 const notice = () => (state.notice && performance.now() < state.notice.until ? state.notice.text : null);
+const drawMarble = (...args) => theme.draw.marble(...args);
 const editor = createEditor({ canvas, load, save, notify, notice, drawLevel, drawMarble, partIcon, playCustom, halt, openSelect, closeSelect, showShare, showCard, hideCard });
+
+// ---------- themes ----------
+
+function renderThemeMenu() {
+  const menu = $('theme-menu');
+  menu.innerHTML = '';
+  for (const t of themeList()) {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(t.id === theme.id));
+    b.dataset.theme = t.id;
+    b.innerHTML = `<span class="swatch" aria-hidden="true">${t.colors.takes.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span></span>`;
+    b.lastChild.textContent = t.name;
+    b.onclick = () => {
+      setTheme(t.id);
+      closeThemeMenu();
+    };
+    menu.append(b);
+  }
+}
+
+let themeOwner = null;
+
+/** Opens the theme menu under `btn`: the header's 🎨, or the picker's on narrow phones where the header is full. */
+function openThemeMenu(btn) {
+  renderThemeMenu();
+  const menu = $('theme-menu');
+  menu.hidden = false;
+  themeOwner = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth))}px`;
+  menu.style.top = `${r.bottom + 4}px`;
+  menu.querySelector('[aria-checked="true"]')?.focus();
+}
+
+function closeThemeMenu(refocus = true) {
+  if ($('theme-menu').hidden) return;
+  $('theme-menu').hidden = true;
+  themeOwner.setAttribute('aria-expanded', 'false');
+  if (refocus) themeOwner.focus();
+}
+
+for (const btn of document.querySelectorAll('.theme-btn')) {
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    $('theme-menu').hidden ? openThemeMenu(btn) : closeThemeMenu();
+  };
+}
+$('theme-menu').addEventListener('keydown', (e) => {
+  const items = [...$('theme-menu').querySelectorAll('button')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') closeThemeMenu();
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+  else if (e.key === 'Tab') closeThemeMenu(false);
+  else return;
+  if (e.key !== 'Tab') e.preventDefault();
+  e.stopPropagation();
+});
+document.addEventListener('pointerdown', (e) => !e.target.closest('#theme-menu, .theme-btn') && closeThemeMenu(false));
+
+/** A new theme redraws everything cached (thumbnails, tray icons, timeline lanes) straight away. */
+onThemeChange(() => {
+  thumbs.clear();
+  mineThumbs.clear();
+  renderChrome();
+  if (!$('select').hidden) renderSelect();
+  if (planning()) buildPlanTimeline();
+  else if (state.mode !== 'build' && state.rec) buildTimeline();
+  if (!$('theme-menu').hidden) renderThemeMenu();
+});
 
 // ---------- boot ----------
 
@@ -3313,6 +2616,8 @@ window.game = {
   editor,
   fx: fxState,
   rings: ringState,
+  setTheme,
+  theme: () => theme.id,
 };
 
 $('how').open = !state.solved.has('hold-the-door') && !matchMedia('(max-width: 900px), (max-height: 540px) and (max-width: 1000px)').matches;
