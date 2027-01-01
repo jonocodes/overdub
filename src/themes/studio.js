@@ -202,15 +202,15 @@ function led(c, x, y, col, on, r = 2.6) {
   c.drawImage(img, x - r * 4, y - r * 4, r * 8, r * 8);
 }
 
-/** Screen-printed text: a mono caption with a dark drop under it, the way the panel legends are printed. */
-function print(c, text, x, y, color, size = 8.5, align = 'left', weight = 700) {
+/** Screen-printed text: a mono caption with a dark drop under it, the way the panel legends are printed. `fit` squeezes it into that width. */
+function print(c, text, x, y, color, size = 8.5, align = 'left', weight = 700, fit) {
   c.font = mono(`${weight} ${size}px`);
   c.textAlign = align;
   c.letterSpacing = `${Math.max(0.6, size * 0.16).toFixed(1)}px`;
   c.fillStyle = 'rgba(0,0,0,.75)';
-  c.fillText(text, x, y + 1);
+  c.fillText(text, x, y + 1, fit);
   c.fillStyle = color;
-  c.fillText(text, x, y);
+  c.fillText(text, x, y, fit);
   c.letterSpacing = '0px';
   c.textAlign = 'left';
 }
@@ -410,7 +410,7 @@ function taped(w, h) {
 
 function noBuild(c, z, labels) {
   c.drawImage(taped(z.w, z.h), z.x, z.y, z.w, z.h);
-  labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 8, y: z.y + z.h - 9, color: theme.colors.noBuildLabel, font: '600 10px system-ui', align: 'right' });
+  labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 8, y: z.y + z.h - 9, color: theme.colors.noBuildLabel, font: '600 10px system-ui', align: 'right', fit: z.w - 16 });
 }
 
 const ladders = new Map();
@@ -763,7 +763,7 @@ function gate(c, [ax, ay, bx, by], { open }) {
       c.roundRect(L / 2 - 5.5, -4.5, 11, 9, 2.5);
       c.fill();
     }
-    led(c, open ? cap / 2 : L / 2, 0, open ? '#5dff8a' : REC, true, 2.4);
+    led(c, L / 2, 0, open ? '#5dff8a' : REC, true, 2.4);
   });
 }
 
@@ -901,7 +901,8 @@ function fan(c, f, { on, thumb }, labels) {
   }
   if (!thumb) {
     led(c, vertical ? box.x + box.w / 2 : box.x + 8, vertical ? box.y + 8 : box.y + box.h / 2, on ? '#5dff8a' : '#ff3b30', on, 1.8);
-    labels.push({ text: f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', x: f.x + (vertical && ux > 0 ? d + 5 : 5), y: f.y + f.h - (!vertical && uy < 0 ? d + 6 : 7), color: on ? '#dcecf6' : '#8a969e', font: '600 10px system-ui' });
+    const lx = vertical && ux > 0 ? d + 5 : 5;
+    labels.push({ text: f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', x: f.x + lx, y: f.y + f.h - (!vertical && uy < 0 ? d + 6 : 7), color: on ? '#dcecf6' : '#8a969e', font: '600 10px system-ui', fit: f.w - lx - 5 });
   }
 }
 
@@ -1102,8 +1103,8 @@ function glass(c, ta, { touches, broken, thumb }) {
       c.fill();
     }
   });
-  if (thumb) return;
-  print(c, broken ? 'GLASS · BROKEN' : `GLASS ${touches}/${ta.need}`, Math.min(ax, bx) - 20, Math.min(ay, by) - 7, broken ? 'rgba(214,238,245,.6)' : 'rgba(214,238,245,.88)', 8.5);
+  if (thumb || broken) return;
+  print(c, `GLASS ${touches}/${ta.need}`, Math.min(ax, bx) - 20, Math.min(ay, by) - 7, 'rgba(214,238,245,.88)', 8.5);
 }
 
 // ---------- parts ----------
@@ -1414,7 +1415,6 @@ function spout(c, s, thumb) {
   const right = s.x < W - 110;
   const lx = right ? s.x + rr + 8 : s.x - rr - 8;
   print(c, 'INPUT', lx, s.y - 3, alpha(AMBER, 0.88), 8.5, right ? 'left' : 'right');
-  print(c, 'XLR · TAKE IN', lx, s.y + 8, ink(0.38), 7, right ? 'left' : 'right', 600);
 }
 
 /** A plate's letter as a small keycap that lights amber while the plate is down. */
@@ -1457,7 +1457,7 @@ const textSize = (l) => Math.max(7.5, (parseFloat(/([\d.]+)px/.exec(l.font)?.[1]
 function box(l) {
   if (l.key) return [l.x - 9, l.y - 9, l.x + 9, l.y + 9];
   const size = textSize(l);
-  const w = l.text.length * size * 0.76;
+  const w = Math.min(l.text.length * size * 0.76, l.fit ?? Infinity);
   const x0 = l.align === 'center' ? l.x - w / 2 : l.align === 'right' ? l.x - w : l.x;
   return [x0, l.y - size, x0 + w, l.y + 2];
 }
@@ -1465,8 +1465,8 @@ function box(l) {
 /** The MASTER OUT caption goes above the goal, or below it, or just inside its top, whichever is free. */
 function masterAt(g, others) {
   const x = Math.max(40, Math.min(W - 40, g.x + g.w / 2));
-  const spots = [g.y - 9, g.y + g.h + 21, g.y + 22].filter((y) => y > 20 && y < H - 4);
-  const hit = (y) => others.some(([a, b, c2, d]) => a < x + 34 && c2 > x - 34 && b < y + 2 && d > y - 19);
+  const spots = [g.y - 14, g.y + g.h + 21, g.y + 22].filter((y) => y > 20 && y < H - 4);
+  const hit = (y) => others.some(([a, b, c2, d]) => a < x + 34 && c2 > x - 34 && b < y + 2 && d > y - 22);
   return [x, spots.find((y) => !hit(y)) ?? spots[0] ?? g.y + 22];
 }
 
@@ -1481,7 +1481,7 @@ function labels(c, list) {
       print(c, 'MASTER OUT', x, y - 11, l.lit ? alpha(theme.colors.goal, 0.9) : 'rgba(255,200,120,.6)', 7, 'center');
     }
   }
-  for (const l of list) if (!l.key && !l.master) print(c, shout(l.text), l.x, l.y, l.color, textSize(l), l.align || 'left');
+  for (const l of list) if (!l.key && !l.master) print(c, shout(l.text), l.x, l.y, l.color, textSize(l), l.align || 'left', 700, l.fit);
   c.restore();
 }
 
@@ -1627,7 +1627,7 @@ function afterimages(c, rec, t, color) {
   c.globalAlpha = 1;
 }
 
-/** The recording head: a warm streak behind the live marble, its red REC ring and a REC tag beside it. */
+/** The recording head: a warm streak behind the live marble and, until the take ends, its red REC ring and a REC tag beside it. */
 function comet(c, rec, t) {
   const n = Math.min(t, rec.ticks - 1);
   const len = 28;
@@ -1646,6 +1646,7 @@ function comet(c, rec, t) {
     c.stroke();
   }
   c.restore();
+  if (t >= rec.ticks - 1) return;
   const [x, y] = recPos(rec, n);
   const blink = calm.matches || Math.sin(performance.now() / 160) > -0.6;
   c.drawImage(recRing(), x - R - 10, y - R - 10, R * 2 + 20, R * 2 + 20);
