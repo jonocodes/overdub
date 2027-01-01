@@ -551,7 +551,7 @@ export function placementProblem(level, part, others = []) {
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));
   if (isSeesaw(part) && mine.some((m) => blockers.some((b) => segsNear(m, b, PLANK_H + WALL_H)))) return 'a seesaw needs room to swing';
   if (!isSeesaw(part) && fixed.some((f) => segsCross(s, f))) return 'it would cut through a wall';
-  const swings = others.filter(isSeesaw).flatMap(seesawSweep).concat((level.seesaws || []).flatMap(seesawSweep));
+  const swings = others.filter(isSeesaw).concat(level.seesaws || []).flatMap((p) => seesawSweep(p));
   if (mine.some((m) => swings.some((w) => segsNear(m, w, 2 * PLANK_H)))) return "in a seesaw's swing";
   return null;
 }

@@ -325,3 +325,10 @@ test('every gallery machine solves its board with legal parts, and differs from 
     }
   }
 });
+
+test("a part may not sit in a board seesaw's swing, including the first seesaw's", () => {
+  for (const level of LEVELS.filter((l) => l.seesaws?.length)) {
+    const s = level.seesaws[0];
+    assert.ok(!validPlacement(level, { type: 'plank', x: s.x, y: s.y - 20, angle: 0 }), `${level.id}: plank through the seesaw's swing was allowed`);
+  }
+});
