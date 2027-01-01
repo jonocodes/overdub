@@ -162,3 +162,15 @@ test('uphill: no passive part can lift the marble above its start', () => {
       assert.equal(runTake(level, [part]).success, false, JSON.stringify(part));
     }
 });
+
+test('portals keep speed and direction, and a ghost replaying a jump has no velocity spike', () => {
+  const level = LEVELS.find((l) => l.id === 'wormhole');
+  const [one, two] = runAll(level, level.solution);
+  const jump = one.events.find((e) => e.kind === 'portal');
+  assert.ok(jump, 'take 1 goes through the portal');
+  const t = jump.t;
+  const before = one.frames[(t - 1) * 2 + 1] - one.frames[(t - 2) * 2 + 1];
+  const after = one.frames[(t + 1) * 2 + 1] - one.frames[t * 2 + 1];
+  assert.ok(Math.abs(after - before) < 1, `vertical speed kept: ${before} vs ${after}`);
+  assert.ok(two.success);
+});

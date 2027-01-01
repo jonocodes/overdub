@@ -1,6 +1,6 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
-import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, beltSegment, PLANK_H, WALL_H } from './sim.js';
+import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -665,6 +665,10 @@ function drawBase(c, t, thumb = false) {
   c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
   c.fillText('GOAL', g.x + 4, g.y + 13);
+  (lv.portals || []).forEach((pp, i) => {
+    drawPortal(c, pp.a, PORTAL_COLORS[i % PORTAL_COLORS.length], 'in', thumb);
+    drawPortal(c, pp.b, PORTAL_COLORS[i % PORTAL_COLORS.length], 'out', thumb);
+  });
   if (lv.star) drawStar(c, lv.star, t, thumb);
 
   const down = t == null ? '' : state.rec.platesDown[recAt(t)];
@@ -700,6 +704,33 @@ function drawBase(c, t, thumb = false) {
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
+}
+
+const PORTAL_COLORS = ['#b48cff', '#5ef2c8'];
+function drawPortal(c, [x, y], col, end, thumb) {
+  const now = performance.now() / 1000;
+  const r = PORTAL_R + (thumb ? 4 : 0);
+  c.save();
+  const g = c.createRadialGradient(x, y, 2, x, y, r);
+  g.addColorStop(0, '#05060f');
+  g.addColorStop(0.7, '#0b0a1f');
+  g.addColorStop(1, col + '88');
+  c.fillStyle = g;
+  c.shadowColor = col;
+  c.shadowBlur = 16;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.shadowBlur = 0;
+  c.strokeStyle = col;
+  c.lineWidth = 2.5;
+  for (let k = 0; k < 3; k++) {
+    const a = (end === 'in' ? 1 : -1) * now * 2.2 + (k * Math.PI * 2) / 3;
+    c.beginPath();
+    c.arc(x, y, r - 1, a, a + 1.2);
+    c.stroke();
+  }
+  c.restore();
 }
 
 const GOLD = '#ffd166';
@@ -871,7 +902,12 @@ function drawTrail(c, rec, upto, color, alpha = 1, dashed = false) {
   if (dashed) c.setLineDash([3, 5]);
   c.beginPath();
   c.moveTo(rec.frames[0], rec.frames[1]);
-  for (let i = 1; i < n; i++) c.lineTo(rec.frames[i * 2], rec.frames[i * 2 + 1]);
+  for (let i = 1; i < n; i++) {
+    const x = rec.frames[i * 2];
+    const y = rec.frames[i * 2 + 1];
+    if (Math.hypot(x - rec.frames[i * 2 - 2], y - rec.frames[i * 2 - 1]) > JUMP) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
   c.stroke();
   c.setLineDash([]);
   c.globalAlpha = 1;
@@ -884,6 +920,7 @@ function drawComet(c, rec, t) {
   c.globalCompositeOperation = 'lighter';
   c.lineCap = 'round';
   for (let i = Math.max(1, n - len); i <= n; i++) {
+    if (Math.hypot(rec.frames[i * 2] - rec.frames[i * 2 - 2], rec.frames[i * 2 + 1] - rec.frames[i * 2 - 1]) > JUMP) continue;
     const k = 1 - (n - i) / len;
     c.strokeStyle = `rgba(190,205,255,${0.55 * k})`;
     c.lineWidth = 2 + k * (R * 1.2);
@@ -1113,6 +1150,12 @@ function playEvents(t) {
       audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
       sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
       ring(ev.x, ev.y, '#ff9fe0', 30);
+    } else if (ev.kind === 'portal') {
+      audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8 });
+      audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6 });
+      ring(ev.x, ev.y, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 30);
+      ring(ev.tx, ev.ty, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 36);
+      sparks(ev.tx, ev.ty, color === LIVE ? '#d9c8ff' : color, 10, 200);
     } else if (ev.kind === 'star') {
       [7, 12].forEach((s, i) => setTimeout(() => audio.note(W * (0.3 + 0.2 * i), 900, { bright: true, octave: 1 }), i * 70));
       sparks(ev.x, ev.y, GOLD, 16, 240);
@@ -1142,7 +1185,7 @@ function playEvents(t) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, TAKE_COLORS[i], 28);
     }
-    for (const ev of take.rec.events) if (ev.t === t && ev.kind === 'hit') emit(ev, 0.4, TAKE_COLORS[i], i);
+    for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal')) emit(ev, 0.4, TAKE_COLORS[i], i);
   });
 }
 

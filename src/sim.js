@@ -22,6 +22,9 @@ const GOAL_LINGER = 50;
 const ARM_GAP = 2 * R + 0.5;
 const TOUCH_SLOP = 1.5;
 export const STAR_R = 11;
+export const PORTAL_R = 16;
+/** Frame-to-frame moves longer than this are portal jumps, not motion. */
+export const JUMP = 30;
 const BELT_GRIP = 0.12;
 const SEESAW_TILT = (25 * Math.PI) / 180;
 const SEESAW_INERTIA = 3000;
@@ -230,7 +233,10 @@ function echoPos(rec, t) {
 function echoVel(rec, t) {
   if (t <= 0 || t >= rec.ticks) return [0, 0];
   const i = t * 2;
-  return [(rec.frames[i] - rec.frames[i - 2]) / DT, (rec.frames[i + 1] - rec.frames[i - 1]) / DT];
+  const dx = rec.frames[i] - rec.frames[i - 2];
+  const dy = rec.frames[i + 1] - rec.frames[i - 1];
+  if (Math.hypot(dx, dy) > JUMP) return echoVel(rec, t - 1);
+  return [dx / DT, dy / DT];
 }
 
 /**
@@ -247,6 +253,8 @@ export function runTake(level, parts, echoes = []) {
   const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen }));
   const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), touches: [], brokenAt: -1 }));
   const plates = level.plates || [];
+  const portals = level.portals || [];
+  let portalLock = -1;
 
   const b = { x: level.spout.x, y: level.spout.y, vx: level.spout.vx || 0, vy: level.spout.vy || 0 };
   const frames = [];
@@ -317,6 +325,22 @@ export function runTake(level, parts, echoes = []) {
       for (const ta of tallies) if (ta.brokenAt < 0) hit = Math.max(hit, collideSeg(b, ta.seg));
       for (const s of seesaws) hit = Math.max(hit, collideSeesaw(b, s, b.vx, b.vy, 1));
     }
+    if (portalLock >= 0) {
+      const { a, b: e } = portals[portalLock];
+      if (Math.hypot(b.x - a[0], b.y - a[1]) > PORTAL_R + R && Math.hypot(b.x - e[0], b.y - e[1]) > PORTAL_R + R) portalLock = -1;
+    }
+    portals.forEach((pp, i) => {
+      if (portalLock >= 0) return;
+      for (const [from, to] of [[pp.a, pp.b], [pp.b, pp.a]]) {
+        if (Math.hypot(b.x - from[0], b.y - from[1]) >= PORTAL_R) continue;
+        events.push({ t, kind: 'portal', pair: i, x: from[0], y: from[1], tx: to[0], ty: to[1] });
+        b.x += to[0] - from[0];
+        b.y += to[1] - from[1];
+        portalLock = i;
+        return;
+      }
+    });
+
     for (const s of seesaws) {
       const side = seesawSide(s, b.x, b.y);
       s.side = side && segDistance(b.x, b.y, seesawSegment(s)) < 2 * (R + PLANK_H) ? side : 0;

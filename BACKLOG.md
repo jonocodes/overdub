@@ -29,7 +29,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
 - Conveyor part: a one-way strip running a→b, so rotation sets direction; ⇄ reverses. Level `belts` supported. Animated chevrons.
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Wormhole (portal), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -68,7 +68,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Art pass 1.** Warm "workshop" look: wood-grain planks, a coiled trampoline spring, a metal seesaw with bolts, and a subtle blueprint-grid background. Keep the ghost colours readable.
 - [x] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
 - [x] **Two new boards**: Relay (3-take ghost chain) and Boing (trampoline intro). A seesaw-counterweight board (a resting ghost pins a seesaw, since it has infinite mass) is still in the idea pool.
-- [ ] **Portal pair** (new mechanic). Enter A, exit B with the same speed, rotated. Ghosts use portals from their own take. Add a board.
+- [x] **Portal pair** (new mechanic): level portals, round, same velocity out, two-way. Board: Wormhole. Player-placed portals are a possible follow-up.
 - [ ] **Timeline scrubber.** A slider under the board during and after a run to scrub ticks, with markers where a ghost arms and where ghosts hit things.
 - [ ] **Sound pass.** Softer tones, a pitch-snapped scale per board, subtle reverb, a mute toggle in the UI.
 - [ ] **Share link.** Encode the board plus the parts of each take into the URL hash, and load from it.
@@ -126,6 +126,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Uphill | take 1 (conveyor) | 64; plank-only 0 |
   | Knock Twice | take 1 touches glass | 796 |
   | Knock Twice | take 2 | 262 |
+  | Wormhole | take 2 | 532 (take 1 alone 0) |
   | Relay | take 2 to plate A | 137 |
   | Relay | take 3 | 371 (cheese: take 1 to A 0, 2-take solve 0) |
   | Playground | take 1 to plate A | 336 |
@@ -152,3 +153,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Conveyor mechanic + Uphill board (goal above the spout, so only a belt can get there). A two-sided belt loop doesn't reverse when rotated 180°, which would confuse; belts are one-way strips.
   - Relay board: 3-take baton (ghost 1 knocks take 2 onto A; ghost 2 holds the gate; your own take-2 plank is in the way in take 3).
   - Boing board (trampoline intro, no-build zone above the pit stops plank cheese).
+  - Portals + Wormhole board. The first layout only solved by luck: the gate was open for 8 ticks while ghost 1 bounced on the plate, so the plate was made tall enough to hold a bouncing ghost. Also fixed live teleporting after the ghost-arming check (a replayed take armed its ghost at the portal).

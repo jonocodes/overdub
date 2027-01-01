@@ -31,6 +31,10 @@ const STEPS = {
     { label: 'take 1 -> glass touch', prior: [], type: 'plank', goal: 'glass' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
   ],
+  wormhole: [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
   relay: [
     { label: 'take 2 -> plate A', prior: [[]], type: 'plank', goal: 'A' },
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
