@@ -449,3 +449,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - Fixed: the header fits 360px phones (board number hidden under 400px).
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
   - Narrow phones: under 400px portrait the header hides the board number (the picker shows it) and tightens spacing. 360px phones no longer zoom out (the layout was 378px wide in Space and 370px in Steampunk). A uitest covers both themes.
+  - Jono: "lets only add studio and chalkboard. you can keep the default as it is now." The themes will be Space (default), Steampunk, Studio and Chalkboard; Workshop and Papercraft stay as mockups only. Studio and Chalkboard are being built in parallel worktrees (workflow wf_82571cae-c78), each to Steampunk's coverage bar.
