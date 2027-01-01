@@ -1977,6 +1977,16 @@ function lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds }) {
   });
 }
 
+function labelWidth(c, l) {
+  const size = textSize(l);
+  c.save();
+  c.font = mono(`700 ${size}px`);
+  c.letterSpacing = `${Math.max(0.6, size * 0.16).toFixed(1)}px`;
+  const w = c.measureText(shout(l.text)).width;
+  c.restore();
+  return Math.min(w, l.fit ?? Infinity);
+}
+
 export default {
   id: 'studio',
   name: 'Studio',
@@ -1999,6 +2009,7 @@ export default {
     boardSeesaw: (c, p, angle) => crossfader(c, p, angle, { c: '#8e8c86', hi: '#e4e1da', lo: '#3a3936' }, { board: true }),
     spout,
     labels,
+    labelWidth,
     plank,
     long: plank,
     seesaw,

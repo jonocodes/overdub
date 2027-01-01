@@ -1847,6 +1847,14 @@ function lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds }) {
   });
 }
 
+function labelWidth(c, l) {
+  c.save();
+  c.font = l.font.includes(SERIF) ? l.font : serif(`italic ${l.font.replace(/system-ui.*$/, '').trim()}`);
+  const w = c.measureText(l.text).width;
+  c.restore();
+  return w;
+}
+
 export default {
   id: 'steampunk',
   name: 'Steampunk',
@@ -1869,6 +1877,7 @@ export default {
     boardSeesaw: (c, p, angle) => lever(c, p, angle, null, { brass: true }),
     spout,
     labels,
+    labelWidth,
     plank,
     long: plank,
     seesaw,

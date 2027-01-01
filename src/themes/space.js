@@ -984,6 +984,15 @@ function lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds }) {
   });
 }
 
+/** How wide `labels` draws a label, so the board can find it a spot no wall crosses. */
+function labelWidth(c, l) {
+  c.save();
+  c.font = l.font;
+  const w = c.measureText(l.text).width;
+  c.restore();
+  return w;
+}
+
 export default {
   id: 'space',
   name: 'Space',
@@ -1007,6 +1016,7 @@ export default {
     boardSeesaw: (c, p, angle) => drawSeesaw(c, p, angle, theme.colors.boardSeesaw),
     spout,
     labels,
+    labelWidth,
     plank,
     long: plank,
     seesaw,

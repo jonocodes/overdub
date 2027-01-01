@@ -1645,6 +1645,10 @@ function lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds }) {
   grain(c, c.canvas.width, c.canvas.height, 0.2);
 }
 
+function labelWidth(c, l) {
+  return textWidth(l.text, l.size ?? 15);
+}
+
 export default {
   id: 'chalk',
   name: 'Chalkboard',
@@ -1668,6 +1672,7 @@ export default {
     boardSeesaw,
     spout,
     labels,
+    labelWidth,
     plank,
     long: plank,
     seesaw,

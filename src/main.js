@@ -1058,7 +1058,7 @@ function drawBase(c, t, thumb = false) {
   const D = theme.draw;
   const labels = [];
   D.backdrop(c, lv, thumb);
-  for (const z of lv.noBuild || []) D.noBuild(c, z, labels);
+  for (const z of lv.noBuild || []) tagged(labels, () => D.noBuild(c, z, labels), zoneFit(z));
   const reached = t != null && state.rec.success && t >= state.rec.successTick;
   D.goal(c, lv.goal, { reached, thumb }, labels);
   (lv.portals || []).forEach((pp, i) => {
@@ -1075,7 +1075,7 @@ function drawBase(c, t, thumb = false) {
     D.gate(c, gt.wall, { open });
     if (gt.delay && !thumb) D.gateDelay(c, delayEnds(lv, gt), gt.delay, t == null ? null : delayHeld(gt, recAt(t)));
   });
-  (lv.fans || []).forEach((f, i) => D.fan(c, f, { on: t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb }, labels));
+  (lv.fans || []).forEach((f, i) => tagged(labels, () => D.fan(c, f, { on: t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb }, labels), fanFit(f)));
   for (const b of lv.belts || []) D.belt(c, beltSegment(b));
   D.walls(c, lv.walls, thumb);
   const take = thumb ? 0 : takeIndex();
@@ -1092,7 +1092,71 @@ function drawBase(c, t, thumb = false) {
   }
   (lv.seesaws || []).forEach((p, i) => D.boardSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t)));
   D.spout(c, lv.spout, thumb);
+  for (const l of labels) if (l.room) moveClear(c, lv, l);
   D.labels(c, labels);
+}
+
+/** Runs a hook that pushes labels, marking the ones it adds as free to move round their box. */
+function tagged(labels, hook, fit) {
+  const n = labels.length;
+  hook();
+  for (const l of labels.slice(n)) l.room = fit;
+}
+
+const zoneFit = (z) => ({ box: z, corner: 'br', longest: (text) => text });
+const fanFit = (f) => ({ box: f, corner: 'bl', longest: (text) => (f.when?.length && !text.endsWith(' (off)') ? `${text} (off)` : text) });
+const labelSize = (l) => l.size ?? +(/(\d+(?:\.\d+)?)px/.exec(l.font || '')?.[1] ?? 10);
+
+/** Shifts a theme's label by as much as its clear spot is from its usual corner. */
+function moveClear(c, lv, l) {
+  const w = theme.draw.labelWidth(c, { ...l, text: l.room.longest(l.text) });
+  const home = clearSpot(lv, l.room, w, labelSize(l), true);
+  const to = clearSpot(lv, l.room, w, labelSize(l));
+  l.x += to.x - home.x;
+  l.y += to.y - home.y;
+}
+
+/** Walls, gates, panes and scaffolding: what a board label should not sit on. */
+const obstacles = (lv) => [...lv.walls, ...(lv.gates || []).map((g) => g.wall), ...(lv.tallies || []).map((t) => t.wall), ...(lv.scaffold || []), ...(lv.belts || []).map((b) => b.wall)];
+
+function crosses([ax, ay, bx, by], r, pad = 3) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
+  for (let i = 0; i <= n; i++) {
+    const x = ax + ((bx - ax) * i) / n;
+    const y = ay + ((by - ay) * i) / n;
+    if (x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad) return true;
+  }
+  return false;
+}
+
+const spots = new WeakMap();
+/** Where a label sits in its box: its usual corner, or the nearest spot along the bottom row, then the top row, then rows up from the bottom, that no wall crosses. */
+function clearSpot(lv, { box: b, corner }, w, h, usual = false) {
+  const key = `${Math.round(w)}|${h}|${b.x},${b.y},${b.w},${b.h}|${corner}|${usual}`;
+  let cache = spots.get(lv);
+  if (!cache) spots.set(lv, (cache = new Map()));
+  if (cache.has(key)) return cache.get(key);
+  const right = corner === 'br';
+  const bottom = b.y + b.h - 5;
+  const home = { x: right ? b.x + b.w - 6 : b.x + 4, y: bottom };
+  let pick = home;
+  if (!usual) {
+    const rows = [bottom, b.y + h + 4];
+    for (let y = bottom - 2 * h; y > b.y + 2 * h; y -= h) rows.push(y);
+    const walls = obstacles(lv);
+    search: for (const y of rows) {
+      for (let d = 0; d <= b.w - w - 10; d += 10) {
+        const x = right ? home.x - d : home.x + d;
+        const r = { x: right ? x - w : x, y: y - h, w, h: h + 2 };
+        if (!walls.some((wl) => crosses(wl, r))) {
+          pick = { x, y };
+          break search;
+        }
+      }
+    }
+  }
+  cache.set(key, pick);
+  return pick;
 }
 
 const gateLabel = (gt) => (gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open') + (gt.delay ? ` · ${delayText(gt.delay)} delay` : '');
@@ -1244,8 +1308,13 @@ function reserveLabels(lv) {
     add({ center: x - w / 2, right: x - w, left: x }[align], y, w);
   }
   for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) add(Math.min(ax, bx) - 20, Math.min(ay, by) - 6, 52);
-  for (const z of lv.noBuild || []) add(z.x + z.w - 86, z.y + z.h - 6, 80);
-  for (const f of lv.fans || []) add(f.x + 4, f.y + f.h - 5, 70);
+  const fitted = (fit, text) => {
+    const w = theme.draw.labelWidth(ctx, { text: fit.longest(text), font: '600 10px system-ui' });
+    const s = clearSpot(lv, fit, w, 10);
+    add(fit.corner === 'br' ? s.x - w : s.x, s.y, w);
+  };
+  for (const z of lv.noBuild || []) fitted(zoneFit(z), 'NO PARTS HERE');
+  for (const f of lv.fans || []) fitted(fanFit(f), f.when?.length ? `fan: ${f.when.join('+')}` : 'fan');
   add(lv.goal.x + 4, lv.goal.y + 13, 34);
   for (const [ax, ay, bx, by] of lv.scaffold || []) if (Math.abs(by - ay) < Math.abs(bx - ax)) add((ax + bx) / 2 - 45, (ay + by) / 2 - 10, 90);
 }

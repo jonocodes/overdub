@@ -2273,6 +2273,45 @@ await test('picker: every new-piece badge sits inside its thumbnail, at every sc
     }
 });
 
+await test('labels: no wall, gate or pane crosses a no-parts or fan label on any board, bar a fan column too narrow for its caption (Space)', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const bad = await page.evaluate(async () => {
+    const { theme } = await import('/src/themes/index.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const seen = [];
+    const draw = theme.draw.labels;
+    theme.draw.labels = (c, list) => {
+      seen.push(...list.filter((l) => l.room).map((l) => ({ ...l, w: theme.draw.labelWidth(c, l) })));
+      return draw(c, list);
+    };
+    const out = [];
+    for (let i = 0; i < game.LEVELS.length; i++) {
+      game.loadLevel(i);
+      seen.length = 0;
+      await frame();
+      const lv = game.state.level;
+      const segs = [...lv.walls, ...(lv.gates || []).map((g) => g.wall), ...(lv.tallies || []).map((t) => t.wall), ...(lv.belts || []).map((b) => b.wall)];
+      for (const l of seen) {
+        const x0 = l.align === 'right' ? l.x - l.w : l.x;
+        const hit = segs.find(([ax, ay, bx, by]) => {
+          for (let k = 0; k <= 200; k++) {
+            const x = ax + ((bx - ax) * k) / 200;
+            const y = ay + ((by - ay) * k) / 200;
+            if (x > x0 + 1 && x < x0 + l.w - 1 && y > l.y - 9 && y < l.y + 1) return true;
+          }
+          return false;
+        });
+        if (hit) out.push(`${lv.id}: "${l.text}" crossed by ${hit}`);
+      }
+    }
+    theme.draw.labels = draw;
+    return [...new Set(out)];
+  });
+  const cramped = (b) => b.startsWith('relay-race: "fan: A');
+  expect(bad.filter((b) => !cramped(b)).length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
