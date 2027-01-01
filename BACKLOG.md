@@ -116,6 +116,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Hold the Door tightening** (3,3,2,4 = 12). Take 2 has ~2400 solutions; a roof or no-build strip so "catch it above the old plank" actually has to be learned.
 - [ ] **Mobile pass** (4,2,3,2 = 11, Later per Jono). Touch drag from tray, tap-to-rotate handles, layout under 900px.
 
+### Queue 6 (scored 2027-01-01 02:05)
+
+- [ ] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
+- [ ] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
+- [ ] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
+- [ ] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
