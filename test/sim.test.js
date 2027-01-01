@@ -114,3 +114,20 @@ test('placements off the board are rejected', () => {
   assert.equal(validPlacement(level, { type: 'long', x: 10, y: 300, angle: 0 }), false);
   assert.equal(validPlacement(level, { type: 'plank', x: 400, y: 300, angle: 0 }), true);
 });
+
+test('knock-twice: glass holds for one marble and breaks for two different ones', () => {
+  const level = LEVELS.find((l) => l.id === 'knock-twice');
+  const [one] = runAll(level, level.solution.slice(0, 1));
+  assert.equal(one.tallyTouches[0].length, 1);
+  assert.equal(one.tallyBrokenAt[0], -1);
+  const two = runAll(level, level.solution)[1];
+  assert.equal(two.tallyTouches[0].length, 2);
+  assert.ok(two.tallyBrokenAt[0] > 0);
+});
+
+test('a ghost can never push the live marble through a wall', () => {
+  const level = LEVELS.find((l) => l.id === 'knock-twice');
+  const rec = runAll(level, [[{ type: 'plank', x: 350, y: 300, angle: 15 }], [{ type: 'plank', x: 400, y: 80, angle: 60 }]])[1];
+  assert.equal(rec.tallyBrokenAt[0], -1);
+  for (let t = 0; t < rec.ticks; t++) assert.ok(rec.frames[t * 2] < 560, `tick ${t}: x=${rec.frames[t * 2]}`);
+});

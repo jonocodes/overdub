@@ -581,6 +581,7 @@ function drawBase(c, t, thumb = false) {
     c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
   for (const w of lv.walls) line(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2), '#c9cfee');
+  (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
   const s = lv.spout;
@@ -588,6 +589,64 @@ function drawBase(c, t, thumb = false) {
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
+}
+
+const GLASS = '#9be8ff';
+function drawGlass(c, ta, i, t, thumb) {
+  const [ax, ay, bx, by] = ta.wall;
+  const touches = t == null ? 0 : state.rec.tallyTouches[i].filter((k) => k <= t).length;
+  const broken = t != null && state.rec.tallyBrokenAt[i] >= 0 && t >= state.rec.tallyBrokenAt[i];
+  const L = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / L;
+  const uy = (by - ay) / L;
+  if (broken) {
+    line(c, ax, ay, ax + ux * 6, ay + uy * 6, WALL_H * 2, GLASS + '88');
+    line(c, bx, by, bx - ux * 6, by - uy * 6, WALL_H * 2, GLASS + '88');
+    c.setLineDash([2, 7]);
+    line(c, ax, ay, bx, by, 1, GLASS + '44');
+    c.setLineDash([]);
+    return;
+  }
+  const hw = thumb ? 10 : 6;
+  c.save();
+  c.translate(ax, ay);
+  c.rotate(Math.atan2(uy, ux));
+  c.fillStyle = GLASS + '40';
+  c.strokeStyle = GLASS;
+  c.lineWidth = 1.5;
+  c.shadowColor = GLASS;
+  c.shadowBlur = 8;
+  c.fillRect(0, -hw, L, hw * 2);
+  c.strokeRect(0, -hw, L, hw * 2);
+  c.shadowBlur = 0;
+  c.strokeStyle = '#ffffffaa';
+  for (const f of [0.2, 0.3, 0.75]) {
+    c.beginPath();
+    c.moveTo(L * f, hw - 1);
+    c.lineTo(L * f + hw * 1.6, -hw + 1);
+    c.stroke();
+  }
+  c.restore();
+  c.strokeStyle = '#ffffff';
+  c.lineWidth = 1.2;
+  for (let k = 0; k < touches; k++) {
+    const f = 0.3 + 0.4 * ((k * 0.618) % 1);
+    const cx = ax + ux * L * f;
+    const cy = ay + uy * L * f;
+    c.beginPath();
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.3 + k;
+      const r = 6 + ((j * 7 + k * 3) % 9);
+      c.moveTo(cx, cy);
+      c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    c.stroke();
+  }
+  if (!thumb) {
+    c.fillStyle = GLASS;
+    c.font = '600 10px system-ui';
+    c.fillText(`glass ${touches}/${ta.need}`, Math.min(ax, bx) - 20, Math.min(ay, by) - 6);
+  }
 }
 
 function drawTrampoline(c, s, col) {
@@ -850,7 +909,7 @@ function fxReady(key, t, gap = 12) {
 
 function playEvents(t) {
   const emit = (ev, gain, color = LIVE, src = 'live') => {
-    if (!fxReady(`${src}:${ev.kind}`, t)) return;
+    if (!fxReady(`${src}:${ev.kind}:${ev.echo ?? ""}`, t)) return;
     if (ev.kind === 'hit') {
       audio.note(ev.x, ev.v, { gain });
       sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
@@ -870,6 +929,15 @@ function playEvents(t) {
       audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
       sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
       ring(ev.x, ev.y, '#ff9fe0', 30);
+    } else if (ev.kind === 'tally-touch') {
+      audio.note(ev.x, 700, { bright: true, octave: 1, gain: 0.6 });
+      sparks(ev.x, ev.y, GLASS, 8, 180);
+    } else if (ev.kind === 'break') {
+      [0, 3, 7, 10, 14].forEach((s, i) => setTimeout(() => audio.note(W * (0.2 + 0.12 * i), 1000, { bright: true, octave: 1 }), i * 35));
+      const [ax, ay, bx, by] = state.level.tallies[ev.tally].wall;
+      for (let k = 0; k <= 6; k++) sparks(ax + ((bx - ax) * k) / 6, ay + ((by - ay) * k) / 6, k % 2 ? '#ffffff' : GLASS, 7, 260);
+      ring(ev.x, ev.y, GLASS, 70);
+      kick(7, GLASS, 0.5);
     } else if (ev.kind === 'goal') {
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;

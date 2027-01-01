@@ -22,6 +22,12 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - A ghost is harmless while it still overlaps your live marble. It becomes solid once your paths split. This is why a take with no new parts replays identically.
 - A ghost only touches things that existed in its own take. It passes through parts you added later.
 - Ghosts press plates, and plates open gates.
+- A ghost can't push you through a wall. If its push would carry you across one, you stay put instead.
+
+## Board pieces
+
+- **Plates and gates:** a gate is open while every plate it names is pressed, by you or a ghost.
+- **Glass** (`tallies` in board data): a pane that shatters once `need` *different* marbles have touched it in one run. Solid ghosts count, but a ghost still overlapping you doesn't, so a replayed take can't break glass by itself.
 
 ## Parts
 

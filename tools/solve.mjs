@@ -25,6 +25,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const prior = priorJson ? JSON.parse(priorJson) : [];
   const accept =
     goal === 'success' ? (r) => r.success
+    : goal === 'glass' ? (r) => r.tallyTouches.some((t) => t.length)
     : goal === 'catapult' ? (r) => r.success && r.events.some((e) => e.kind === 'ghost-seesaw') && !r.events.some((e) => e.kind === 'echo-hit')
     : (r) => goal.split('').every((p) => r.platesDown[r.ticks - 1].includes(p));
   const t0 = performance.now();

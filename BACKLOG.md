@@ -23,8 +23,10 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - A deterministic fixed-step sim with marble vs. walls, planks, trampolines and seesaws. It includes ghost replay with the arming rule, and ghosts only touch parts from their own take.
 - The take flow: run, then keep as ghost or redo, plus undo ghost. Your last try shows as a faint line after redo.
 - Parts: plank, long plank, trampoline (restitution 0.8), and seesaw (lopsided 90/45 in the tray; level seesaws can have any arm lengths).
+- Glass pane (`tallies`): shatters after N different marbles touch it; cracks per touch, `glass n/N` label, shard burst on break.
+- A ghost push can never carry the live marble across a wall (it used to squeeze you through when a ghost settled into your corner).
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Knock Twice (glass), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -58,7 +60,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Juice pass 1.** Impact sparks (small particles at hits, coloured by what was hit). A brighter glowing trail behind the live marble. A short screen shake and flash when a ghost slams a seesaw or hits you. Confetti burst and chime when the goal is reached.
 - [x] **Level select screen.** A grid of board cards with a mini-render thumbnail of each board, a solved tick, and the best parts count. It opens on first load and from a header button.
-- [ ] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
+- [x] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
 - [ ] **Stars and par.** Each board gets a par parts count, with ★ solve, ★★ at par, ★★★ using fewer takes. Show stars on the result card and in level select.
 - [ ] **Art pass 1.** Warm "workshop" look: wood-grain planks, a coiled trampoline spring, a metal seesaw with bolts, and a subtle blueprint-grid background. Keep the ghost colours readable.
 - [ ] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
@@ -113,9 +115,11 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   |---|---|---|
   | First Take | take 1 | 554 |
   | Hold the Door | take 1 to plate A | 181 |
-  | Hold the Door | take 2 | 3441 |
+  | Hold the Door | take 2 | 2647 (3441 before the ghost-push fix) |
   | Catapult | take 2 | 136 |
-  | Billiards | take 2 | 102, after lowering its lip (was 60) |
+  | Billiards | take 2 | 137 (102 before the ghost-push fix) |
+  | Knock Twice | take 1 touches glass | 796 |
+  | Knock Twice | take 2 | 262 |
   | Playground | take 1 to plate A | 336 |
   | Playground | take 2 | 977 |
 
@@ -134,3 +138,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - **2026-12-31 night (overnight loop):**
   - Juice pass 1: `src/fx.js` particles, shake and flash; comet tail; `tools/moment.mjs`.
   - Level select: board picker overlay with thumbnails; header nav is now ▦ Boards ◀ n/N ▶.
+  - Glass pane mechanic + Knock Twice board; fixed ghosts squeezing the live marble through walls.

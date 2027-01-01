@@ -85,6 +85,11 @@ function collideSeg(b, s) {
   return -vn;
 }
 
+function crosses(ax, ay, bx, by, s) {
+  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  return o(ax, ay, bx, by, s.ax, s.ay) !== o(ax, ay, bx, by, s.bx, s.by) && o(s.ax, s.ay, s.bx, s.by, ax, ay) !== o(s.ax, s.ay, s.bx, s.by, bx, by);
+}
+
 function collideEcho(b, ex, ey, evx, evy) {
   let nx = b.x - ex;
   let ny = b.y - ey;
@@ -221,7 +226,7 @@ export function runTake(level, parts, echoes = []) {
     .map((p, i) => makeSeesaw(p, -1, `L${i}`))
     .concat(parts.filter(isSeesaw).map((p, i) => makeSeesaw(p, p.take ?? echoes.length, p.id ?? `P${i}`)));
   const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen }));
-  const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), brokenAt: -1 }));
+  const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), touches: [], brokenAt: -1 }));
   const plates = level.plates || [];
 
   const b = { x: level.spout.x, y: level.spout.y, vx: level.spout.vx || 0, vy: level.spout.vy || 0 };
@@ -261,17 +266,23 @@ export function runTake(level, parts, echoes = []) {
     b.y += b.vy * DT;
     for (const s of seesaws) stepSeesaw(s);
 
-    tallies.forEach((ta) => {
+    tallies.forEach((ta, ti) => {
       if (ta.brokenAt >= 0) return;
-      if (segDistance(b.x, b.y, ta.seg) <= R + ta.seg.h + TOUCH_SLOP) ta.touched.add('live');
+      const touch = (who, x, y) => {
+        if (ta.touched.has(who) || segDistance(x, y, ta.seg) > R + ta.seg.h + TOUCH_SLOP) return;
+        ta.touched.add(who);
+        ta.touches.push(t);
+        events.push({ t, kind: 'tally-touch', x, y, tally: ti, echo: who === 'live' ? -1 : who });
+      };
+      touch('live', b.x, b.y);
       echoes.forEach((e, i) => {
         if (armedAt[i] < 0) return;
         const [ex, ey] = echoPos(e, t);
-        if (segDistance(ex, ey, ta.seg) <= R + ta.seg.h + TOUCH_SLOP) ta.touched.add(i);
+        touch(i, ex, ey);
       });
       if (ta.touched.size >= ta.need) {
         ta.brokenAt = t;
-        events.push({ t, kind: 'break', x: b.x, y: b.y });
+        events.push({ t, kind: 'break', x: (ta.seg.ax + ta.seg.bx) / 2, y: (ta.seg.ay + ta.seg.by) / 2, tally: ti });
       }
     });
 
@@ -302,13 +313,29 @@ export function runTake(level, parts, echoes = []) {
       }
     });
     for (const s of seesaws) s.angles.push(s.a);
+    let pushed = false;
+    const preX = b.x;
+    const preY = b.y;
     echoes.forEach((e, i) => {
       if (armedAt[i] < 0) return;
       const [ex, ey] = echoPos(e, t);
       const [evx, evy] = echoVel(e, t);
       const h = collideEcho(b, ex, ey, evx, evy);
-      if (h > 0) events.push({ t, kind: 'echo-hit', x: b.x, y: b.y, v: h, echo: i });
+      if (h > 0) {
+        events.push({ t, kind: 'echo-hit', x: b.x, y: b.y, v: h, echo: i });
+        pushed = true;
+      }
     });
+    if (pushed) {
+      const solid = statics.concat(gates.filter((g) => !g.open).map((g) => g.seg), tallies.filter((ta) => ta.brokenAt < 0).map((ta) => ta.seg));
+      for (const s of solid) collideSeg(b, s);
+      if (solid.some((s) => crosses(preX, preY, b.x, b.y, s))) {
+        b.x = preX;
+        b.y = preY;
+        b.vx = 0;
+        b.vy = 0;
+      }
+    }
     if (hit > 80) events.push({ t, kind: 'hit', x: b.x, y: b.y, v: hit });
 
     echoes.forEach((e, i) => {
@@ -347,6 +374,7 @@ export function runTake(level, parts, echoes = []) {
     gateOpen,
     platesDown,
     tallyBrokenAt: tallies.map((ta) => ta.brokenAt),
+    tallyTouches: tallies.map((ta) => ta.touches),
     seesaws: seesaws.map((s) => ({ id: s.id, angles: s.angles })),
     success: successTick >= 0,
     successTick,
@@ -406,7 +434,7 @@ export function validPlacement(level, part, others = []) {
     }
   }
   if (segDistance(level.spout.x, level.spout.y, s) < R + PLANK_H + 2) return false;
-  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)));
+  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));
