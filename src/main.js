@@ -2513,7 +2513,8 @@ function openSelect() {
     const takes = `${l.takes} take${l.takes > 1 ? 's' : ''}`;
     const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
     b.title = l.name;
-    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    const diff = l.difficulty ? `<span class="diff" title="Difficulty ${l.difficulty} of 5" aria-label="Difficulty ${l.difficulty} of 5">${'●'.repeat(l.difficulty)}<span class="dim">${'●'.repeat(5 - l.difficulty)}</span></span>` : '';
+    b.innerHTML = `${diff}<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();
       loadLevel(i);

@@ -18,6 +18,10 @@ for (const level of LEVELS) {
     assert.ok(parts.every((p) => p.type in level.tray));
   });
 
+  test(`${level.id}: has a difficulty from 1 to 5 (suggested by tools/audit.mjs)`, () => {
+    assert.ok(Number.isInteger(level.difficulty) && level.difficulty >= 1 && level.difficulty <= 5, String(level.difficulty));
+  });
+
   test(`${level.id}: simulation is deterministic`, () => {
     const a = runAll(level, level.solution).map(hashRecording);
     const b = runAll(level, level.solution).map(hashRecording);

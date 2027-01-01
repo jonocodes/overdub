@@ -947,6 +947,14 @@ await test('build undo: Ctrl+Z steps back through placing, moving and removing, 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('picker cards show each board\'s difficulty', async (open) => {
+  const { page, errors } = await open('');
+  const shown = await page.$$eval('#select-grid .board-card', (cards) => cards.map((c) => c.querySelector('.diff')?.getAttribute('title')));
+  const want = LEVELS.map((l) => `Difficulty ${l.difficulty} of 5`);
+  expect(JSON.stringify(shown) === JSON.stringify(want), JSON.stringify(shown));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

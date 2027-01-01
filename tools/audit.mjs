@@ -125,14 +125,31 @@ function count(base, step) {
   return sweep(level, prior, step.type, accept).length;
 }
 
+/** 1-5 from the scarcest key step: fewer solutions is harder, and a third take adds one. */
+function suggestDifficulty(level, counts) {
+  const key = (STEPS[level.id] || []).filter((s) => !s.label.startsWith('cheese')).map((s) => counts[s.label]);
+  if (!key.length) return null;
+  const c = Math.min(...key);
+  const d = c >= 400 ? 1 : c >= 150 ? 2 : c >= 60 ? 3 : c >= 20 ? 4 : 5;
+  return Math.min(5, d + (level.takes >= 3 ? 1 : 0));
+}
+
 if (isMainThread) {
   const [only, overrides = '{}'] = process.argv.slice(2);
   const jobs = LEVELS.filter((l) => !only || only === 'all' || only === l.id).flatMap((level) => (STEPS[level.id] || []).map((step) => ({ id: level.id, step })));
   const lines = new Array(jobs.length);
+  const counts = {};
   let next = 0;
   let printed = 0;
   const flush = () => {
-    while (printed < jobs.length && lines[printed] != null) console.log(lines[printed++]);
+    while (printed < jobs.length && lines[printed] != null) {
+      const { id } = jobs[printed];
+      console.log(lines[printed++]);
+      if (jobs[printed]?.id === id) continue;
+      const level = LEVELS.find((l) => l.id === id);
+      const d = suggestDifficulty(level, counts[id]);
+      if (d != null) console.log(`${id.padEnd(18)} ${'difficulty'.padEnd(24)} ${String(d).padStart(5)}${level.difficulty === d ? '' : `  <- levels.js has ${level.difficulty ?? 'none'}`}`);
+    }
   };
   const workers = Math.min(jobs.length, Math.max(1, availableParallelism() - 1));
   for (let w = 0; w < workers; w++) {
@@ -140,6 +157,7 @@ if (isMainThread) {
     const feed = () => (next < jobs.length ? worker.postMessage({ i: next, ...jobs[next++] }) : worker.terminate());
     worker.on('message', ({ i, n }) => {
       const { id, step } = jobs[i];
+      (counts[id] ??= {})[step.label] = n;
       lines[i] = `${id.padEnd(18)} ${step.label.padEnd(24)} ${String(n).padStart(5)}`;
       flush();
       feed();

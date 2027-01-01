@@ -4,6 +4,7 @@ export const LEVELS = [
     name: 'First Take',
     hint: 'Drag a plank onto the board to steer the marble into the goal, then press Space to run.',
     takes: 1,
+    difficulty: 1,
     spout: { x: 143, y: 30 },
     walls: [
       [125, 0, 125, 45],
@@ -26,6 +27,7 @@ export const LEVELS = [
     name: 'Hold the Door',
     hint: 'The gate opens while plate A is pressed. Take 1: stop on A and keep it. Take 2: roll through.',
     takes: 2,
+    difficulty: 3,
     spout: { x: 403, y: 30 },
     walls: [
       [385, 0, 385, 45],
@@ -54,6 +56,7 @@ export const LEVELS = [
     name: 'Vanishing Bridge',
     hint: 'The blue bridge exists in take 1 only. Later takes fall straight through it, but ghost 1 still rolls across.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 100, y: 30 },
     walls: [
       [85, 0, 85, 45],
@@ -85,6 +88,7 @@ export const LEVELS = [
     name: 'Through the Floor',
     hint: 'Ghosts fall straight through parts built after their take, so you can stand in your own ghost\'s way.',
     takes: 2,
+    difficulty: 3,
     spout: { x: 90, y: 30 },
     walls: [
       [75, 0, 75, 45],
@@ -112,6 +116,7 @@ export const LEVELS = [
     name: 'Trapdoor',
     hint: 'Plate A only needs a marble passing over it. The belt is slow, so be somewhere useful while a ghost rides it.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 420, y: 30 },
     walls: [
       [405, 0, 405, 45],
@@ -140,6 +145,7 @@ export const LEVELS = [
     name: 'Catapult',
     hint: 'Take 1 needs no parts: run it and keep it. Take 2: wait on the seesaw\'s long end while your ghost lands on the short end.',
     takes: 2,
+    difficulty: 3,
     spout: { x: 423, y: 30 },
     walls: [
       [405, 0, 405, 45],
@@ -169,6 +175,7 @@ export const LEVELS = [
     name: 'Billiards With Yesterday',
     hint: 'Your ghost turns solid once your paths split. Wait in the dip and let it knock you up into the goal.',
     takes: 2,
+    difficulty: 4,
     spout: { x: 303, y: 30 },
     walls: [
       [285, 0, 285, 45],
@@ -201,6 +208,7 @@ export const LEVELS = [
     name: 'Memory Lane',
     hint: 'Ghost 1 still races down the vanished lane. Be standing in its way and let it knock you into the bin.',
     takes: 2,
+    difficulty: 4,
     spout: { x: 360, y: 30 },
     walls: [
       [345, 0, 345, 45],
@@ -237,6 +245,7 @@ export const LEVELS = [
     name: 'Boing',
     hint: 'A trampoline gives back most of the speed you hit it with. Tilt it to aim the bounce.',
     takes: 1,
+    difficulty: 2,
     spout: { x: 143, y: 30 },
     walls: [
       [125, 0, 125, 45],
@@ -261,6 +270,7 @@ export const LEVELS = [
     name: 'Uphill',
     hint: 'Nothing rolls higher than where it started. A conveyor carries whatever rides it; ⇄ reverses it.',
     takes: 1,
+    difficulty: 3,
     spout: { x: 443, y: 290 },
     walls: [
       [425, 0, 425, 290],
@@ -286,6 +296,7 @@ export const LEVELS = [
     name: 'Pinball',
     hint: 'A bumper kicks the marble away faster than it arrived, so it can send you higher than you started.',
     takes: 1,
+    difficulty: 5,
     spout: { x: 200, y: 330 },
     walls: [
       [182, 0, 182, 320],
@@ -310,6 +321,7 @@ export const LEVELS = [
     name: 'Belt Relay',
     hint: 'Nothing rolls above its start. A belt can lift your ghost, and a fast ghost can hand that height to you.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 200, y: 200 },
     walls: [
       [185, 0, 185, 200],
@@ -356,6 +368,7 @@ export const LEVELS = [
     name: 'Updraft',
     hint: 'The fan only blows while plate A is pressed. It can lift you anywhere in its column.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 300, y: 30 },
     walls: [
       [285, 0, 285, 45],
@@ -390,6 +403,7 @@ export const LEVELS = [
     name: 'Crosswind',
     hint: 'The fan only blows while a marble is on plate A. Take 1 needs no parts; be in the wind when your ghost is.',
     takes: 2,
+    difficulty: 3,
     spout: { x: 400, y: 30 },
     walls: [
       [385, 0, 385, 45],
@@ -428,6 +442,7 @@ export const LEVELS = [
     name: 'Knock Twice',
     hint: 'Glass breaks once two different marbles touch it: you, and a ghost that has split off from you.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 403, y: 30 },
     walls: [
       [385, 0, 385, 45],
@@ -452,6 +467,7 @@ export const LEVELS = [
     name: 'Third Time Lucky',
     hint: 'This glass needs three different marbles, so each take needs its own shelf. Mind the order.',
     takes: 3,
+    difficulty: 4,
     spout: { x: 90, y: 30 },
     walls: [
       [75, 0, 75, 45],
@@ -488,6 +504,7 @@ export const LEVELS = [
     name: 'Wormhole',
     hint: 'A portal keeps your heading: go in moving left and you come out moving left. Plate A is left, the goal right.',
     takes: 2,
+    difficulty: 2,
     spout: { x: 343, y: 30 },
     walls: [
       [325, 0, 325, 45],
@@ -523,6 +540,7 @@ export const LEVELS = [
     name: 'Chord',
     hint: 'The goal needs A and B held at once, and B needs A. One cup per take; each new plank must catch you first.',
     takes: 3,
+    difficulty: 4,
     spout: { x: 403, y: 30 },
     walls: [
       [385, 0, 385, 45],
@@ -561,6 +579,7 @@ export const LEVELS = [
     name: 'Relay',
     hint: 'Three takes, like a baton: ghost 1 knocks take 2 onto plate A, then ghost 2 holds the gate open.',
     takes: 3,
+    difficulty: 5,
     spout: { x: 303, y: 30 },
     walls: [
       [285, 0, 285, 45],
@@ -603,6 +622,7 @@ export const LEVELS = [
     name: 'Echo of an Echo',
     hint: 'Only a launched marble reaches plate A. Get launched once, then let that ghost open the trapdoor for you.',
     takes: 3,
+    difficulty: 3,
     spout: { x: 423, y: 30 },
     walls: [
       [405, 0, 405, 45],
@@ -643,6 +663,7 @@ export const LEVELS = [
     name: 'Step Aside',
     hint: 'Ghost 1 holds the gate open, then sits in your way. Roll over MUTE 1 and ghost 1 is gone for the run.',
     takes: 2,
+    difficulty: 3,
     spout: { x: 100, y: 30 },
     walls: [
       [85, 0, 85, 45],
@@ -686,6 +707,7 @@ export const LEVELS = [
     name: 'Playground',
     hint: 'Sandbox: lots of parts and many ways through. The gate needs plate A held. ⇄ swaps a seesaw\'s ends.',
     takes: 3,
+    difficulty: 2,
     spout: { x: 423, y: 30 },
     walls: [
       [405, 0, 405, 45],

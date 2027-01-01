@@ -143,7 +143,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Ghost scrub in build mode** (4,5,4,3 = 16): the timeline stays up while you build a later take and previews the kept ghosts (and your last run) at any moment; ▶ plays the preview.
 - [x] **Build-mode undo** (3,2,1,4 = 10): Ctrl+Z / Ctrl+Shift+Z for placing, moving, rotating and removing parts in the current take.
-- [ ] **Difficulty dots** (2,1,3,4 = 10): ●●○○○ on picker cards from the audit's key-step counts (fewer solutions = harder), so players can pick their level of challenge.
+- [x] **Difficulty dots** (2,1,3,4 = 10): ●●○○○ on picker cards from the audit's key-step counts (fewer solutions = harder), so players can pick their level of challenge.
 
 ## Idea pool (unscored)
 
@@ -157,7 +157,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
 - Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!). The order now includes step-aside (before playground).
-- Queue 9 next: Difficulty dots.
+- Queue 10: generate.
 
 ## Next (in priority order)
 
@@ -283,3 +283,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Ghost scrub: planning mode for the timeline in build mode with kept ghosts (`planning()`, `state.peek`, `peekPlaying`): lanes for the ghosts + last run, scrubbing shows each ghost (with afterimages and spin) and a faint "last run" marble at that tick; ▶ plays from the scrubbed point. Reset on run and on returning to build.
   - Mute pad (agent, `iter/mute-pad`): `mutes: [{x, y, w, h, take}]`; a marble from a later take entering MUTE k mutes ghost k for the run (no collisions, plates, glass, ★; a muted ghost can't mute others). Sim records `mutedAt` and `mute` events (`by` = the muting take), replay-invariant. Pad drawn dark with a crossed speaker in ghost k's colour; the ghost puffs, fades to a dashed outline, its voice bus is cut with a soft thump; timeline mark, quiet lane, encore on the mute, poster trail stops at it, miss reason "ghost k was in your way", a one-time piece tip. Draft format and `#custom/` codec carry `mutes` (no palette tool). Board 21 Step Aside (before Playground): ghost 1 drops down a tube into a pit on plate A and holds the gate, but sits in the tunnel; take 2 waits at the gate, rolls over MUTE 1 and clears the lip. Audit: take 1 -> A 218, take 2 73, cheese 0/0, no-pad 0 (audit steps can now override board keys). uitest: mute cuts ghost 1's voice. `reduced motion` uitest fails under heavy machine load on main too (particle peak ratio).
   - Build-mode undo: `trackParts()` each frame snapshots `state.current` when nothing is held (so a drag is one step) into a per-take history keyed by board + take; Ctrl/Cmd+Z undoes, Ctrl+Shift+Z / Ctrl+Y redoes; resets when the take or board changes. Shortcut listed in HOW IT WORKS.
+  - Difficulty dots: `difficulty` 1–5 on every board, from the audit's new per-board `difficulty` suggestion (min key-step count: ≥400→1, ≥150→2, ≥60→3, ≥20→4, else 5; +1 for 3 takes), flagged when levels.js drifts; a unit test requires it. Picker cards show orange dots over the thumbnail. Pinball and Relay are 5s, First Take 1.

@@ -52,6 +52,9 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-card.solved .name::after { content: ' ✓'; color: #7dff9a; }
 .board-card.current { border-color: var(--accent); }
+.board-card { position: relative; }
+.board-card .diff { position: absolute; top: 13px; right: 13px; padding: 1px 5px; border-radius: 6px; background: #070914cc; font-size: 8px; letter-spacing: 1px; color: #ff9f43; }
+.board-card .diff .dim { color: #ff9f4333; }
 main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; }
 #stage { position: relative; }
 #hud {
