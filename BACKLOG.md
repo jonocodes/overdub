@@ -43,6 +43,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Share links: 🔗 Share takes (and on the solved card) encodes every take's parts into the URL hash; opening the link replays the kept takes and leaves the current take ready to run. Falls back to a selected text box where the clipboard API is missing (plain http over Tailscale).
   - Encore: on a solve with a decisive ghost moment (ghost hits you, slams a seesaw, or breaks glass), a ¼-speed letterboxed replay whose camera follows the midpoint of that moment and your marble; click or any key skips; 🎬 Encore on the card replays it. `game.finish()` and demo mode skip it.
   - First-run coach: on First Take (until solved) a dashed plank outline at the golden spot with "drag a plank here", a pulsing tray button, then a pulsing Run button; on multi-take boards the Keep button pulses until Hold the Door is solved.
+  - Title screen: the picker has a gradient OVERDUB title and tagline, and on first load the board behind it loops golden solutions (catapult, relay, knock-twice, billiards, wormhole, uphill) silently, encores included, without touching saved progress. Closing the picker returns to the board you had.
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
   - Juice (`src/fx.js`): sparks on hits (coloured by marble), a comet tail on the live marble, a ring when a ghost arms, shake and flash when a ghost slams a seesaw or hits you, pink rings on trampoline bounces, goal confetti. Effects have a per-marble cooldown so resting contacts don't spam.
 - Tooling:
@@ -86,7 +87,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **More boards** (5,5,3,3 = 16): Counterweight (a resting ghost pins a seesaw), a conveyor + ghost board, a glass pane that needs 3 marbles over 3 takes, a portal + ghost-hit board.
 - [ ] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
 - [x] **First-run coach** (4,4,3,3 = 14). On First Take, a pulsing arrow from the tray to a good spot, then to Run. On Hold the Door, a callout when the first take ends: "Keep it. It becomes a ghost."
-- [ ] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
+- [x] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
 - [ ] **Level editor** (5,4,3,1 = 13). Walls, plates, gates, goal, spout and tray; share custom boards as links.
 
 ## Idea pool (unscored)
@@ -178,3 +179,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Cross-browser determinism: own hypot/sin/cos from IEEE-exact ops; Node, Chromium and Firefox recordings now match bit for bit. Billiards' star moved to (200,120) because its old star solution was too fragile to survive a 1e-12 trig change.
   - Encore slow-mo replay of the decisive ghost moment.
   - First-run coach on First Take and the Keep button.
+  - Title screen with attract mode behind the board picker.

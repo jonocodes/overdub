@@ -38,9 +38,9 @@ const state = {
 
 // ---------- level + take flow ----------
 
-function loadLevel(i) {
+function loadLevel(i, attract = false) {
   state.encore = null;
-  closeSelect();
+  if (!attract) closeSelect();
   clearFx();
   state.demo = null;
   state.selected = null;
@@ -97,8 +97,10 @@ function finishRun(allowEncore = true) {
   const n = allParts().length;
   if (state.rec.success && allowEncore && !state.demo && !state.rec.encored && startEncore()) return;
   if (state.rec.success) {
-    state.solved.add(state.level.id);
-    localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
+    if (!state.attract) {
+      state.solved.add(state.level.id);
+      localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
+    }
     const lv = state.level;
     const takes = takeIndex() + 1;
     const atPar = n <= lv.par;
@@ -106,8 +108,10 @@ function finishRun(allowEncore = true) {
     const stars = 1 + atPar + gotStar;
     const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
     const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
-    state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
-    localStorage.setItem('overdub.best', JSON.stringify(state.best));
+    if (!state.attract) {
+      state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
+      localStorage.setItem('overdub.best', JSON.stringify(state.best));
+    }
     const last = state.levelIndex >= LEVELS.length - 1;
     const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
     showCard(
@@ -1174,6 +1178,7 @@ function frame() {
   const now = performance.now();
   stepFx(Math.min(0.05, (now - lastFrame) / 1000));
   lastFrame = now;
+  if (state.attract) stepAttract(now);
   if (state.encore) stepEncore(now);
   else if (state.mode === 'run' && !state.paused) {
     const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
@@ -1228,7 +1233,7 @@ const audio = {
     $('mute').textContent = m ? '🔇' : '🔊';
   },
   note(x, velocity, { bright = false, gain = 1, octave = 0 } = {}) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || state.attract) return;
     const scale = SCALES[state.levelIndex % SCALES.length];
     const root = ROOTS[state.levelIndex % ROOTS.length];
     const step = Math.floor((1 - x / W) * 10);
@@ -1534,6 +1539,45 @@ function openSelect() {
 
 function closeSelect() {
   $('select').hidden = true;
+  if (state.attract) {
+    const home = state.attract.home;
+    state.attract = null;
+    loadLevel(home);
+  }
+}
+
+const ATTRACT = ['catapult', 'relay', 'knock-twice', 'billiards', 'wormhole', 'uphill'];
+function startAttract() {
+  state.attract = { home: state.levelIndex, k: 0, wait: 0 };
+  attractNext();
+}
+
+function attractNext() {
+  const a = state.attract;
+  const i = LEVELS.findIndex((l) => l.id === ATTRACT[a.k % ATTRACT.length]);
+  loadLevel(i, true);
+  state.attract = a;
+  const sol = state.level.solution;
+  sol.forEach((take, k) => {
+    state.current = take.map((p) => ({ id: state.nextId++, ...p }));
+    runCurrent();
+    if (k < sol.length - 1) {
+      game.finish();
+      keepTake();
+    }
+  });
+  a.wait = 0;
+}
+
+function stepAttract(now) {
+  const a = state.attract;
+  if (state.mode !== 'result' || state.encore) return;
+  hideCard();
+  if (!a.wait) a.wait = now + 1500;
+  else if (now > a.wait) {
+    a.k++;
+    attractNext();
+  }
 }
 
 $('boards-btn').onclick = openSelect;
@@ -1566,7 +1610,10 @@ const params = new URLSearchParams(location.search);
 const game = window.game;
 if (!(location.hash.length > 1 && loadShare(location.hash))) {
   loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
-  if (!params.has('level')) openSelect();
+  if (!params.has('level')) {
+    openSelect();
+    startAttract();
+  }
 }
 requestAnimationFrame(frame);
 window.addEventListener('hashchange', () => location.hash.length > 1 && loadShare(location.hash));
