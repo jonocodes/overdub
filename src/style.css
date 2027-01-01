@@ -37,6 +37,10 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .select-head h2 { margin: 0; font-size: 16px; color: var(--ink); }
 #select-progress { color: var(--dim); font-size: 13px; flex: 1; }
 #select-mine { margin-top: 22px; }
+#select-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 12.5px; text-shadow: 0 1px 8px #000; }
+#select-stats .stat { padding: 4px 10px; border-radius: 999px; background: #151a36cc; border: 1px solid #2e3566; color: var(--dim); }
+#select-stats .stat b { color: var(--ink); font-weight: 700; }
+#select-stats .continue { margin-left: auto; border-color: var(--accent); box-shadow: 0 0 10px #4fd1ff55; }
 .board-card.new-board { align-items: center; justify-content: center; gap: 4px; min-height: 120px; color: var(--muted, #8f98c8); border-style: dashed; }
 .board-card.new-board .plus { font-size: 30px; line-height: 1; color: var(--accent); }
 #select-grid, #mine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

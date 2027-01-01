@@ -2741,9 +2741,38 @@ function openSelect() {
   });
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
+  renderStats();
   renderMine();
   $('select').hidden = false;
   document.body.classList.add('picking');
+}
+
+/** A strip of lifetime numbers under the picker header, and a shortcut to the first unsolved board. */
+function renderStats() {
+  const el = $('select-stats');
+  const done = LEVELS.filter((l) => state.solved.has(l.id));
+  el.hidden = !done.length;
+  if (!done.length) return;
+  const best = (l) => state.best[l.id] || {};
+  const atPar = done.filter((l) => best(l).parts <= l.par).length;
+  const fast = done.filter((l) => best(l).time != null && l.solution?.length && best(l).time <= makerTime(l)).length;
+  const ghosts = done.reduce((n, l) => n + Math.max(0, (best(l).machine?.length || 1) - 1), 0);
+  const stat = (icon, n, text, title) => `<span class="stat" title="${title}">${icon} <b>${n}</b> ${text}</span>`;
+  el.innerHTML = [
+    stat('🎯', atPar, 'at par or under', 'Boards whose best machine uses no more parts than par'),
+    stat('⏱', fast, "beat or matched the maker's time", "Boards where your fastest solve reached the goal no later than the maker's"),
+    stat('👻', ghosts, ghosts === 1 ? 'ghost in your machines' : 'ghosts in your machines', 'Kept takes across your winning machines'),
+  ].join('');
+  const i = LEVELS.findIndex((l) => !state.solved.has(l.id));
+  if (i < 0) return;
+  const b = document.createElement('button');
+  b.className = 'continue primary';
+  b.textContent = `Next unsolved: ${i + 1}. ${LEVELS[i].name} ▶`;
+  b.onclick = () => {
+    closeSelect();
+    loadLevel(i);
+  };
+  el.append(b);
 }
 
 const mineThumbs = new Map();

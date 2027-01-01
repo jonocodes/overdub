@@ -1247,6 +1247,20 @@ await test('review 2: replaying a solve fires its goal burst again', async (open
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('stats strip: lifetime numbers and a jump to the first unsolved board', async (open) => {
+  const { page: fresh } = await open('');
+  expect(await fresh.evaluate(() => document.getElementById('select-stats').hidden), 'stats shown with nothing solved');
+  const { page, errors } = await open('', () => {
+    localStorage.setItem('overdub.solved', JSON.stringify(['first-take', 'hold-the-door']));
+    localStorage.setItem('overdub.best', JSON.stringify({ 'first-take': { parts: 1, takes: 1, stars: 3, time: 1 }, 'hold-the-door': { parts: 3, takes: 2, stars: 1, time: 99999, machine: [[], []] } }));
+  });
+  const text = await page.evaluate(() => document.getElementById('select-stats').textContent);
+  expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes('3. Vanishing Bridge'), text);
+  await page.locator('#select-stats .continue').click();
+  expect((await page.evaluate(() => game.state.level.id)) === 'vanishing-bridge', 'continue went elsewhere');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
