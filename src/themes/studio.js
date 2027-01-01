@@ -6,7 +6,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung } from './space.js';
+import { strung, ringArc, rewindGlyph } from './space.js';
 import { theme } from './index.js';
 
 const colors = {
@@ -1810,6 +1810,25 @@ function takeBadge(c, x, y, k) {
   c.textBaseline = 'alphabetic';
 }
 
+/** The ◀◀ mark as a lit REW transport key in the take's colour. */
+function reverseBadge(c, x, y, color, scale = 1) {
+  const s = 3.6 * scale;
+  c.fillStyle = '#0a0a0b';
+  c.beginPath();
+  c.roundRect(x - 1.7 * s, y - 1.3 * s, 3.4 * s, 2.6 * s, 0.7 * s);
+  c.fill();
+  c.strokeStyle = alpha(color, 0.7);
+  c.lineWidth = 0.8;
+  c.stroke();
+  c.save();
+  c.shadowColor = color;
+  c.shadowBlur = 4;
+  c.fillStyle = color;
+  rewindGlyph(c, x, y, s * 0.85);
+  c.fill();
+  c.restore();
+}
+
 // ---------- the tape-reel looper and the timeline lanes ----------
 
 const reelBase = () =>
@@ -1874,7 +1893,7 @@ const flange = () =>
  * The looper as a tape reel: a band of tape per take wound round the hub, each lit from its ghost's arming to its
  * muting, the take being recorded in red, under a turning aluminium flange and an amber playhead.
  */
-function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
   const C = theme.colors;
   c.save();
   c.scale(S / 120, S / 120);
@@ -1914,7 +1933,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
     if (to <= from) continue;
     c.strokeStyle = col;
     c.beginPath();
-    c.arc(60, 60, r, at(from), at(to));
+    ringArc(c, 60, 60, r, at(from), at(to), i < k && reversed(i));
     c.stroke();
     c.shadowBlur = 0;
   }
@@ -2017,6 +2036,7 @@ export default {
     conveyor,
     bumper,
     takeBadge,
+    reverseBadge,
     marble,
     mutedMarble,
     trail,

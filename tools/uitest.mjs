@@ -2481,6 +2481,84 @@ await test('splash: the stored theme shows its backdrop and wordmark before the 
   }
 });
 
+await test('reverse takes: Rewind tips the mechanic, marks ghost 1 ◀◀ in every theme, and it holds plate A from tick 0', async (open) => {
+  const { page, errors } = await open(board('rewind'));
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('plays backwards'), await page.textContent('#tip-text'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
+  await page.evaluate(() => game.keep());
+  expect((await status(page)).includes('replay take 1 backwards'), await status(page));
+  const got = await page.evaluate(async () => {
+    const themes = await import('/src/themes/index.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = window.game;
+    const badges = [];
+    const out = { themes: {} };
+    for (const id of ['space', 'steampunk', 'studio', 'chalk']) {
+      g.setTheme(id, false);
+      const theme = themes.theme;
+      const draw = theme.draw.reverseBadge;
+      const loop = theme.draw.looper;
+      let backwards = null;
+      theme.draw.reverseBadge = (c, x, y, color, scale = 1) => (badges.push([id, c.canvas.id, Math.round(x), Math.round(y)]), draw(c, x, y, color, scale));
+      theme.draw.looper = (c, S, o) => ((backwards = o.reversed(0)), loop(c, S, o));
+      g.setTheme(id === 'space' ? 'chalk' : 'space', false);
+      g.setTheme(id, false);
+      await frame();
+      out.themes[id] = { board: badges.filter((b) => b[0] === id && b[1] === 'board').length, gutter: badges.filter((b) => b[0] === id && b[1] === 'tl-gutter').length, backwards };
+      theme.draw.reverseBadge = draw;
+      theme.draw.looper = loop;
+    }
+    const v = g.state.committed[0].view;
+    const lv = g.state.level;
+    out.restsOnA = v.reversed && lv.plates[0].x <= v.frames[0] && v.frames[0] <= lv.plates[0].x + lv.plates[0].w;
+    g.place(lv.solution[1]);
+    g.run();
+    g.finish();
+    out.plateAt0 = g.state.rec.platesDown[0];
+    out.success = g.state.rec.success;
+    return out;
+  });
+  for (const [id, t] of Object.entries(got.themes)) expect(t.board > 0 && t.gutter > 0 && t.backwards === true, `${id}: ${JSON.stringify(t)}`);
+  expect(got.restsOnA, 'between takes ghost 1 waits where take 1 ended, on plate A');
+  expect(got.plateAt0 === 'A' && got.success, JSON.stringify(got));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('reverse takes on a phone: the ◀◀ stays readable, and ghost 1 fades out once it rolls home into the spout', async (open) => {
+  const { page, errors } = await open(board('rewind'), null, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const got = await page.evaluate(async () => {
+    const { theme } = await import('/src/themes/index.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = window.game;
+    g.place(g.state.level.solution[0]);
+    g.run();
+    g.finish();
+    g.keep();
+    const draw = theme.draw.reverseBadge;
+    const marble = theme.draw.marble;
+    let scale = 0;
+    let ghostDrawn = 0;
+    theme.draw.reverseBadge = (c, x, y, color, k = 1) => (c.canvas.id === 'board' && (scale = k), draw(c, x, y, color, k));
+    theme.draw.marble = (c, x, y, color, ...rest) => (c.canvas.id === 'board' && color === theme.colors.takes[0] && ghostDrawn++, marble(c, x, y, color, ...rest));
+    await frame();
+    const px = 2.5 * 3.6 * scale * (document.getElementById('board').clientWidth / 800);
+    g.place([{ type: 'plank', x: 400, y: 50, angle: 0 }]);
+    g.run();
+    g.finish();
+    const home = g.state.rec.ticks - g.state.committed[0].view.ticks;
+    ghostDrawn = 0;
+    await frame();
+    theme.draw.reverseBadge = draw;
+    theme.draw.marble = marble;
+    return { px, home, ghostDrawn, lateHits: g.state.rec.events.filter((e) => e.kind === 'echo-hit' && e.t >= g.state.committed[0].view.ticks).length };
+  });
+  expect(got.px >= 10, `the board's ◀◀ is ${got.px.toFixed(1)} CSS px tall on a phone`);
+  expect(got.home > 60 && got.ghostDrawn === 0 && got.lateHits === 0, `ghost 1 is still out after getting home: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

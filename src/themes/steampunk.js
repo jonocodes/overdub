@@ -5,7 +5,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung } from './space.js';
+import { strung, ringArc, rewindGlyph } from './space.js';
 import { theme } from './index.js';
 
 const colors = {
@@ -1688,6 +1688,22 @@ function takeBadge(c, x, y, k) {
   c.textBaseline = 'alphabetic';
 }
 
+/** The ◀◀ mark as a small brass plate with the arrows in the take's enamel. */
+function reverseBadge(c, x, y, color, scale = 1) {
+  const s = 3.6 * scale;
+  c.fillStyle = '#3a2208';
+  c.beginPath();
+  c.roundRect(x - 1.75 * s, y - 1.4 * s, 3.5 * s, 2.8 * s, 1.4 * s);
+  c.fill();
+  c.fillStyle = '#c9953f';
+  c.beginPath();
+  c.roundRect(x - 1.55 * s, y - 1.2 * s, 3.1 * s, 2.4 * s, 1.2 * s);
+  c.fill();
+  c.fillStyle = enamel(color).lo;
+  rewindGlyph(c, x, y, s * 0.95);
+  c.fill();
+}
+
 // ---------- the pressure-gauge looper ----------
 
 function gaugeFace() {
@@ -1741,7 +1757,7 @@ function gaugeFace() {
   });
 }
 
-function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
   const C = theme.colors;
   c.save();
   c.scale(S / 120, S / 120);
@@ -1781,7 +1797,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
     if (to <= from) continue;
     c.strokeStyle = color;
     c.beginPath();
-    c.arc(cx, cy, r, at(from), at(to));
+    ringArc(c, cx, cy, r, at(from), at(to), i < k && reversed(i));
     c.stroke();
     c.shadowBlur = 0;
   }
@@ -1885,6 +1901,7 @@ export default {
     conveyor,
     bumper,
     takeBadge,
+    reverseBadge,
     marble,
     trail,
     comet,
