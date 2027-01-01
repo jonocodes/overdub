@@ -196,7 +196,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Level design dead ends (from the 2027-01-01 level review)
 
-- A ghost knock can't lift the live marble above its start: rolling friction leaves the ghost at ~520 px/s after a long ramp, so knocks peak around y≈390 when a goal needs y<190. Only seesaw slams (or bumpers, fans, conveyors) add enough energy.
+- A ghost knock can't lift the live marble above its start: rolling friction leaves the ghost at ~520 px/s after a long ramp, so knocks peak around y≈390 when a goal needs y<190. Only seesaw slams (or bumpers, fans, conveyors) add enough energy. Belt Relay gets round it: a take-1 belt feeds the ghost energy first, so its knock reaches y≈64. Memory Lane turns a horizontal knock upward with a fixed kicker.
 - Two-way portals on a rolling path: a marble rolling back re-enters the exit ring. Put exit rings where nothing can roll back into them.
 - Counterweight (a resting ghost pins a seesaw): one-take cheese beat the intended take 2 on all 9 layouts tried. Shelved unless seesaws get heavier.
 - A plate rectangle touching its gate lets one marble open the gate just by passing through the plate. Keep doors 30px+ clear of the plate.
