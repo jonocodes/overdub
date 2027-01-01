@@ -129,7 +129,7 @@ function seesaw(v) {
 export function sanitizeDraft(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const d = starterDraft();
-  const takes = num(v.takes, 1, LIMITS.takes);
+  const takes = num(v.takes, 1, LIMITS.takes) ?? d.takes;
   const tray = {};
   if (v.tray && typeof v.tray === 'object') {
     for (const type of TYPE_ORDER) {
@@ -140,7 +140,7 @@ export function sanitizeDraft(v) {
   const plates = list(v.plates, LIMITS.plates).map(rect).filter(Boolean);
   const out = {
     name: cleanName(v.name),
-    takes: takes ?? d.takes,
+    takes,
     tray,
     par: v.par == null ? null : num(v.par, 0, LIMITS.par),
     spout: point(v.spout) ?? d.spout,
@@ -164,7 +164,7 @@ export function sanitizeDraft(v) {
       .map((b) => b && { wall: seg(b.wall), speed: num(b.speed, BELT_SPEEDS[0] / 2, BELT_SPEEDS.at(-1) * 2) ?? BELT_SPEEDS[1] })
       .filter((b) => b && b.wall),
     seesaws: list(v.seesaws, LIMITS.seesaws).map(seesaw).filter(Boolean),
-    mutes: list(v.mutes, LIMITS.mutes).map(mute).filter(Boolean),
+    mutes: list(v.mutes, LIMITS.mutes).map(mute).filter((m) => m && m.take < takes - 1),
     solution: null,
   };
   if (Array.isArray(v.solution) && v.solution.length) {

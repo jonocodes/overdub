@@ -12,6 +12,8 @@ const snap = (v) => Math.round(v / GRID) * GRID;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const $ = (id) => document.getElementById(id);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const withId = (id, d) => ({ id, ...d });
 
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const TOOLS = [
@@ -72,28 +74,65 @@ export function createEditor(api) {
   let mouse = { x: -100, y: -100 };
   let cached = null;
   const undoStack = [];
+  const redoStack = [];
 
-  function cleanDraft(raw) {
+  /** Boards saved before ids existed get one from their place in the list, so tabs migrating together agree. */
+  function cleanDraft(raw, fallbackId) {
     const d = sanitizeDraft(raw);
-    if (d?.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
-    return d;
+    if (!d) return null;
+    if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
+    return withId(typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 40) : fallbackId, d);
+  }
+
+  /** The saved shelf, reusing `known` boards that are unchanged in storage (or `trustId`'s) so they aren't re-verified. */
+  function readShelf(known = [], trustId = null) {
+    const saved = api.load(KEY, null, (v) => Array.isArray(v?.list));
+    if (!saved) return null;
+    const byId = new Map(known.map((d) => [d.id, d]));
+    const list = saved.list.slice(0, MAX_BOARDS).map((raw, i) => {
+      const mine = byId.get(raw?.id);
+      return mine && (raw.id === trustId || JSON.stringify(mine) === JSON.stringify(raw)) ? mine : cleanDraft(raw, `legacy-${i}`);
+    }).filter(Boolean);
+    return { current: clamp(Math.trunc(saved.current) || 0, 0, Math.max(0, list.length - 1)), list };
   }
 
   /** Every saved board, and which one is open. Older saves kept a single board under OLD_KEY. */
   function loadShelf() {
-    const saved = api.load(KEY, null, (v) => Array.isArray(v?.list));
-    if (saved) {
-      const list = saved.list.slice(0, MAX_BOARDS).map(cleanDraft).filter(Boolean);
-      if (list.length) return { current: clamp(Math.trunc(saved.current) || 0, 0, list.length - 1), list };
-    }
+    const saved = readShelf();
+    if (saved?.list.length) return saved;
     const old = api.load(OLD_KEY, null, (v) => !!sanitizeDraft(v));
-    return { current: 0, list: [(old && cleanDraft(old)) || starterDraft()] };
+    return { current: 0, list: [(old && cleanDraft(old, 'legacy-0')) || withId(newId(), starterDraft())] };
   }
 
-  function store() {
-    shelf.list[shelf.current] = draft;
+  /** Puts the open board into `list` by id (back in at its old place if it's missing) and makes that the shelf. */
+  function adopt(list) {
+    const i = list.findIndex((d) => d.id === draft.id);
+    if (i >= 0) list[i] = draft;
+    else list.splice(Math.min(shelf.current, list.length), 0, draft);
+    shelf.list = list;
+    shelf.current = list.indexOf(draft);
+  }
+
+  /** Saves the open board into what's in storage now, so boards added or deleted in another tab survive. */
+  function store(dropId = null) {
+    adopt((readShelf([...shelf.list, draft], draft.id)?.list ?? shelf.list).filter((d) => d.id !== dropId));
     api.save(KEY, shelf);
   }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    const saved = readShelf([...shelf.list, draft]);
+    if (!saved?.list.length) return;
+    const theirs = saved.list.find((d) => d.id === draft.id);
+    if (theirs && theirs !== draft && !drag) {
+      draft = theirs;
+      selected = null;
+      cached = null;
+    }
+    adopt(saved.list);
+    labelEntry();
+    render();
+  });
 
   const level = () => (cached ??= toLevel(draft));
 
@@ -117,6 +156,7 @@ export function createEditor(api) {
     shelf.current = i;
     draft = shelf.list[i];
     undoStack.length = 0;
+    redoStack.length = 0;
     selected = null;
     pendingPortal = null;
     persist();
@@ -128,7 +168,7 @@ export function createEditor(api) {
       return false;
     }
     shelf.list[shelf.current] = draft;
-    shelf.list.push(d);
+    shelf.list.push(withId(newId(), d));
     switchTo(shelf.list.length - 1);
     return true;
   }
@@ -137,10 +177,12 @@ export function createEditor(api) {
     const drop = () => {
       api.hideCard();
       cancelDrag();
+      const gone = draft.id;
       shelf.list.splice(shelf.current, 1);
-      if (!shelf.list.length) shelf.list.push(starterDraft());
+      if (!shelf.list.length) shelf.list.push(withId(newId(), starterDraft()));
       shelf.current = Math.min(shelf.current, shelf.list.length - 1);
       draft = shelf.list[shelf.current];
+      store(gone);
       switchTo(shelf.current);
     };
     if (untouched()) return drop();
@@ -162,16 +204,21 @@ export function createEditor(api) {
   function remember(snapshot) {
     undoStack.push(snapshot);
     if (undoStack.length > HISTORY) undoStack.shift();
+    redoStack.length = 0;
   }
 
-  function undo() {
+  /** Swaps the draft for the last snapshot in `from`, keeping the current draft in `to`. */
+  function step(from, to) {
     cancelDrag();
-    if (!undoStack.length) return;
-    draft = sanitizeDraft(JSON.parse(undoStack.pop())) ?? starterDraft();
+    if (!from.length) return;
+    to.push(JSON.stringify(draft));
+    draft = withId(draft.id, sanitizeDraft(JSON.parse(from.pop())) ?? starterDraft());
     selected = null;
     pendingPortal = null;
     persist();
   }
+  const undo = () => step(undoStack, redoStack);
+  const redo = () => step(redoStack, undoStack);
 
   /** Drops a drag in progress; a move drag edits the draft live, so it goes back to how it was. */
   function cancelDrag() {
@@ -235,8 +282,9 @@ export function createEditor(api) {
       if (d < 9 && (!best || d < best.d)) best = { kind: 'seesaw', i, d };
     }
     if (best) return { kind: best.kind, i: best.i };
-    for (const { kind, i, r } of rects()) if (near(r.x + r.w, r.y + r.h, 10)) return { kind, i, handle: 'corner' };
-    for (const { kind, i, r } of rects()) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { kind, i };
+    const bySize = rects().sort((a, b) => a.r.w * a.r.h - b.r.w * b.r.h);
+    for (const { kind, i, r } of bySize) if (near(r.x + r.w, r.y + r.h, 10)) return { kind, i, handle: 'corner' };
+    for (const { kind, i, r } of bySize) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { kind, i };
     return null;
   }
 
@@ -428,9 +476,9 @@ export function createEditor(api) {
 
   function onKey(e) {
     const k = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && k === 'z') {
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) {
       e.preventDefault();
-      return undo();
+      return k === 'y' || e.shiftKey ? redo() : undo();
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'escape') {
@@ -612,7 +660,7 @@ export function createEditor(api) {
       <button id="ed-share">🔗 Share</button>
     </div>
     <p id="ed-verify"></p>
-    <div class="ed-head"><h2>Tools</h2><span><button id="ed-undo" title="Undo (Ctrl+Z)">⤺ Undo</button><button id="ed-clear" title="Start again from the empty box">⌫ Clear</button></span></div>
+    <div class="ed-head"><h2>Tools</h2><span><button id="ed-undo" title="Undo (Ctrl+Z)">⤺ Undo</button><button id="ed-redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)">⤻ Redo</button><button id="ed-clear" title="Start again from the empty box">⌫ Clear</button></span></div>
     <div id="ed-tools"></div>
     <div id="ed-inspect" hidden></div>
     <h2>Rules</h2>
@@ -674,8 +722,9 @@ export function createEditor(api) {
   $('ed-test').onclick = test;
   $('ed-share').onclick = share;
   $('ed-undo').onclick = undo;
+  $('ed-redo').onclick = redo;
   $('ed-clear').onclick = () => confirmThen('Clear the board and start again?', '⌫ Clear', () => {
-    change(() => (draft = starterDraft()));
+    change(() => (draft = withId(draft.id, starterDraft())));
     selected = null;
     render();
   });
@@ -687,7 +736,7 @@ export function createEditor(api) {
   };
   $('ed-delete').onclick = deleteBoard;
 
-  const isBlank = (d) => JSON.stringify({ ...d, solution: null }) === JSON.stringify(starterDraft());
+  const isBlank = ({ id, ...d }) => JSON.stringify({ ...d, solution: null }) === JSON.stringify(starterDraft());
   const untouched = () => isBlank(draft);
   const escapeHtml = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   let boardsShown = '';
@@ -850,6 +899,7 @@ export function createEditor(api) {
       trays[type].out.parentElement.parentElement.classList.toggle('none', !n);
     }
     $('ed-undo').disabled = !undoStack.length;
+    $('ed-redo').disabled = !redoStack.length;
     $('ed-share').disabled = !draft.solution;
     $('ed-share').title = draft.solution ? 'Copy a link to this board and your solution' : 'Solve your board in Test first. Any change to the board needs a fresh solve.';
     const v = $('ed-verify');
@@ -891,7 +941,9 @@ export function createEditor(api) {
       edit: open,
       shareUrl,
       onSolve(solution) {
-        if (boardKey() !== key) return;
+        if (boardKey() !== key || !verifySolution(toLevel(draft), solution)) return;
+        const kept = draft.solution?.flat().length;
+        if (kept < solution.flat().length) return api.notify?.(`Your stored solution uses only ${kept} part${kept === 1 ? '' : 's'}, so it stays.`);
         draft.solution = solution;
         store();
         cached = null;
@@ -910,7 +962,7 @@ export function createEditor(api) {
     if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
     const remix = () => {
       const copy = { ...clone(d), solution: null };
-      if (untouched()) change(() => (draft = copy));
+      if (untouched()) change(() => (draft = withId(draft.id, copy)));
       else if (!newBoard(copy)) return;
       open();
       api.notify(shelf.list.length > 1 ? 'Copied into a new board. Your other boards are in the list at the top.' : 'Copied into your editor.');

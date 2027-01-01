@@ -191,3 +191,10 @@ test('take codec round-trips and drops junk', () => {
   assert.deepEqual(decodeTakes(encodeTakes(takes)), takes);
   assert.deepEqual(decodeTakes('z1.2.3_p10.20.30_pNaN.1.1~~~p1.1.1'), [[{ type: 'plank', x: 10, y: 20, angle: 30 }], [], []]);
 });
+
+test('sanitizeDraft drops mute pads that no later take can reach', () => {
+  const pad = (take) => ({ x: 100, y: 100, w: 50, h: 50, take });
+  assert.deepEqual(sanitizeDraft({ takes: 3, mutes: [pad(0), pad(1)] }).mutes.map((m) => m.take), [0, 1]);
+  assert.deepEqual(sanitizeDraft({ takes: 2, mutes: [pad(0), pad(1)] }).mutes.map((m) => m.take), [0]);
+  assert.deepEqual(sanitizeDraft({ takes: 1, mutes: [pad(0)] }).mutes, []);
+});

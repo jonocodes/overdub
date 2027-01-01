@@ -885,6 +885,123 @@ await test('my boards: no section until you build something', async (open) => {
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('editor: old boards get ids, and saving keeps a board another tab added', async (open) => {
+  const boards = { current: 0, list: [DROP, { ...DROP, name: 'Second' }] };
+  const { page, errors } = await open('#edit', `localStorage.getItem('overdub.boards') || localStorage.setItem('overdub.boards', ${JSON.stringify(JSON.stringify(boards))})`);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')).list);
+  const ids = (await saved()).map((d) => d.id);
+  expect(ids.every((id) => typeof id === 'string' && id) && new Set(ids).size === 2, JSON.stringify(ids));
+  await page.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem('overdub.boards'));
+    b.list.push({ ...b.list[1], id: 'other-tab', name: 'From elsewhere' });
+    localStorage.setItem('overdub.boards', JSON.stringify(b));
+  });
+  await page.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
+  const names = (await saved()).map((d) => d.name);
+  expect(JSON.stringify(names) === '["Straight down","Second","From elsewhere"]', `a stale save dropped a board: ${names}`);
+  expect((await draft(page)).tray.plank === 1, JSON.stringify(await draft(page)));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: two tabs see each other\'s new and deleted boards and keep their open one', async (open) => {
+  const { page: a, errors, ctx } = await open('#edit', withDraft(DROP));
+  const b = await ctx.newPage();
+  b.on('pageerror', (e) => errors.push(e.message));
+  await b.goto(base + '#edit');
+  await b.waitForFunction(() => window.game?.editor.active);
+  const names = (page) => page.evaluate(() => [...document.querySelectorAll('#ed-board option')].map((o) => o.textContent));
+  await b.click('#ed-new');
+  await b.fill('#ed-name', 'From B');
+  await b.press('#ed-name', 'Enter');
+  await a.waitForFunction(() => document.querySelectorAll('#ed-board option').length === 2);
+  expect(JSON.stringify(await names(a)) === '["1. Straight down","2. From B"]', JSON.stringify(await names(a)));
+  expect(await a.evaluate(() => game.editor.draft.name) === 'Straight down', 'tab A lost its open board');
+  await a.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
+  await b.waitForFunction(() => JSON.parse(localStorage.getItem('overdub.boards')).list[0].tray.plank === 1);
+  expect(JSON.stringify(await names(b)) === '["1. Straight down","2. From B"]', `tab A's save dropped B's board: ${await names(b)}`);
+  expect(await b.evaluate(() => game.editor.draft.name) === 'From B', 'tab B lost its open board');
+  await b.selectOption('#ed-board', '0');
+  expect(await b.evaluate(() => game.editor.draft.tray.plank) === 1, "tab B opened a stale copy of A's board");
+  await b.selectOption('#ed-board', '1');
+  await b.click('#ed-delete');
+  await b.locator('#card-buttons button', { hasText: 'Delete' }).click();
+  await a.waitForFunction(() => document.querySelectorAll('#ed-board option').length === 1);
+  await a.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
+  const saved = await a.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')).list.map((d) => d.name));
+  expect(JSON.stringify(saved) === '["Straight down"]', `a deleted board came back: ${saved}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Redo button, Ctrl+Shift+Z and Ctrl+Y redo an undo; a new edit clears redo', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  const m = await boardMouse(page);
+  const walls = async () => (await draft(page)).walls.length;
+  const redoOff = () => page.evaluate(() => document.getElementById('ed-redo').disabled);
+  expect(await redoOff(), 'Redo enabled with nothing to redo');
+  await page.keyboard.press('w');
+  await m.drag([300, 300], [400, 300]);
+  expect((await walls()) === 2, String(await walls()));
+  await page.keyboard.press('Control+z');
+  expect((await walls()) === 1 && !(await redoOff()), 'undo did not offer redo');
+  await page.keyboard.press('Control+Shift+z');
+  expect((await walls()) === 2, 'Ctrl+Shift+Z did not redo');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+y');
+  expect((await walls()) === 2, 'Ctrl+Y did not redo');
+  await page.click('#ed-undo');
+  await page.click('#ed-redo');
+  expect((await walls()) === 2 && (await redoOff()), 'the Redo button did not redo');
+  await page.keyboard.press('Control+z');
+  await m.drag([300, 400], [400, 400]);
+  expect(await redoOff(), 'a new edit kept the redo stack');
+  await page.keyboard.press('Control+Shift+z');
+  expect(JSON.stringify((await draft(page)).walls.at(-1)) === '[300,400,400,400]', JSON.stringify((await draft(page)).walls));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: a mute pad or fan inside a no-parts zone can be picked, resized and erased', async (open) => {
+  const zone = { x: 200, y: 150, w: 400, h: 350 };
+  const { page, errors } = await open('?level=1', withDraft({ ...DROP, takes: 2, noBuild: [zone], mutes: [{ x: 300, y: 300, w: 90, h: 80, take: 0 }, { x: 510, y: 420, w: 90, h: 80, take: 0 }], fans: [{ x: 450, y: 200, w: 60, h: 100, push: [0, -1800], plate: -2 }] }));
+  await page.evaluate(() => game.editor.open());
+  const m = await boardMouse(page);
+  const title = () => page.textContent('#ed-inspect b');
+  await page.keyboard.press('v');
+  await m.click(340, 340);
+  expect((await title()) === 'Mute pad', await title());
+  await m.click(480, 250);
+  expect((await title()) === 'Fan', await title());
+  await m.drag([600, 500], [580, 470]);
+  const d = await draft(page);
+  expect(d.mutes[1].w === 70 && d.mutes[1].h === 50 && JSON.stringify(d.noBuild[0]) === JSON.stringify(zone), `the shared corner did not resize the mute pad: ${JSON.stringify(d)}`);
+  await page.keyboard.press('x');
+  await m.click(340, 340);
+  await m.click(480, 250);
+  const after = await draft(page);
+  expect(after.mutes.length === 1 && !after.fans.length && after.noBuild.length === 1, JSON.stringify(after));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Test stores only a solve that verifies, and keeps a leaner stored one', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft({ ...DROP, tray: { plank: 1 } }));
+  const plank = { type: 'plank', x: 600, y: 300, angle: 0 };
+  const solve = async (parts) => {
+    await page.evaluate(() => game.editor.open());
+    await page.click('#ed-test');
+    await page.evaluate((parts) => { game.place(parts); game.run(); game.finish(); }, parts);
+    expect((await cardText(page)).includes('Solved'), await cardText(page));
+    await page.click('#edit-board');
+    return page.evaluate(() => game.editor.draft.solution);
+  };
+  const cheat = await solve([plank, { ...plank, y: 200 }]);
+  expect(cheat === null, `a machine over the tray was stored: ${JSON.stringify(cheat)}`);
+  expect((await solve([plank])).flat().length === 1, 'a fair solve was not stored');
+  expect(JSON.stringify(await solve([])) === '[[]]', 'a leaner solve did not replace the stored one');
+  expect(JSON.stringify(await solve([plank])) === '[[]]', 'a solve with more parts replaced a leaner one');
+  expect((await draft(page)).solution.flat().length === 0, JSON.stringify(await draft(page)));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const missOnce = (page) => page.evaluate(() => { game.run(); game.finish(); });
 
 await test('hint ladder: after 3 misses a Nudge glows, then Show the part outlines it, then no more', async (open) => {
