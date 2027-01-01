@@ -1,6 +1,7 @@
 {
   "name": "overdub-prototype",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "test": "node --test"

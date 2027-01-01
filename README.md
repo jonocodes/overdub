@@ -164,3 +164,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 3. Add a `solution` and `just test` keeps it working.
 4. Set `par` (usually the golden solution's part count) and place the `star`: `node tools/starfind.mjs <id> <part> <prior takes | golden:N>` lists spots that 4–30% of the key step's solutions pass through. Add a `starSolution` that collects it within par; the tests check it.
 5. Set `difficulty` (1–5, shown as dots on the picker card) to what `just audit` suggests on the board's `difficulty` line. It's based on the scarcest key step (400+ solutions is 1, under 20 is 5), plus one for a third take. The audit flags boards whose value has drifted.
+
+## License
+
+Overdub is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE). The code, boards, icons and screenshots were all made for this project.
