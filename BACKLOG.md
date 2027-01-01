@@ -409,3 +409,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - The picker ✓ sits outside the ellipsis, and the difficulty dots sit above the hover run.
     - Fresh-eyes review 3 is done.
   - Jono: Poster and Clip are overkill, so both are removed (the card buttons, `drawPoster`/`savePoster`, the recordClip flow, the clip encore caption, the audio MediaStreamDestination tap, their uitests and README paragraphs). The old code is in git history before this commit.
+  - Jono likes Steampunk best and asked what switchable themes would cost. Estimate given (below). Started: the theme seam (current look becomes theme 'space', a 🎨 picker, `?theme=`), then a full Steampunk theme (workflow wf_711eba38-9e7).
+    - Estimate:
+      - The seam is one agent session. The drawing lives in ~28 draw functions in main.js plus atmosphere/ring/fx, with ~180 hardcoded colours across main.js, style.css and editor.js.
+      - Each theme is then about one session. It must cover ~25 piece renderers, their states, the tray icons, the looper/lanes and a CSS skin. The mockups cover ~40% (Quartet's pieces: walls, plank, seesaw, plate, gate, glass, goal, star, spout, marbles, trails, looper, chrome). Still missing: fans, portals, belts, trampoline, bumper, long plank, scaffold, mute, noBuild, delay, the part states and the editor.
+      - All five comes to ~6–8 sessions.
+      - Ongoing cost: every new piece must be drawn once per theme.
