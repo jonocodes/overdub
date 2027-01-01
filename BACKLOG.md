@@ -163,6 +163,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Stats strip** (2,1,3,4 = 10): total solves, stars, best times beaten, takes kept, under the picker header.
 - [x] **Solution gallery** (3,3,3,1 = 10): after solving, flip through a few other solver-found solutions.
 
+### Queue 13 (scored 2027-01-01 14:00: fun, fits ghosts, looks cool, cheapness)
+
+- [ ] **Delay gate** (4,5,4,2 = 15): a gate with `delay` ticks opens that long after its plates are pressed and shuts that long after they're released, like a delay pedal. It gets a fill meter on the gate, an editor stepper, the codec and a solver-checked board. Agent in a worktree.
+- [ ] **Loop-pedal HUD** (2,4,5,3 = 14): a small circular looper beside the TAKES dots. Each kept take is a coloured ring, a playhead sweeps during runs, and rings flash when their ghost arms or mutes.
+- [ ] **Review 2 leftovers** (1,2,3,3 = 9): canvas label collisions (ghost labels on glass/scaffold/zone labels), card/tip scaling on short windows, a notice when erasing a plate rewires gates/fans.
+- [ ] **Counterweight** (4,5,3,2 = 14, from the pool): a ghost resting on a seesaw pins it, so the next take gets a fixed ramp. Needs sim work and a board.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -174,8 +181,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract each to /tmp/bs/<id>.level.js/.steps.js and run `just addboard <level> <steps> <after id>` (it won't overwrite existing boards).
-- Queue 11: fresh-eyes review running; fix its confirmed findings when it lands.
+- Delay gate: agent in a worktree (branch `iter/delay-gate`).
 
 ## Next (in priority order)
 
