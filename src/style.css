@@ -470,6 +470,12 @@ button { -webkit-tap-highlight-color: transparent; }
   .board-card .new-piece { left: 10px; top: calc(6px + (100cqw - 12px) * 0.75 - 21px); font-size: 9px; }
   body.watching #status { height: 4lh; -webkit-line-clamp: 4; }
 }
+@media (max-width: 400px) and (orientation: portrait) {
+  #board-num { display: none; }
+  header h1 { letter-spacing: 0.12em; }
+  #levels { gap: 5px; }
+  #levels button { padding-left: 9px; padding-right: 9px; }
+}
 
 /* Phones, landscape: the board fills the height and the sidebar sits beside it. */
 @media (max-height: 540px) and (max-width: 1000px) and (orientation: landscape) {

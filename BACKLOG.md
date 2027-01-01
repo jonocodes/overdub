@@ -446,5 +446,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Open items:
       - Editor overlays and timeline lanes still use the default drawing.
       - Hints no longer name colours (Vanishing Bridge and Brittle fixed).
-      - The 🔊 button overflows at 360px in both themes.
+      - Fixed: the header fits 360px phones (board number hidden under 400px).
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
+  - Narrow phones: under 400px portrait the header hides the board number (the picker shows it) and tightens spacing. 360px phones no longer zoom out (the layout was 378px wide in Space and 370px in Steampunk). A uitest covers both themes.

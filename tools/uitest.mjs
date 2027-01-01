@@ -1860,6 +1860,15 @@ await test('phone: a touch drag from the tray works even when the tray is not re
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('phone: a 360px-wide phone fits the page without zooming out, in both themes', async (open) => {
+  for (const theme of ['space', 'steampunk']) {
+    const { page, errors } = await open(`${board('hold-the-door')}&theme=${theme}`, null, { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+    const w = await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+    expect(w[0] === 360 && w[1] === 360, `${theme}: layout is ${w}`);
+    expect(errors.length === 0, errors.join('; '));
+  }
+});
+
 await test('phone: tap a tray part, then tap the board to place it; tap it again to select it', async (open) => {
   const { page, errors } = await open(board('first-take'), null, PHONE);
   await page.locator('#tray button').first().tap();
