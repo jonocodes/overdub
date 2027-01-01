@@ -5,6 +5,7 @@ import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
 import { echoSend } from './mix.js';
+import { drawBackdrop, drawWalls, drawAtmosphere, goalNear } from './atmosphere.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -1079,38 +1080,6 @@ function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, s
   if (shine) line(c, ax + nx * o, ay + ny * o, bx + nx * o, by + ny * o, Math.max(1, width * 0.28), `rgba(255,255,255,${shine})`);
 }
 
-let blueprint = null;
-function drawBackground(c) {
-  if (!blueprint) {
-    blueprint = document.createElement('canvas');
-    blueprint.width = W * DPR;
-    blueprint.height = H * DPR;
-    const g = blueprint.getContext('2d');
-    g.scale(DPR, DPR);
-    const bg = g.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H / 2, W * 0.75);
-    bg.addColorStop(0, '#13204a');
-    bg.addColorStop(1, '#070b1c');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
-    g.lineWidth = 1;
-    for (let x = 0; x <= W; x += 20) {
-      g.strokeStyle = x % 100 ? '#5a7fd414' : '#6a8fe42c';
-      g.beginPath();
-      g.moveTo(x + 0.5, 0);
-      g.lineTo(x + 0.5, H);
-      g.stroke();
-    }
-    for (let y = 0; y <= H; y += 20) {
-      g.strokeStyle = y % 100 ? '#5a7fd414' : '#6a8fe42c';
-      g.beginPath();
-      g.moveTo(0, y + 0.5);
-      g.lineTo(W, y + 0.5);
-      g.stroke();
-    }
-  }
-  c.drawImage(blueprint, 0, 0, W, H);
-}
-
 function recAt(t) {
   return Math.min(t, state.rec.ticks - 1);
 }
@@ -1166,7 +1135,7 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
 
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
-  drawBackground(c);
+  drawBackdrop(c, lv, thumb);
   for (const z of lv.noBuild || []) {
     c.save();
     c.fillStyle = '#ff44660d';
@@ -1219,8 +1188,14 @@ function drawBase(c, t, thumb = false) {
     c.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1);
     c.setLineDash([]);
   }
-  c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
+  c.save();
+  c.strokeStyle = '#04150bcc';
+  c.lineWidth = 3;
+  c.lineJoin = 'round';
+  c.strokeText('GOAL', g.x + 4, g.y + 13);
+  c.restore();
+  c.fillStyle = '#7dff9a';
   c.fillText('GOAL', g.x + 4, g.y + 13);
   (lv.portals || []).forEach((pp, i) => {
     drawPortal(c, pp.a, PORTAL_COLORS[i % PORTAL_COLORS.length], 'in', thumb);
@@ -1251,8 +1226,7 @@ function drawBase(c, t, thumb = false) {
   });
   (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb));
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
-  for (const w of lv.walls) line(c, w[0] + 3, w[1] + 5, w[2] + 3, w[3] + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
-  for (const w of lv.walls) beam(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2) + 2, '#9aa5d6', { shadow: false, shine: 0.55 });
+  drawWalls(c, lv.walls, thumb);
   const take = thumb ? 0 : takeIndex();
   drawPhased(c, lv.scaffold, take === 0, TAKE_COLORS[0], 'take 1 only', thumb);
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
@@ -1959,11 +1933,37 @@ function reserveLabels(lv) {
   for (const [ax, ay, bx, by] of lv.scaffold || []) if (Math.abs(by - ay) < Math.abs(bx - ax)) add((ax + bx) / 2 - 45, (ay + by) / 2 - 10, 90);
 }
 
+const LIVE_LIGHT = '#c4d0ff';
+
+/** Lights the board: a pool round each marble in its take colour, and the goal beacon by how near the live marble is. */
+function lightScene(c, t) {
+  const lights = [];
+  const add = (x, y, color, a, r) => lights.push({ x, y, color, a, r });
+  const lv = state.level;
+  if (t == null) {
+    state.committed.forEach((take, i) => add(...recPos(take.rec, state.peek ?? take.rec.ticks), TAKE_COLORS[i], 0.12, 90));
+    add(lv.spout.x, lv.spout.y, LIVE_LIGHT, 0.14, 110);
+    drawAtmosphere(c, lv, lights, 0);
+    return;
+  }
+  state.committed.forEach((take, i) => {
+    const mt = mutedAt(i);
+    if (mt >= 0 && t >= mt) return;
+    const armed = state.rec.armedAt[i] >= 0 && t >= state.rec.armedAt[i];
+    add(...recPos(take.rec, t), TAKE_COLORS[i], armed ? 0.26 : 0.08, 100);
+  });
+  const [x, y] = recPos(state.rec, t);
+  add(x, y, LIVE_LIGHT, 0.3, 130);
+  const reached = state.rec.success && t >= state.rec.successTick;
+  drawAtmosphere(c, lv, lights, reached ? 1 : goalNear(lv.goal, x, y));
+}
+
 function drawScene() {
   reserveLabels(state.level);
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);
+  lightScene(ctx, t);
   const k = takeIndex();
 
   state.committed.forEach((take, i) => {
@@ -2671,6 +2671,7 @@ function drawPoster(c) {
   const t = rec.ticks - 1;
   reserveLabels(state.level);
   drawBase(c, t);
+  lightScene(c, t);
   state.committed.forEach((take, i) => {
     for (const p of take.parts) {
       drawPart(c, p, TAKE_COLORS[i], t, { locked: true });

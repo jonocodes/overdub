@@ -88,7 +88,7 @@ Each solved board earns up to three stars: one for reaching the goal, one for us
 
 ## Accessibility
 
-Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, confetti and sparks are thinned, and CSS animations are cut short.
+Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, confetti and sparks are thinned, dust motes and the goal's shimmer hold still, and CSS animations are cut short.
 
 ## Sound
 
@@ -106,6 +106,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `src/levels.js` | Board data: walls, seesaws, plates, gates, goal, tray, take limit, and a golden `solution` with demo `notes` per board. |
 | `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
+| `src/atmosphere.js` | The board's lighting and depth: the blueprint backdrop with a soft light and vignette, walls drawn as lit tubes with shadows, a light pool round each marble in its take colour, a beacon over the goal that brightens as the live marble nears, and dust motes that show only in the light. The static layers are cached offscreen per board. |
 | `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
 | `src/sweep.js`, `src/estimate.js` | The one-part sweep and the difficulty formula, shared by the solver tools and the editor; `estimate.js` splits a sweep across `estimate-worker.js` workers. |
 | `src/editor.js` | The board editor UI. `main.js` creates it with the few functions it needs (draw a level, play a custom level, show the share card) and routes input to it while it's open. |
@@ -118,7 +119,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `tools/gallery.mjs` | Writes `src/gallery.js`: for boards whose golden last take is one part, it sweeps that part over the golden earlier takes and keeps up to 4 solutions far from the golden and from each other. Rerun it (`just gallery`, or `just gallery <id>`) after changing a board; a unit test fails if a stored finish stops solving. |
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `tools/mobile-shots.mjs` | Screenshots the picker, a build, a selected part, a run, the miss and result cards and the editor at phone (portrait and landscape) and tablet sizes with touch emulation, and reports page errors and horizontal overflow. |
-| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating, malicious `#custom/` links, and touch play on a phone viewport (drag from the tray, handles, no overflow, the card fits, the picker). `just check` runs it. |
+| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating, malicious `#custom/` links, the board lighting, and touch play on a phone viewport (drag from the tray, handles, no overflow, the card fits, the picker). `just check` runs it. |
 
 ## Designing a board
 

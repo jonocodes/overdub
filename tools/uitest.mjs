@@ -1728,6 +1728,58 @@ await test('phone: the picker shows 2 columns and a tap opens a board', async (o
   expect(errors.length === 0, errors.join('; '));
 });
 
+const canvasLight = (page, x, y, r0, r1) => page.evaluate(([x, y, r0, r1]) => {
+  const d = document.getElementById('board').getContext('2d').getImageData(x - r1, y - r1, r1 * 2, r1 * 2).data;
+  let sum = 0;
+  let n = 0;
+  for (let j = 0; j < r1 * 2; j++) for (let i = 0; i < r1 * 2; i++) {
+    const rr = (i - r1) ** 2 + (j - r1) ** 2;
+    if (rr < r0 * r0 || rr > r1 * r1) continue;
+    const k = (j * r1 * 2 + i) * 4;
+    sum += d[k] + d[k + 1] + d[k + 2];
+    n++;
+  }
+  return sum / n;
+}, [Math.round(x), Math.round(y), r0, r1]);
+
+await test('atmosphere: the marble lights the board around it, and the goal glows brighter as it nears', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const at = (tick) => page.evaluate((tick) => new Promise((res) => {
+    game.state.tick = tick;
+    requestAnimationFrame(() => requestAnimationFrame(() => res([game.state.rec.frames[tick * 2], game.state.rec.frames[tick * 2 + 1]])));
+  }), tick);
+  await page.evaluate(() => { game.place(game.state.level.solution[0]); game.run(); game.state.paused = true; });
+  const end = await page.evaluate(() => game.state.rec.successTick);
+  const [x, y] = await at(Math.floor(end * 0.64));
+  const lit = await canvasLight(page, x, y, 24, 60);
+  const [x0, y0] = await at(5);
+  expect(Math.hypot(x - x0, y - y0) > 200, 'the marble did not travel');
+  const dark = await canvasLight(page, x, y, 24, 60);
+  expect(lit > dark * 1.25, `no light pool around the marble: ${lit.toFixed(1)} vs ${dark.toFixed(1)}`);
+  const g = await page.evaluate(() => game.state.level.goal);
+  const above = () => canvasLight(page, g.x + g.w / 2, g.y - 30, 0, 24);
+  const far = await above();
+  await at(end - 8);
+  const near = await above();
+  expect(near > far * 1.4, `the goal beacon did not brighten: ${far.toFixed(1)} -> ${near.toFixed(1)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('atmosphere: dust motes drift in the light, and hold still under reduced motion', async (open) => {
+  const { page, errors } = await open(board('pinball'));
+  const spout = () => page.evaluate(() => Array.from(document.getElementById('board').getContext('2d').getImageData(100, 230, 200, 200).data).join());
+  const changes = async (reduce) => {
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.waitForTimeout(100);
+    const a = await spout();
+    await page.waitForTimeout(400);
+    return a !== (await spout());
+  };
+  expect(!(await changes(true)), 'the board moved under reduced motion');
+  expect(await changes(false), 'no drifting motes in the spout light');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);
