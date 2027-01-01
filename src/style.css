@@ -32,11 +32,11 @@ nav button { font-size: 12px; padding: 4px 8px; }
   background: radial-gradient(ellipse at 50% 40%, #0709143a, #070914b0 75%);
   overflow-y: auto; padding: 30px 20px;
 }
-.select-inner { max-width: 1080px; margin: 0 auto; }
+.select-inner { max-width: 1260px; margin: 0 auto; }
 .select-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .select-head h2 { margin: 0; font-size: 16px; color: var(--ink); }
 #select-progress { color: var(--dim); font-size: 13px; flex: 1; }
-#select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+#select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .board-card {
   display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;
   border-radius: 10px; transition: transform 0.12s, box-shadow 0.12s; background: #10142ae6; font-size: 13px;

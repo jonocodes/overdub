@@ -118,7 +118,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 6 (scored 2027-01-01 02:05)
 
-- [ ] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
+- [x] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
 - [x] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
 - [x] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
 - [x] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
@@ -127,7 +127,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
 - [ ] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
-- [ ] **Encore zoom** (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
+- [x] ~~**Encore zoom**~~ (already there: the encore eases in between the ghost and the live marble) (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
 - [ ] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
 - [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
 
@@ -141,7 +141,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Boards for the new pieces: workflow wf_21473b52-374 designing Memory Lane, Crosswind, Belt Relay (integrate with /tmp/bs/integrate.py when it lands).
+- Mute pad: background agent on `iter/mute-pad` (sim, render, sound, one board). Rebase, check, merge when it reports.
 - Queue 7 next, top first.
 
 ## Next (in priority order)
@@ -256,3 +256,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Accessibility: take-number badge on locked parts, ghost marbles get one spin notch per take number, lane dots are circle/square/triangle/diamond per take; `prefers-reduced-motion` skips shake/flash, quarters confetti, halves sparks, cuts CSS animations. uitest compares peak fx with and without reduced motion (`game.fx`).
   - Editor my boards: up to 20 boards in `overdub.boards` ({current, list}; migrates the old single `overdub.draft`). Switcher select + ＋ New + 🗑 Delete (asks unless untouched) at the top of the editor; undo is per board; Remix adds a new board instead of asking to replace yours; picker entry reads "✎ Your boards (N)".
   - Machine poster: 🖼 Poster on the solved card saves a 1600×1368 PNG: board at the last tick, every take's full path glowing in its colour, locked-part badges, marbles where they ended, and a footer (OVERDUB, name, take legend with lane shapes, stars, takes · parts · time). uitest checks PNG magic and size.
+  - Boards for the new pieces (3-agent workflow): Memory Lane (8; ghost 1 still runs the vanished scaffold lane and knocks you up a kicker; key 57, cheese 0), Belt Relay (12; your take-1 belt flings the ghost round a loop so its knock lifts you up a chimney above the spout; shelf added so plank-first flukes are 0; key 192), Crosswind (14; plate-powered sideways fan, timing decides it; key 117). Memory Lane golden moved to y 410 (10px grid for the editor round-trip; 4/4 nudges). Picker widened to 7 columns so 21 boards fit in 3 rows at 1280×720. New boards in the attract loop. 42 recordings match.

@@ -2127,7 +2127,7 @@ function closeSelect() {
   }
 }
 
-const ATTRACT = ['echo-of-an-echo', 'chord', 'updraft', 'catapult', 'relay', 'knock-twice', 'vanishing-bridge', 'billiards', 'uphill'];
+const ATTRACT = ['echo-of-an-echo', 'chord', 'belt-relay', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
 function startAttract() {
   state.attract = { home: state.levelIndex, k: 0, wait: 0 };
   attractNext();

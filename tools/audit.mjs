@@ -89,6 +89,21 @@ const STEPS = {
     { label: 'cheese: take 1 -> A', prior: [], type: 'plank', goal: 'A' },
     { label: 'cheese: take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
   ],
+  'memory-lane': [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
+  'belt-relay': [
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 conveyor', prior: [], type: 'conveyor', goal: 'success' },
+    { label: 'cheese: take 1 plank', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'conveyor', goal: 'success' },
+    { label: 'cheese: plank first', prior: [[{ type: 'plank', x: 200, y: 240, angle: 30 }]], type: 'conveyor', goal: 'success' },
+  ],
+  crosswind: [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
   playground: [
     { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
