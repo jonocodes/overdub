@@ -166,3 +166,6 @@ details ul { padding-left: 18px; }
 #tl-time { font: 12px ui-monospace, monospace; color: var(--dim); min-width: 44px; text-align: right; }
 #share-url { width: 100%; min-width: 400px; margin: 8px 0 4px; padding: 6px 8px; font: 12px ui-monospace, monospace; background: #05070f; color: var(--ink); border: 1px solid #2e3566; border-radius: 6px; }
 #card .meta { font-size: 12px; color: var(--dim); }
+
+@keyframes coach { 0%, 100% { box-shadow: 0 0 0 0 #4fd1ff00; } 50% { box-shadow: 0 0 0 4px #4fd1ff88, 0 0 18px #4fd1ffaa; } }
+.coach-pulse { animation: coach 1.2s ease-in-out infinite; border-color: var(--accent) !important; }

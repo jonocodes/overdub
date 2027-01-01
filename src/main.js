@@ -448,6 +448,12 @@ function statusText() {
   return `${of}${ghosts} exactly. Add new parts and run.${again}`;
 }
 
+function coachStep() {
+  if (state.demo || state.mode !== 'build') return null;
+  if (state.level.id === 'first-take' && !state.solved.has('first-take')) return state.current.length ? 'run' : 'place';
+  return null;
+}
+
 function renderChrome() {
   const lv = state.level;
   $('board-num').textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
@@ -488,6 +494,9 @@ function renderChrome() {
   $('undo').hidden = lv.takes === 1;
   $('redo').disabled = state.mode === 'build';
   $('undo').disabled = !state.committed.length;
+  const step = coachStep();
+  $('tray').firstElementChild?.classList.toggle('coach-pulse', step === 'place');
+  $('run').classList.toggle('coach-pulse', step === 'run');
 }
 
 const iconCache = {};
@@ -520,6 +529,7 @@ function showCard(html, buttons) {
     const b = document.createElement('button');
     b.textContent = label;
     if (primary) b.className = 'primary';
+    if (primary && label.startsWith('⟳ Keep') && !state.solved.has('hold-the-door')) b.classList.add('coach-pulse');
     b.onclick = fn;
     $('card-buttons').append(b);
   }
@@ -1085,6 +1095,18 @@ function drawScene() {
   for (const p of state.current) {
     const held = state.held?.part === p;
     drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
+  }
+
+  if (coachStep() === 'place' && !state.held) {
+    const p = state.level.solution[0][0];
+    const sg = partSegment(p);
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
+    ctx.setLineDash([6, 6]);
+    line(ctx, sg.ax, sg.ay, sg.bx, sg.by, PLANK_H * 2 + 2, `rgba(79,209,255,${0.25 + 0.35 * pulse})`);
+    ctx.setLineDash([]);
+    ctx.font = '600 13px system-ui';
+    ctx.fillStyle = '#4fd1ff';
+    ctx.fillText('drag a plank here ↓', sg.ax - 10, Math.min(sg.ay, sg.by) - 14);
   }
 
   if (state.mode === 'build' && state.lockedHover) {
