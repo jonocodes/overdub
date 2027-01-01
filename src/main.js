@@ -93,6 +93,7 @@ function startLevel(level, i, custom, attract = false) {
   state.hint = null;
   state.notice = null;
   state.keepFx = null;
+  state.rewindFx = null;
   state.tip = attract ? null : pickTip(level);
   Object.assign(partsHistory, { key: null, last: null, undo: [], redo: [] });
   toBuild();
@@ -326,6 +327,11 @@ function undoEcho() {
   const last = state.committed.pop();
   state.current = last.parts.concat(state.current);
   state.lastRec = last.rec;
+  state.keepFx = null;
+  if (!state.demo) {
+    state.rewindFx = { i: state.committed.length, rec: last.rec, start: performance.now() };
+    audio.keep(state.committed.length, true);
+  }
   toBuild();
 }
 
@@ -1549,6 +1555,25 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   c.fill();
 }
 
+/** An undone ghost rewinds: it runs back along its path as the trail retracts, over half a second. */
+function drawRewind(c) {
+  const fx = state.rewindFx;
+  if (!fx || calm.matches) return;
+  const p = (performance.now() - fx.start) / 500;
+  if (p >= 1) return (state.rewindFx = null);
+  const t = Math.round((1 - p * p) * (fx.rec.ticks - 1));
+  const color = TAKE_COLORS[fx.i];
+  c.save();
+  c.shadowColor = color;
+  c.shadowBlur = 12;
+  drawTrail(c, fx.rec, t + 1, color, 1 - p * 0.5, false, 3);
+  c.restore();
+  const [x, y] = recPos(fx.rec, t);
+  c.globalAlpha = 1 - p;
+  drawMarble(c, x, y, color, 'armed', spinAt(fx.rec, t), fx.i + 1);
+  c.globalAlpha = 1;
+}
+
 /** A kept take is "printed": its path sweeps in its colour, then fades, over about a second. */
 function keepSweep() {
   const fx = state.keepFx;
@@ -1822,6 +1847,7 @@ function drawScene() {
       drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', peek == null ? 0 : spinAt(take.rec, peek), i + 1);
       label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
     });
+    drawRewind(ctx);
     if (peek != null && state.lastRec) {
       const [x, y] = recPos(state.lastRec, peek);
       drawMarble(ctx, x, y, LIVE, 'unarmed');
@@ -2192,8 +2218,9 @@ const audio = {
     for (const o of b.oscs) o.stop(now + fade + 0.2);
   },
   /** Keeping a take: three quick rising notes in that take's voice. */
-  keep(i) {
-    [0.75, 0.55, 0.3].forEach((x, k) => setTimeout(() => this.note(W * x, 0.5, { voice: i, gain: 0.6 }), 80 * k));
+  keep(i, down = false) {
+    const xs = down ? [0.3, 0.55, 0.75] : [0.75, 0.55, 0.3];
+    xs.forEach((x, k) => setTimeout(() => this.note(W * x, 0.5, { voice: i, gain: 0.6 }), 80 * k));
   },
   note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
     if (!this.ctx || this.muted || state.attract) return;
