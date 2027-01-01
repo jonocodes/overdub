@@ -68,6 +68,17 @@ test('scaffolding is solid in take 1 only, and ghost 1 still rolls across it', (
   assert.equal(take2.platesDown[take2.ticks - 1], 'A', 'ghost 1 still ends on plate A');
 });
 
+test('a fan blows only while its plates are pressed, and lifts against gravity', () => {
+  const level = { walls: [], spout: { x: 100, y: 300 }, goal: { x: 0, y: 0, w: 1, h: 1 }, plates: [{ id: 'A', x: 90, y: 280, w: 20, h: 40 }] };
+  const fan = { x: 50, y: 0, w: 100, h: 600, push: [0, -1800] };
+  const off = runTake({ ...level, fans: [{ ...fan, when: ['B'] }] }, [], []);
+  const on = runTake({ ...level, fans: [{ ...fan, when: ['A'] }] }, [], []);
+  assert.equal(off.fanOn[0], 0);
+  assert.equal(on.fanOn[0], 1);
+  assert.ok(off.frames[2 * 60 + 1] > 300, 'falls with the fan off');
+  assert.ok(on.frames[2 * 60 + 1] < 300, 'rises with the fan on');
+});
+
 test('parts may not cut through walls, but may touch them', () => {
   const level = { walls: [[400, 100, 400, 500]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 } };
   assert.equal(placementProblem(level, { type: 'plank', x: 400, y: 300, angle: 0 }), 'it would cut through a wall');

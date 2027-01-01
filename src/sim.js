@@ -283,6 +283,7 @@ export function runTake(level, parts, echoes = []) {
   const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen }));
   const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), touches: [], brokenAt: -1 }));
   const plates = level.plates || [];
+  const fans = level.fans || [];
   const portals = level.portals || [];
   let portalLock = -1;
 
@@ -291,6 +292,7 @@ export function runTake(level, parts, echoes = []) {
   const events = [];
   const armedAt = echoes.map(() => -1);
   const gateOpen = [];
+  const fanOn = [];
   const platesDown = [];
   let successTick = -1;
   let starAt = -1;
@@ -313,6 +315,15 @@ export function runTake(level, parts, echoes = []) {
       if (g.open) openMask |= 1 << i;
     });
     gateOpen.push(openMask);
+    let fanMask = 0;
+    fans.forEach((f, i) => {
+      if (!(f.when || []).every((id) => pressed.has(id))) return;
+      fanMask |= 1 << i;
+      if (!inRect(b.x, b.y, f)) return;
+      b.vx += f.push[0] * DT;
+      b.vy += f.push[1] * DT;
+    });
+    fanOn.push(fanMask);
 
     b.vy += GRAVITY * DT;
     const sp = hypot(b.vx, b.vy);
@@ -454,6 +465,7 @@ export function runTake(level, parts, echoes = []) {
     events,
     armedAt,
     gateOpen,
+    fanOn,
     platesDown,
     tallyBrokenAt: tallies.map((ta) => ta.brokenAt),
     tallyTouches: tallies.map((ta) => ta.touches),

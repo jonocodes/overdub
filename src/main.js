@@ -838,6 +838,7 @@ function drawBase(c, t, thumb = false) {
     c.font = '600 10px system-ui';
     c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
+  (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb));
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
   for (const w of lv.walls) line(c, w[0] + 3, w[1] + 5, w[2] + 3, w[3] + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
   for (const w of lv.walls) beam(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2) + 2, '#9aa5d6', { shadow: false, shine: 0.55 });
@@ -884,6 +885,49 @@ function drawPhased(c, walls = [], present, color, text, thumb) {
     if (len > 80) c.fillText(present ? text.toUpperCase() : `${text} (not now)`, 0, -10);
     c.restore();
   }
+}
+
+const AIR = '#8ff0ff';
+function drawFan(c, f, on, thumb) {
+  const len = Math.hypot(f.push[0], f.push[1]);
+  const ux = f.push[0] / len;
+  const uy = f.push[1] / len;
+  c.save();
+  c.fillStyle = on ? '#8ff0ff14' : '#8ff0ff06';
+  c.fillRect(f.x, f.y, f.w, f.h);
+  c.beginPath();
+  c.rect(f.x, f.y, f.w, f.h);
+  c.clip();
+  const span = Math.abs(ux) * f.w + Math.abs(uy) * f.h;
+  const across = Math.abs(uy) * f.w + Math.abs(ux) * f.h;
+  const cx = f.x + f.w / 2;
+  const cy = f.y + f.h / 2;
+  const now = thumb ? 0 : performance.now() / 1000;
+  c.lineCap = 'round';
+  for (let k = 0; k < Math.max(3, across / 14); k++) {
+    const off = (k + 0.5) * 14 - across / 2;
+    const speed = on ? 120 + ((k * 37) % 60) : 0;
+    const along = ((((k * 53) % 97) / 97) * span + now * speed) % span - span / 2;
+    const x = cx + ux * along - uy * off;
+    const y = cy + uy * along + ux * off;
+    const tail = on ? 26 : 10;
+    c.strokeStyle = on ? `${AIR}${k % 2 ? '66' : '40'}` : `${AIR}22`;
+    c.lineWidth = on ? 2 : 1.5;
+    c.beginPath();
+    c.moveTo(x - ux * tail, y - uy * tail);
+    c.lineTo(x, y);
+    c.stroke();
+  }
+  c.restore();
+  c.strokeStyle = on ? `${AIR}88` : `${AIR}33`;
+  c.setLineDash([4, 6]);
+  c.lineWidth = 1.5;
+  c.strokeRect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1);
+  c.setLineDash([]);
+  if (thumb) return;
+  c.fillStyle = on ? AIR : `${AIR}88`;
+  c.font = '600 10px system-ui';
+  c.fillText(f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', f.x + 4, f.y + f.h - 5);
 }
 
 const PORTAL_COLORS = ['#b48cff', '#5ef2c8'];

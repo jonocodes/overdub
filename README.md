@@ -31,6 +31,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - **Plates and gates:** a gate is open while every plate it names is pressed, by you or a ghost.
 - **Portals** (`portals: [{ a, b }]`): touch one ring and you leave the other with the same velocity. They work both ways. A ghost replays its jump from its recording.
 - **Scaffolding** (`scaffold`): walls that exist in take 1 only. Later takes fall through where they stood, but ghost 1 still replays rolling along them. So take invariance holds from take 2 on for these boards.
+- **Fans** (`fans: [{ x, y, w, h, push: [ax, ay], when }]`): a rectangle of air that accelerates any live marble inside it by `push` px/s², but only while every plate in `when` is pressed.
 - **Glass** (`tallies` in board data): a pane that shatters once `need` *different* marbles have touched it in one run. Solid ghosts count, but a ghost still overlapping you doesn't, so a replayed take can't break glass by itself.
 
 ## Parts
