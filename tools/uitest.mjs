@@ -24,6 +24,8 @@ async function open(path, init) {
 
 const board = (id) => `?level=${LEVELS.findIndex((l) => l.id === id) + 1}`;
 const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
+const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
+const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
 
 function expect(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -93,6 +95,27 @@ await test('share link whose middle take wins stops there and does not save', as
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('share link: a working machine offers Watch it run, which plays their takes and does not save', async (open) => {
+  const hold = LEVELS.find((l) => l.id === 'hold-the-door').solution;
+  const code = (takes) => takes.map((ps) => ps.map((p) => `${p.type === 'long' ? 'l' : 'p'}${p.x}.${p.y}.${p.angle}`).join('_')).join('~');
+  const { page, errors } = await open(`#hold-the-door/${code(hold)}`);
+  expect((await cardText(page)).includes('Someone sent you a machine'), await cardText(page));
+  await page.locator('#card-buttons button', { hasText: 'Watch it run' }).click();
+  expect((await status(page)).includes('Their Take 1'), await status(page));
+  await page.waitForFunction(() => document.getElementById('card').textContent.includes("That's their machine"), null, { timeout: 60000 });
+  expect((await storage(page)).solved === null, 'watching their machine saved a solve');
+  await page.locator('#card-buttons button', { hasText: 'Start from theirs' }).click();
+  const st = await page.evaluate(() => ({ mode: game.state.mode, committed: game.state.committed.length, current: game.state.current.length }));
+  expect(st.mode === 'build' && st.committed === 1 && st.current === 1, JSON.stringify(st));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('share link: a machine that does not reach the goal just loads, with no offer', async (open) => {
+  const { page, errors } = await open('#first-take/p700.100.0');
+  expect(await page.locator('#card').isHidden(), await cardText(page));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('share link angles and positions are normalised', async (open) => {
   const { page, errors } = await open('#first-take/p401.299.1e100');
   const parts = await page.evaluate(() => game.state.current);
@@ -154,8 +177,6 @@ await test('R rotates the selected part', async (open) => {
   expect(st.angle === 15 && st.mode === 'build', JSON.stringify(st));
 });
 
-const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
-const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
 
 await test('a miss with no parts says to place one', async (open) => {
   const { page } = await open(board('first-take'));

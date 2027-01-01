@@ -676,7 +676,8 @@ function restore(saved) {
   toBuild();
 }
 
-async function watchSolution() {
+/** Plays a whole machine take by take with captions: the board's golden solution, or one someone shared. */
+async function watchSolution({ takes = state.level.solution, notes = state.level.notes || [], whose = '', outro = null } = {}) {
   const saved = snapshot();
   restartLevel();
   const demo = { saved };
@@ -684,12 +685,12 @@ async function watchSolution() {
   const alive = () => state.demo === demo;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = (cond) => new Promise((res) => (function poll() { cond() || !alive() ? res() : requestAnimationFrame(poll); })());
-  const { solution, notes = [] } = state.level;
+  const solution = takes;
   renderChrome();
   for (const [i, take] of solution.entries()) {
     if (!alive()) return;
     state.current = take.map((p) => ({ id: state.nextId++, ...p }));
-    demo.caption = `Take ${i + 1}: ${notes[i] || (take.length ? 'place these parts and run.' : 'no parts, just run it.')}`;
+    demo.caption = `${whose}Take ${i + 1}: ${notes[i] || (take.length ? `place ${take.length > 1 ? 'these parts' : 'this part'} and run.` : 'no parts, just run it.')}`;
     renderChrome();
     await wait(1600);
     if (!alive()) return;
@@ -708,11 +709,35 @@ async function watchSolution() {
   }
   if (!alive()) return;
   state.demo = null;
-  showCard('<b>That\'s one solution.</b><br>Your turn.', [
-    ['Back to my attempt', () => restore(saved), true],
-    ['Start fresh', restartLevel],
-  ]);
+  if (outro) outro(saved);
+  else
+    showCard('<b>That\'s one solution.</b><br>Your turn.', [
+      ['Back to my attempt', () => restore(saved), true],
+      ['Start fresh', restartLevel],
+    ]);
   renderChrome();
+}
+
+/** A link's machine that reaches the goal is offered as something to watch before you try it. */
+function offerShared(takes) {
+  const n = takes.flat().length;
+  const watch = () =>
+    watchSolution({
+      takes,
+      notes: [],
+      whose: 'Their ',
+      outro: (saved) =>
+        showCard('<b>That\'s their machine.</b><br>Now build your own, or start from theirs.', [
+          ['✎ Build my own', restartLevel, true],
+          ['Start from theirs', () => restore(saved)],
+          ['↺ Watch again', watch],
+        ]),
+    });
+  showCard(`<b>Someone sent you a machine.</b><br>${takes.length} take${takes.length > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}, and it reaches the goal.`, [
+    ['▶ Watch it run', watch, true],
+    ['✎ Build my own', restartLevel],
+    ['Start from theirs', hideCard],
+  ]);
 }
 
 // ---------- chrome ----------
@@ -2504,6 +2529,8 @@ function loadShare(hash) {
     keepTake();
   }
   renderChrome();
+  const machine = playedTakes().map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle })));
+  if (state.mode === 'build' && machine.flat().length && runAll(state.level, machine).at(-1)?.success) offerShared(machine);
   return true;
 }
 

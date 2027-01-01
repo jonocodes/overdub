@@ -14,7 +14,7 @@ just check   # tests, golden solutions in Chromium, and cross-browser recording 
 
 The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden solutions of the showpiece boards play on a loop, and each hit lights up the letter of the OVERDUB title above it in that take's colour. `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`. A solved board's card shows your last winning machine: its parts in their take colours and every take's path, re-simulated from the takes saved in `overdub.best` (it falls back to the plain board if they no longer solve).
 
-**🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one.
+**🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one. If the rebuilt machine reaches the goal, the board offers **▶ Watch it run**. It replays their takes with captions, doesn't count as your solve, and then lets you build your own or start from theirs.
 
 **🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
 

@@ -159,7 +159,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 12 (scored 2027-01-01 10:00: fun, fits ghosts, looks cool, cheapness)
 
 - [x] **Your machine on solved cards** (3,5,5,4 = 17): a solved board's picker thumbnail shows your last winning machine (parts + every take's path, re-simulated).
-- [ ] **Watch shared runs** (3,4,4,4 = 15): a share link plays the sender's winning run from the start (then the encore) instead of jumping to the result.
+- [x] **Watch shared runs** (3,4,4,4 = 15): a share link plays the sender's winning run from the start (then the encore) instead of jumping to the result.
 - [ ] **Stats strip** (2,1,3,4 = 10): total solves, stars, best times beaten, takes kept, under the picker header.
 - [ ] **Solution gallery** (3,3,3,1 = 10): after solving, flip through a few other solver-found solutions.
 
@@ -308,3 +308,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Living title: the picker's OVERDUB letters are spans; each attract-run hit (`pulseTitle`) flashes the letter above its x in that take's colour with a glow and small lift (no lift under reduced motion).
   - `tools/addboard.mjs` (`just addboard`) replaces the /tmp integrate script: inserts a level object after a named board and its STEPS after that board's, refusing existing ids.
   - Your machine on solved cards: `recordSolve` saves the winning takes as `best[id].machine`; the picker's `machineThumbnail` re-runs them (cached by board+takes) and draws parts plus glowing paths, falling back to the plain board if they no longer solve. Living-title letters now have their own colours (the gradient text clip leaked a cyan fragment while letters animated).
+  - Watch shared runs: a takes link whose rebuilt machine reaches the goal shows "Someone sent you a machine" with ▶ Watch it run / ✎ Build my own / Start from theirs. Watch reuses `watchSolution({takes, whose:'Their ', outro})`; nothing is saved as a solve. Links that don't solve (or whose middle take wins) load as before.
