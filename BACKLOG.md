@@ -449,3 +449,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - Fixed: the header fits 360px phones (board number hidden under 400px).
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
   - Narrow phones: under 400px portrait the header hides the board number (the picker shows it) and tightens spacing. 360px phones no longer zoom out (the layout was 378px wide in Space and 370px in Steampunk). A uitest covers both themes.
+  - Chalkboard theme (`?theme=chalk`, or from the 🎨 menu): chalk on slate with a wooden frame and, on desktop, a chalk ledge. Stroke wobble is seeded by geometry or part id, and static layers are cached. Four chalk uitests cover every board, all part states, the picker, the editor and phones. Space is still the default.
