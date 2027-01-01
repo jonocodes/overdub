@@ -1,6 +1,7 @@
 // The theme seam: a registry of visual themes and the active one. Render only, so nothing here reaches the sim.
 import space from './space.js';
 import steampunk from './steampunk.js';
+import studio from './studio.js';
 import testMono from './test-mono.js';
 
 const KEY = 'overdub.theme';
@@ -65,5 +66,6 @@ function initial() {
 
 registerTheme(space);
 registerTheme(steampunk);
+registerTheme(studio);
 registerTheme(testMono);
 apply(registry.get(initial()));

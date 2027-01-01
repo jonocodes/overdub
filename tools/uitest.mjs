@@ -1809,6 +1809,139 @@ await test('picker: the solved ✓ survives a long name and the difficulty dots 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('studio: every board renders built, mid-run and solved with no page errors and no blank board', async (open) => {
+  const { page, errors } = await open(`${board('first-take')}&theme=studio`);
+  const bad = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const spread = () => {
+      const cv = document.getElementById('board');
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let lo = 765;
+      let hi = 0;
+      for (let i = 0; i < d.length; i += 4 * 97) {
+        const v = d[i] + d[i + 1] + d[i + 2];
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      return hi - lo;
+    };
+    const out = [];
+    for (let i = 0; i < g.LEVELS.length; i++) {
+      const id = g.LEVELS[i].id;
+      g.loadLevel(i);
+      const sol = g.state.level.solution;
+      sol.forEach((take, k) => {
+        g.place(take);
+        if (k < sol.length - 1) {
+          g.run();
+          g.finish();
+          g.keep();
+        }
+      });
+      await frame();
+      if (spread() < 200) out.push(`${id} build looks blank`);
+      g.run();
+      g.state.paused = true;
+      g.state.tick = Math.floor(g.state.rec.ticks * 0.6);
+      await frame();
+      if (spread() < 200) out.push(`${id} mid-run looks blank`);
+      g.finish();
+      await frame();
+      if (spread() < 200) out.push(`${id} solved looks blank`);
+      if (!g.state.rec.success) out.push(`${id} golden did not solve`);
+    }
+    return out;
+  });
+  expect(await page.evaluate(() => game.theme()) === 'studio', 'studio is not active');
+  expect(bad.length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('studio: every part in every state, the picker, the editor and the phones render with no page errors', async (open) => {
+  const { page, errors } = await open(`${board('billiards')}&theme=studio`);
+  const drawn = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const types = ['plank', 'long', 'seesaw', 'trampoline', 'conveyor', 'bumper'];
+    g.state.level = { ...g.state.level, takes: 3, tray: Object.fromEntries(types.map((t) => [t, 9])) };
+    g.place(types.map((type, i) => ({ type, x: 90 + i * 125, y: 470, angle: -10 })));
+    g.run();
+    g.finish();
+    g.keep();
+    g.place(types.map((type, i) => ({ type, x: 90 + i * 125, y: 400, angle: 0 })));
+    const seen = [];
+    for (const p of g.state.current) {
+      g.state.hover = p;
+      await frame();
+      g.state.hover = null;
+      g.state.held = { part: p };
+      await frame();
+      p.y = 580;
+      await frame();
+      p.y = 400;
+      g.state.held = null;
+      seen.push(p.type);
+    }
+    g.run();
+    await frame();
+    g.state.paused = true;
+    g.state.tick = 60;
+    await frame();
+    return seen;
+  });
+  expect(drawn.length === 6, `drew ${drawn}`);
+  expect((await page.evaluate(() => document.querySelectorAll('#tray img').length)) === 6, 'a tray icon is missing');
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('status')).fontFamily.includes('monospace')), 'the LCD status is not monospace');
+  await page.evaluate(() => game.openSelect());
+  await page.waitForTimeout(200);
+  await page.click('#make-board');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.body.classList.contains('editing')), 'the editor did not open');
+  const sizes = [[390, 844], [844, 390], [360, 780]];
+  for (const [width, height] of sizes) {
+    const phone = await open(`${board('quartet')}&theme=studio`, null, { viewport: { width, height }, hasTouch: true, isMobile: true });
+    await phone.page.evaluate(() => {
+      const g = window.game;
+      const sol = g.state.level.solution;
+      sol.forEach((take, k) => {
+        g.place(take);
+        if (k < sol.length - 1) {
+          g.run();
+          g.finish();
+          g.keep();
+        }
+      });
+      g.run();
+    });
+    await phone.page.waitForTimeout(300);
+    const w = await phone.page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+    expect(w[0] === width && w[1] === width, `${width}x${height}: layout is ${w}`);
+    expect(phone.errors.length === 0, phone.errors.join('; '));
+  }
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('studio: picking it from the 🎨 menu restyles the page and redraws the board', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const pixel = () => page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const cv = document.getElementById('board');
+    const k = cv.width / 800;
+    res([...cv.getContext('2d').getImageData(5 * k, 5 * k, 1, 1).data].slice(0, 3).join());
+  }))));
+  const space = await pixel();
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#run')).backgroundImage);
+  const spaceBg = await bg();
+  await page.click('#theme-btn');
+  expect(await page.locator('#theme-menu [data-theme="studio"]').isVisible(), 'Studio is not in the menu');
+  await page.click('#theme-menu [data-theme="studio"]');
+  const t = await page.evaluate(() => ({ body: [...document.body.classList].filter((c) => c.startsWith('theme-')).join(), stored: localStorage.getItem('overdub.theme') }));
+  expect(t.body === 'theme-studio' && t.stored === 'studio', `after picking Studio: ${JSON.stringify(t)}`);
+  expect((await pixel()) !== space, 'the board did not redraw');
+  expect((await bg()) !== spaceBg, 'the Run button did not become a console key');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -1985,7 +2118,7 @@ await test('themes: the 🎨 menu lists Space and Steampunk, and test-mono only 
   await page.click('#theme-btn');
   let t = await themeState(page);
   expect(t.body.join() === 'theme-space', `default theme is ${t.body}`);
-  expect(t.menu.join() === 'space*,steampunk', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space*,steampunk,studio', `menu lists ${t.menu}`);
   expect(await page.evaluate(() => document.activeElement?.dataset.theme) === 'space', 'the checked item is not focused');
   await page.keyboard.press('Escape');
   expect(await page.locator('#theme-menu').isHidden(), 'Esc did not close the menu');
@@ -1995,7 +2128,7 @@ await test('themes: the 🎨 menu lists Space and Steampunk, and test-mono only 
   await p2.page.click('#theme-btn');
   t = await themeState(p2.page);
   expect(t.body.join() === 'theme-test-mono', `?theme=test-mono gave ${t.body}`);
-  expect(t.menu.join() === 'space,steampunk,test-mono*', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space,steampunk,studio,test-mono*', `menu lists ${t.menu}`);
   expect(t.stored === null, '?theme should not be remembered by itself');
   const p3 = await open(`${board('first-take')}&theme=nope`);
   expect((await themeState(p3.page)).body.join() === 'theme-space', 'an unknown ?theme did not fall back to Space');
@@ -2058,7 +2191,7 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   const first = () => page.evaluate(() => document.querySelector('#select-grid img').src);
   const before = await first();
   await page.locator('#theme-btn-picker').tap();
-  expect((await themeState(page)).menu.join() === 'space,steampunk,test-mono*', 'the menu did not open from the picker');
+  expect((await themeState(page)).menu.join() === 'space,steampunk,studio,test-mono*', 'the menu did not open from the picker');
   await page.locator('#theme-menu [data-theme="space"]').tap();
   expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
   expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');
