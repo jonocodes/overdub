@@ -35,6 +35,11 @@ function board(id) {
   boardIds.set(path, id);
   return path;
 }
+/** Waits for a theme picked from the menu to land and its crossfade to finish. */
+const themed = async (page, id) => {
+  await page.waitForFunction((id) => document.body.classList.contains(`theme-${id}`), id, { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(450);
+};
 const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
 const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
 const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
@@ -1935,6 +1940,7 @@ await test('studio: picking it from the 🎨 menu restyles the page and redraws 
   await page.click('#theme-btn');
   expect(await page.locator('#theme-menu [data-theme="studio"]').isVisible(), 'Studio is not in the menu');
   await page.click('#theme-menu [data-theme="studio"]');
+  await themed(page, 'studio');
   const t = await page.evaluate(() => ({ body: [...document.body.classList].filter((c) => c.startsWith('theme-')).join(), stored: localStorage.getItem('overdub.theme') }));
   expect(t.body === 'theme-studio' && t.stored === 'studio', `after picking Studio: ${JSON.stringify(t)}`);
   expect((await pixel()) !== space, 'the board did not redraw');
@@ -2098,6 +2104,7 @@ await test('chalk: picking it from the 🎨 menu restyles the page and redraws t
   const spaceBg = await bg();
   await page.click('#theme-btn');
   await page.click('#theme-menu [data-theme="chalk"]');
+  await themed(page, 'chalk');
   const t = await page.evaluate(() => ({ body: [...document.body.classList].filter((c) => c.startsWith('theme-')), stored: localStorage.getItem('overdub.theme') }));
   expect(t.body.join() === 'theme-chalk' && t.stored === 'chalk', `after picking Chalkboard: ${JSON.stringify(t)}`);
   expect((await chalkPixel(page, 5, 5)) !== space, 'the board did not redraw');
@@ -2622,6 +2629,7 @@ await test('themes: picking a theme switches it at once and persists across a re
   const monoIcon = await icon();
   await page.click('#theme-btn');
   await page.click('#theme-menu [data-theme="space"]');
+  await themed(page, 'space');
   let t = await themeState(page);
   expect(t.body.join() === 'theme-space' && t.stored === 'space', `after picking Space: ${JSON.stringify(t)}`);
   expect(await page.locator('#theme-menu').isHidden(), 'the menu stayed open after a pick');
@@ -2632,6 +2640,7 @@ await test('themes: picking a theme switches it at once and persists across a re
   const spaceBg = await bg();
   await page.click('#theme-btn');
   await page.click('#theme-menu [data-theme="test-mono"]');
+  await themed(page, 'test-mono');
   expect((await bg()) !== spaceBg, 'the page chrome did not restyle');
   await page.goto(new URL(board('hold-the-door'), page.url()).href);
   await page.waitForFunction(() => window.game);
@@ -2686,6 +2695,7 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   await page.locator('#theme-btn-picker').tap();
   expect((await themeState(page)).menu.join() === 'space,steampunk,studio,chalk,test-mono*', 'the menu did not open from the picker');
   await page.locator('#theme-menu [data-theme="space"]').tap();
+  await themed(page, 'space');
   expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
   expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');
   expect((await first()) !== before, 'the picker thumbnails were not redrawn');
@@ -2776,6 +2786,7 @@ await test('steampunk: picking it from the 🎨 menu restyles the page and redra
   const spaceBg = await bg();
   await page.click('#theme-btn');
   await page.click('#theme-menu [data-theme="steampunk"]');
+  await themed(page, 'steampunk');
   const t = await themeState(page);
   expect(t.body.join() === 'theme-steampunk' && t.stored === 'steampunk', `after picking Steampunk: ${JSON.stringify(t)}`);
   expect((await boardPixel(page, 5, 5)) !== space, 'the board did not redraw');
