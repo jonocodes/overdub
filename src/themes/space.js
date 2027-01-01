@@ -874,6 +874,35 @@ function takeBadge(c, x, y, k) {
   c.textBaseline = 'alphabetic';
 }
 
+/** The ◀◀ mark beside a ghost, and on its timeline lane, when it replays its take backwards. */
+function reverseBadge(c, x, y, color, scale = 1) {
+  const s = 3.6 * scale;
+  c.fillStyle = theme.colors.badge;
+  c.beginPath();
+  c.roundRect(x - 1.6 * s, y - 1.25 * s, 3.2 * s, 2.5 * s, 1.25 * s);
+  c.fill();
+  c.fillStyle = color;
+  rewindGlyph(c, x, y, s);
+  c.fill();
+}
+
+/** Two left-pointing triangles centred on (x, y), each `s` wide, as a path for the caller to fill or stroke. */
+export function rewindGlyph(c, x, y, s) {
+  c.beginPath();
+  for (const tip of [x - s, x]) {
+    c.moveTo(tip, y);
+    c.lineTo(tip + s, y - s * 0.8);
+    c.lineTo(tip + s, y + s * 0.8);
+    c.closePath();
+  }
+}
+
+/** A looper ring's lit arc from angle a to b; a take that replays backwards runs the other way round from the top. */
+export function ringArc(c, x, y, r, a, b, backwards = false) {
+  if (backwards) c.arc(x, y, r, Math.PI - a, Math.PI - b, true);
+  else c.arc(x, y, r, a, b);
+}
+
 /** Each take's own dot shape (circle, square, triangle, diamond) for the timeline lanes. */
 function takeMark(c, x, y, r, k) {
   c.beginPath();
@@ -905,8 +934,9 @@ function partIcon(g, type, color) {
 /**
  * The loop pedal in an S×S canvas: a ring per take (n of them, k the one being played) around a playhead at tick t
  * of span. A kept take's ring lights from its arming (`rec.armedAt`) to its muting; `running` flashes a fresh arming.
+ * `reversed(i)` says ghost i replays backwards, so its ring runs counter-clockwise.
  */
-function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
   const C = theme.colors;
   const f = span > 1 ? Math.min(1, t / (span - 1)) : 0;
   const a0 = -Math.PI / 2;
@@ -941,7 +971,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
     if (to <= from) continue;
     c.strokeStyle = color;
     c.beginPath();
-    c.arc(S / 2, S / 2, r, at(from), at(to));
+    ringArc(c, S / 2, S / 2, r, at(from), at(to), i < k && reversed(i));
     c.stroke();
     c.shadowBlur = 0;
   }
@@ -1024,6 +1054,7 @@ export default {
     conveyor,
     bumper,
     takeBadge,
+    reverseBadge,
     marble,
     mutedMarble,
     trail,

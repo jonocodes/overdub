@@ -264,6 +264,31 @@ function echoVel(rec, t) {
   return [dx / DT, dy / DT];
 }
 
+const reversed = new WeakMap();
+
+/**
+ * Ghost `k` as it replays on `level`: its recording, or on a board that lists `k` in `reverse`,
+ * the recording played backwards, so it starts where its take ended and finishes at the spout.
+ */
+export function playback(level, rec, k) {
+  if (!level.reverse?.includes(k)) return rec;
+  if (!reversed.has(rec)) {
+    const n = rec.ticks;
+    const frames = new Array(2 * n);
+    for (let t = 0; t < n; t++) {
+      frames[2 * t] = rec.frames[2 * (n - 1 - t)];
+      frames[2 * t + 1] = rec.frames[2 * (n - 1 - t) + 1];
+    }
+    const events = rec.events
+      .filter((e) => e.kind !== 'mute')
+      .map((e) => (e.kind === 'portal' ? { ...e, t: n - e.t, x: e.tx, y: e.ty, tx: e.x, ty: e.y } : { ...e, t: n - 1 - e.t }))
+      .sort((a, b) => a.t - b.t);
+    const seesaws = (rec.seesaws || []).map((s) => ({ id: s.id, angles: s.angles.slice().reverse() }));
+    reversed.set(rec, { ticks: n, frames, events, seesaws, reversed: true });
+  }
+  return reversed.get(rec);
+}
+
 /** The board's walls as they stand in `take`: scaffolding exists only in the first. */
 export function wallsFor(level, take) {
   return take === 0 ? level.walls.concat(level.scaffold || []) : level.walls;
@@ -275,6 +300,7 @@ export function wallsFor(level, take) {
  * `echoes` are the recordings of earlier takes, oldest first.
  */
 export function runTake(level, parts, echoes = []) {
+  echoes = echoes.map((e, k) => playback(level, e, k));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const statics = wallsFor(level, echoes.length).map(wallSegment).concat((level.belts || []).map(beltSegment), parts.filter((p) => !isSeesaw(p)).map(partSegment));
   const seesaws = (level.seesaws || [])

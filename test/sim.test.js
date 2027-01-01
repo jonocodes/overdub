@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
-import { runAll, runTake, hashRecording, validPlacement, placementProblem } from '../src/sim.js';
+import { runAll, runTake, playback, hashRecording, validPlacement, placementProblem } from '../src/sim.js';
 
 for (const level of LEVELS) {
   test(`${level.id}: golden solution solves on its last take only`, () => {
@@ -29,8 +29,8 @@ for (const level of LEVELS) {
   });
 }
 
-test('take invariance: a take with no new parts replays the previous take exactly (from take 2 on scaffold boards)', () => {
-  for (const level of LEVELS) {
+test('take invariance: a take with no new parts replays the previous take exactly (from take 2 on scaffold boards; not with reverse takes)', () => {
+  for (const level of LEVELS.filter((l) => !l.reverse?.length)) {
     const before = level.scaffold ? [runTake(level, level.solution[0], [])] : [];
     const first = runTake(level, level.solution[0], before);
     const second = runTake(level, level.solution[0], [...before, first]);
@@ -380,4 +380,68 @@ test("a part may not sit in a board seesaw's swing, including the first seesaw's
     const s = level.seesaws[0];
     assert.ok(!validPlacement(level, { type: 'plank', x: s.x, y: s.y - 20, angle: 0 }), `${level.id}: plank through the seesaw's swing was allowed`);
   }
+});
+
+test('a reversed ghost replays its frames backwards, with its events mirrored in time and its mutings dropped', () => {
+  const level = LEVELS.find((l) => l.id === 'wormhole');
+  const [rec] = runAll(level, level.solution);
+  assert.equal(playback(level, rec, 0), rec, 'a board without reverse plays the recording as it is');
+  const rev = { ...level, reverse: [0] };
+  const view = playback(rev, rec, 0);
+  assert.equal(playback(rev, rec, 0), view, 'cached');
+  assert.equal(playback(rev, rec, 1), rec, 'only the listed ghosts reverse');
+  assert.equal(view.ticks, rec.ticks);
+  for (let t = 0; t < rec.ticks; t++) {
+    assert.equal(view.frames[2 * t], rec.frames[2 * (rec.ticks - 1 - t)]);
+    assert.equal(view.frames[2 * t + 1], rec.frames[2 * (rec.ticks - 1 - t) + 1]);
+  }
+  const jump = rec.events.find((e) => e.kind === 'portal');
+  const back = view.events.find((e) => e.kind === 'portal');
+  assert.deepEqual([back.x, back.y, back.tx, back.ty], [jump.tx, jump.ty, jump.x, jump.y], 'it enters the ring it came out of');
+  const d = (t) => Math.hypot(view.frames[2 * t] - view.frames[2 * t - 2], view.frames[2 * t + 1] - view.frames[2 * t - 1]);
+  assert.ok(d(back.t) > 30 && d(back.t - 1) < 30, 'the reversed jump lands on its event tick');
+  const hits = rec.events.filter((e) => e.kind === 'hit');
+  assert.deepEqual(view.events.filter((e) => e.kind === 'hit').map((e) => e.t), hits.map((e) => rec.ticks - 1 - e.t).reverse());
+  const muted = playback(rev, { ...rec, events: [...rec.events, { t: 5, kind: 'mute', echo: 0 }] }, 0);
+  assert.ok(!muted.events.some((e) => e.kind === 'mute'));
+});
+
+test('a reversed ghost replaying a portal jump has no velocity spike', () => {
+  const level = { ...LEVELS.find((l) => l.id === 'wormhole'), reverse: [0] };
+  const [, two] = runAll(level, level.solution);
+  assert.ok(two.frames.every(Number.isFinite));
+  assert.ok(two.events.filter((e) => e.kind === 'echo-hit').every((e) => e.v < 1500), 'no knock from a jump');
+});
+
+test('rewind: a ghost whose take ended on plate A holds A from tick 0 of the next take', () => {
+  const level = LEVELS.find((l) => l.id === 'rewind');
+  const [one, two] = runAll(level, level.solution);
+  assert.equal(one.platesDown.at(-1), 'A');
+  assert.equal(one.platesDown[0], '');
+  assert.equal(two.platesDown[0], 'A', 'ghost 1 starts where take 1 ended');
+  assert.ok(two.gateOpen[0], 'so the door is open at once');
+  assert.equal(two.armedAt[0], 0, 'far from the spout, it is solid straight away');
+  assert.ok(two.success);
+  const [, forward] = runAll({ ...level, reverse: [] }, level.solution);
+  assert.equal(forward.platesDown[0], '');
+  assert.equal(forward.success, false, 'played forwards, ghost 1 reaches A too late');
+});
+
+test('boards without reverse replay bit for bit whether or not they say so', () => {
+  for (const level of LEVELS.filter((l) => !l.reverse?.length)) {
+    const plain = runAll(level, level.solution).map(hashRecording);
+    assert.deepEqual(runAll({ ...level, reverse: [] }, level.solution).map(hashRecording), plain, level.id);
+    assert.deepEqual(runAll({ ...level, reverse: [level.takes] }, level.solution).map(hashRecording), plain, level.id);
+  }
+});
+
+test('a reversed ghost that ends by the spout never flings you at tick 0: it stays harmless while it overlaps you', () => {
+  const level = { walls: [[60, 50, 140, 58], [125, 20, 125, 60], [60, 20, 60, 52]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, reverse: [0] };
+  const [one] = runAll(level, [[]]);
+  const [ex, ey] = one.frames.slice(-2);
+  assert.ok(Math.hypot(ex - 100, ey - 30) < 20, `take 1 ends overlapping the spout (${ex}, ${ey})`);
+  const two = runTake(level, [], [one]);
+  assert.equal(two.armedAt[0], -1, 'it never splits from you, so it never arms');
+  assert.ok(!two.events.some((e) => e.kind === 'echo-hit'));
+  assert.deepEqual(two.frames.slice(0, one.frames.length), one.frames, 'you replay take 1 untouched');
 });

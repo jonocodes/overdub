@@ -5,7 +5,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer } from '../atmosphere.js';
-import { strung } from './space.js';
+import { strung, ringArc } from './space.js';
 import { theme } from './index.js';
 
 const colors = {
@@ -1262,6 +1262,18 @@ function takeBadge(c, x, y, k) {
   }, { density: 0.15 });
 }
 
+/** The ◀◀ mark chalked in the take's colour on a dab of slate. */
+function reverseBadge(c, x, y, color, scale = 1) {
+  const s = 3.6 * scale;
+  local(c, `rev|${color}|${s.toFixed(1)}`, Math.ceil(5 * s) + 4, Math.ceil(4 * s) + 4, x, y, 0, (g) => {
+    g.fillStyle = SLATE;
+    g.beginPath();
+    g.roundRect(-1.7 * s, -1.35 * s, 3.4 * s, 2.7 * s, 1.35 * s);
+    g.fill();
+    for (const tip of [-s, 0]) stroke(g, [[tip + s, -s * 0.8], [tip, 0], [tip + s, s * 0.8]], { color, width: Math.max(1.4, s * 0.5), n: 2, seed: tip ? 71 : 72, dust: 0, amp: 0.3, over: 0 });
+  }, { density: 0.15 });
+}
+
 function partIcon(g, type, color) {
   const len = PART_TYPES[type].len;
   g.translate(80, type === 'seesaw' ? 14 : type === 'trampoline' ? 18 : 24);
@@ -1524,7 +1536,7 @@ function looperFace(n, k) {
 
 const ringR = (i, n) => (n === 1 ? 36 : 17 + (i * 26) / (n - 1));
 
-function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
   c.save();
   c.scale(S / 120, S / 120);
   c.drawImage(looperFace(n, k), 0, 0, 120, 120);
@@ -1533,6 +1545,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
   c.lineCap = 'round';
   for (let i = 0; i <= k && i < n; i++) {
     if (!span || (i === k && !rec)) continue;
+    const back = i < k && reversed(i);
     let from = 0;
     let to = t;
     if (i < k) {
@@ -1546,7 +1559,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
         c.strokeStyle = theme.colors.takes[i];
         c.lineWidth = 9;
         c.beginPath();
-        c.arc(60, 60, ringR(i, n), at2(from), at2(from) + 0.5);
+        ringArc(c, 60, 60, ringR(i, n), at2(from), at2(from) + 0.5, back);
         c.stroke();
         c.globalAlpha = 1;
       }
@@ -1558,12 +1571,12 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
     c.globalAlpha = 0.9;
     c.lineWidth = 3.4;
     c.beginPath();
-    c.arc(60, 60, r, at2(from), at2(to));
+    ringArc(c, 60, 60, r, at2(from), at2(to), back);
     c.stroke();
     c.globalAlpha = 0.5;
     c.lineWidth = 1.2;
     c.beginPath();
-    c.arc(60, 60, r + 2.2, at2(from) + 0.05, at2(to));
+    ringArc(c, 60, 60, r + 2.2, at2(from) + 0.05, at2(to), back);
     c.stroke();
     c.globalAlpha = 1;
   }
@@ -1680,6 +1693,7 @@ export default {
     conveyor,
     bumper,
     takeBadge,
+    reverseBadge,
     marble,
     mutedMarble,
     trail,

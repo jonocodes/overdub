@@ -27,6 +27,7 @@ function asDraft(lv) {
     belts: lv.belts || [],
     seesaws: lv.seesaws || [],
     mutes: lv.mutes || [],
+    reverse: lv.reverse || [],
     solution: lv.solution,
   };
 }
@@ -36,7 +37,7 @@ test('every built-in board survives draft -> link -> level and replays bit for b
     const d = decodeBoard(encodeBoard(sanitizeDraft(asDraft(lv))));
     assert.ok(d, lv.id);
     const level = toLevel(d);
-    for (const key of ['scaffold', 'belts', 'seesaws', 'mutes', 'gates']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
+    for (const key of ['scaffold', 'belts', 'seesaws', 'mutes', 'gates', 'reverse']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
     assert.deepEqual(level.fans, (lv.fans || []).map((f) => ({ ...f })), lv.id);
     assert.deepEqual(level.solution, lv.solution.map((t) => t.map(({ type, x, y, angle }) => ({ type, x, y, angle }))), lv.id);
     assert.ok(verifySolution(level, d.solution), lv.id);
@@ -218,4 +219,17 @@ test('a mute pad no later take can reach stays in the draft but not in the level
   assert.deepEqual(decodeBoard(encodeBoard(d)).mutes.map((m) => m.take), [0]);
   assert.deepEqual(toLevel(sanitizeDraft({ takes: 1, mutes: [pad(0)] })).mutes, []);
   assert.deepEqual(toLevel(sanitizeDraft({ ...d, takes: 3 })).mutes.map((m) => m.take), [0, 1]);
+});
+
+test('reverse takes survive the link; junk, the last take and boards with mute pads get none', () => {
+  const d = sanitizeDraft({ takes: 3, reverse: [1, 0, 0, 2, -1, 'x', 1.5, null] });
+  assert.deepEqual(d.reverse, [0, 1], 'only ghosts: never the last take');
+  assert.deepEqual(decodeBoard(encodeBoard(d)).reverse, [0, 1]);
+  assert.deepEqual(toLevel(d).reverse, [0, 1]);
+  assert.deepEqual(toLevel({ ...d, takes: 2 }).reverse, [0], 'lowering Takes drops a reverse that is now the last take');
+  assert.deepEqual(sanitizeDraft({ takes: 3, reverse: 'abc' }).reverse, []);
+  assert.deepEqual(sanitizeDraft({}).reverse, []);
+  const muted = sanitizeDraft({ takes: 3, reverse: [0], mutes: [{ x: 10, y: 10, w: 50, h: 50, take: 0 }] });
+  assert.deepEqual(muted.reverse, [], 'reverse and mute pads do not mix');
+  assert.equal(decodeBoard(encodeBoard(muted)).mutes.length, 1);
 });
