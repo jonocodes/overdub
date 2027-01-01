@@ -25,7 +25,7 @@ function asDraft(lv) {
   };
 }
 
-const editable = LEVELS.filter((lv) => !lv.belts && !lv.seesaws);
+const editable = LEVELS.filter((lv) => !lv.belts && !lv.seesaws && !lv.scaffold && !lv.fans);
 
 test('editable built-in boards survive draft -> link -> level and still solve', () => {
   assert.ok(editable.length >= 6);

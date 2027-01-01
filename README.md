@@ -20,10 +20,11 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Making boards
 
-**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, goal, spout, plates, gates, glass, portals, star, no-parts zones), the rules (takes and par) and the parts tray. The draft is saved in `localStorage` (`overdub.draft`) as you go, and Ctrl+Z undoes.
+**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, goal, spout, plates, gates, glass, portals, star, no-parts zones), the rules (takes and par) and the parts tray. The draft is saved in `localStorage` (`overdub.draft`) as you go, and Ctrl+Z undoes. While the editor is open the URL is `#edit`, so a reload comes back to it.
 
 - **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
-- **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor.
+- **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again (renaming and par don't, since they can't make it unsolvable). Par left on auto is your solution's part count, or the tray size before you solve it. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor, asking first if that would replace a board you've built.
+- Scaffolding, fans, belts and fixed seesaws aren't in the palette yet; the draft format would need them first.
 - Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A solution that doesn't fit the tray or doesn't reach the goal in the sim is dropped. A link that won't decode falls back to the picker with a notice.
 
 ## The ghost rules

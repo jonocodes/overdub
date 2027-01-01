@@ -71,6 +71,7 @@ function restartLevel() {
 
 function startLevel(level, i, custom, attract = false) {
   editor.close();
+  if (!attract && linkedId() !== level.id) forgetLink();
   state.encore = null;
   canvas.classList.remove('enter');
   void canvas.offsetWidth;
@@ -141,7 +142,7 @@ function recordSolve() {
   const rec = state.rec;
   if (!rec.success || rec.scripted || rec.recorded || state.attract) return;
   rec.recorded = true;
-  if (state.custom) return state.custom.onSolve?.(state.committed.map((t) => t.parts).concat([state.current]).map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle }))));
+  if (state.custom) return state.custom.onSolve?.(playedTakes().map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle }))));
   const lv = state.level;
   const { n, takes, stars } = score();
   state.solved.add(lv.id);
@@ -390,12 +391,12 @@ canvas.addEventListener(
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.target instanceof HTMLInputElement) return;
-  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
   }
-  if (editor.active) return editor.onKey(e);
+  if (editor.active) return e.key === 'm' || e.key === 'M' ? audio.setMuted(!audio.muted) : editor.onKey(e);
+  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
   if (state.encore) {
     e.preventDefault();
     endEncore();
@@ -466,7 +467,10 @@ $('keep').onclick = guard(keepTake);
 $('redo').onclick = guard(redoTake);
 $('undo').onclick = guard(undoEcho);
 $('reset').onclick = restartLevel;
-$('edit-board').onclick = () => state.custom?.edit();
+$('edit-board').onclick = () => {
+  if (state.demo) stopDemo();
+  state.custom?.edit();
+};
 $('watch').onclick = () => (state.demo ? stopDemo() : watchSolution());
 
 function stopDemo() {
@@ -588,7 +592,7 @@ function renderChrome() {
   $('edit-board').hidden = !custom;
   $('edit-board').textContent = custom?.editLabel ?? '';
   $('share').textContent = custom ? '🔗 Share board' : '🔗 Share takes';
-  $('share').title = custom ? 'A link to this board and a solution' : 'A link that rebuilds your takes';
+  $('share').title = !custom ? 'A link that rebuilds your takes' : custom.shareUrl() ? 'A link to this board and a solution' : 'Solve this board first to share it';
   $('share').disabled = !!custom && !custom.shareUrl();
   $('run').disabled = state.mode === 'run';
   $('keep').disabled = !canKeep;
@@ -1781,14 +1785,27 @@ $('tl-play').onclick = togglePlay;
 
 // ---------- share links ----------
 
+const playedTakes = () => state.committed.map((t) => t.parts).concat([state.current]);
+
 function shareLink() {
   if (state.custom) return state.custom.shareUrl();
-  const takes = state.committed.map((t) => t.parts).concat([state.current]);
-  return `${location.origin}${location.pathname}#${state.level.id}/${encodeTakes(takes)}`;
+  return `${location.origin}${location.pathname}#${state.level.id}/${encodeTakes(playedTakes())}`;
+}
+
+function linkedId() {
+  return location.hash.replace(/^#/, '').split('/')[0];
+}
+
+function forgetLink() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
 function loadShare(hash) {
   const [id, enc = ''] = hash.replace(/^#/, '').split('/');
+  if (id === 'edit') {
+    editor.open();
+    return true;
+  }
   if (id === 'custom') return editor.openLink(enc);
   const i = LEVELS.findIndex((l) => l.id === id);
   if (i < 0) return false;
@@ -1815,6 +1832,7 @@ function showShare(url = shareLink(), title = state.custom ? 'Share this board' 
   navigator.clipboard?.writeText(url).catch(() => {});
   showCard(`<b>${title}</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', hideCard, true]]);
   const input = $('share-url');
+  input.onkeydown = (e) => e.key === 'Escape' && hideCard();
   input.focus();
   input.select();
 }
@@ -1930,11 +1948,11 @@ function halt() {
   state.held = null;
   state.selected = null;
   clearFx();
-  toBuild();
+  if (state.level) toBuild();
 }
 
 const notice = () => (state.notice && performance.now() < state.notice.until ? state.notice.text : null);
-const editor = createEditor({ canvas, load, save, notify, notice, drawLevel, drawMarble, partIcon, playCustom, halt, openSelect, closeSelect, showShare, hideCard, refresh: renderChrome });
+const editor = createEditor({ canvas, load, save, notify, notice, drawLevel, drawMarble, partIcon, playCustom, halt, openSelect, closeSelect, showShare, showCard, hideCard });
 
 // ---------- boot ----------
 

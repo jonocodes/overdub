@@ -44,7 +44,7 @@ export function createEditor(api) {
   let pendingPortal = null;
   let mouse = { x: -100, y: -100 };
   let cached = null;
-  const history = [];
+  const undoStack = [];
 
   function loadDraft() {
     const raw = api.load(KEY, null, (v) => !!sanitizeDraft(v));
@@ -57,8 +57,14 @@ export function createEditor(api) {
 
   function persist() {
     cached = null;
+    api.hideCard();
     api.save(KEY, draft);
+    labelEntry();
     render();
+  }
+
+  function labelEntry() {
+    $('make-board').textContent = untouched() ? '✎ Make a board' : '✎ Your board';
   }
 
   function change(fn, { keepSolution = false } = {}) {
@@ -71,17 +77,26 @@ export function createEditor(api) {
   }
 
   function remember(snapshot) {
-    history.push(snapshot);
-    if (history.length > HISTORY) history.shift();
+    undoStack.push(snapshot);
+    if (undoStack.length > HISTORY) undoStack.shift();
   }
 
   function undo() {
-    if (!history.length) return;
-    draft = sanitizeDraft(JSON.parse(history.pop())) ?? starterDraft();
+    cancelDrag();
+    if (!undoStack.length) return;
+    draft = sanitizeDraft(JSON.parse(undoStack.pop())) ?? starterDraft();
     selected = null;
-    drag = null;
     pendingPortal = null;
     persist();
+  }
+
+  /** Drops a drag in progress; a move drag edits the draft live, so it goes back to how it was. */
+  function cancelDrag() {
+    if (drag?.type === 'move') {
+      draft = JSON.parse(drag.before);
+      cached = null;
+    }
+    drag = null;
   }
 
   // ---------- items ----------
@@ -284,11 +299,19 @@ export function createEditor(api) {
     }
   });
 
+  const abandon = () => {
+    if (!active || !drag) return;
+    cancelDrag();
+    render();
+  };
+  window.addEventListener('pointercancel', abandon);
+  window.addEventListener('blur', abandon);
+
   canvas.addEventListener('contextmenu', (e) => {
     if (!active) return;
     e.preventDefault();
     if (drag || pendingPortal) {
-      drag = null;
+      cancelDrag();
       pendingPortal = null;
       return render();
     }
@@ -312,9 +335,10 @@ export function createEditor(api) {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'escape') {
-      drag = null;
+      cancelDrag();
       pendingPortal = null;
       selected = null;
+      api.hideCard();
       return render();
     }
     if ((k === 'delete' || k === 'backspace') && selected) {
@@ -327,9 +351,9 @@ export function createEditor(api) {
   }
 
   function pick(id) {
+    cancelDrag();
     tool = id;
     pendingPortal = null;
-    drag = null;
     hover = null;
     if (id !== 'select') selected = null;
     render();
@@ -398,7 +422,7 @@ export function createEditor(api) {
     c.strokeStyle = HI;
     c.lineWidth = 2;
     c.beginPath();
-    c.arc(x, y, 5.5, 0, Math.PI * 2);
+    c.arc(x, y, 6.5, 0, Math.PI * 2);
     c.fill();
     c.stroke();
     c.restore();
@@ -465,7 +489,17 @@ export function createEditor(api) {
   document.querySelector('aside').append(panel);
 
   const name = $('ed-name');
-  name.addEventListener('input', () => change(() => (draft.name = name.value.slice(0, LIMITS.name)), { keepSolution: true }));
+  let nameBefore = null;
+  name.addEventListener('focus', () => (nameBefore = JSON.stringify(draft)));
+  name.addEventListener('input', () => {
+    draft.name = name.value.slice(0, LIMITS.name);
+    persist();
+  });
+  name.addEventListener('blur', () => {
+    if (nameBefore && nameBefore !== JSON.stringify(draft)) remember(nameBefore);
+    nameBefore = null;
+    render();
+  });
   name.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === 'Escape') && name.blur());
 
   for (const t of TOOLS) {
@@ -504,12 +538,23 @@ export function createEditor(api) {
   $('ed-test').onclick = test;
   $('ed-share').onclick = share;
   $('ed-undo').onclick = undo;
-  $('ed-clear').onclick = () => {
+  $('ed-clear').onclick = () => confirmThen('Clear the board and start again?', '⌫ Clear', () => {
     change(() => (draft = starterDraft()));
     selected = null;
     render();
-  };
+  });
   $('make-board').onclick = open;
+
+  const untouched = () => JSON.stringify({ ...draft, solution: null }) === JSON.stringify(starterDraft());
+  labelEntry();
+
+  function confirmThen(question, yes, fn) {
+    if (untouched()) return fn();
+    api.showCard(`<b>${question}</b><br>${draft.solution ? 'Your board is solved and ready to share. ' : ''}Undo lasts until you reload.`, [
+      [yes, () => (api.hideCard(), fn()), true],
+      ['Cancel', api.hideCard],
+    ]);
+  }
 
   function inspector() {
     const el = $('ed-inspect');
@@ -595,15 +640,15 @@ export function createEditor(api) {
       trays[type].plus.disabled = n >= LIMITS.tray;
       trays[type].out.parentElement.parentElement.classList.toggle('none', !n);
     }
-    $('ed-undo').disabled = !history.length;
+    $('ed-undo').disabled = !undoStack.length;
     $('ed-share').disabled = !draft.solution;
     $('ed-share').title = draft.solution ? 'Copy a link to this board and your solution' : 'Solve your board in Test first. Any change to the board needs a fresh solve.';
     const v = $('ed-verify');
-    v.className = draft.solution ? 'ok' : '';
-    if (draft.solution) {
-      const n = draft.solution.flat().length;
-      v.textContent = `✓ Solved in ${draft.solution.length} take${draft.solution.length > 1 ? 's' : ''} with ${n} part${n === 1 ? '' : 's'}. Ready to share.`;
-    } else v.textContent = '🔒 Solve it in ▶ Test to unlock sharing.';
+    const n = draft.solution?.flat().length;
+    v.className = !draft.solution ? '' : n ? 'ok' : 'warn';
+    if (!draft.solution) v.textContent = '🔒 Solve it in ▶ Test to unlock sharing.';
+    else if (!n) v.textContent = '⚠ Solved with no parts at all. Players can just press Run. Share anyway, or make it harder.';
+    else v.textContent = `✓ Solved in ${draft.solution.length} take${draft.solution.length > 1 ? 's' : ''} with ${n} part${n === 1 ? '' : 's'}. Ready to share.`;
   }
 
   // ---------- test, share, links ----------
@@ -619,8 +664,9 @@ export function createEditor(api) {
 
   function test() {
     const key = boardKey();
+    const lv = toLevel(draft, { hint: 'Testing your draft. Solve it to unlock sharing.' });
     close();
-    api.playCustom(toLevel(draft, { hint: 'Testing your draft. Solve it to unlock sharing.' }), {
+    api.playCustom(lv, {
       label: 'Test',
       editLabel: '✎ Edit board',
       edit: open,
@@ -630,6 +676,7 @@ export function createEditor(api) {
         draft.solution = solution;
         api.save(KEY, draft);
         cached = null;
+        lv.par = toLevel(draft).par;
       },
       buttons: () => [shareUrl() && ['🔗 Share board', share, true], ['✎ Edit board', open, !shareUrl()]],
     });
@@ -642,16 +689,16 @@ export function createEditor(api) {
       return false;
     }
     if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
-    const remix = () => {
+    const remix = () => confirmThen('Replace your board with this one?', '✎ Remix', () => {
       change(() => (draft = { ...clone(d), solution: null }));
       open();
       api.notify('Copied into your editor. Ctrl+Z brings back your old draft.');
-    };
+    });
     api.playCustom(toLevel(d, { hint: 'A player-made board. ✎ Remix copies it into your editor.' }), {
       label: 'Custom',
       editLabel: '✎ Remix',
       edit: remix,
-      shareUrl: () => linkFor(d),
+      shareUrl: () => (d.solution ? linkFor(d) : null),
       onSolve: null,
       buttons: () => [['✎ Remix', remix], ['▦ All boards', api.openSelect, true]],
     });
@@ -676,8 +723,9 @@ export function createEditor(api) {
   function open() {
     api.closeSelect();
     api.halt();
+    history.replaceState(null, '', '#edit');
     active = true;
-    drag = null;
+    cancelDrag();
     hover = null;
     pendingPortal = null;
     document.body.classList.add('editing');
@@ -687,8 +735,8 @@ export function createEditor(api) {
 
   function close() {
     if (!active) return;
+    cancelDrag();
     active = false;
-    drag = null;
     pendingPortal = null;
     document.body.classList.remove('editing');
     canvas.style.cursor = 'default';

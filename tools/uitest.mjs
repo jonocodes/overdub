@@ -255,6 +255,7 @@ async function boardMouse(page) {
       await page.mouse.up();
     },
     click: (x, y) => page.mouse.click(...at(x, y)),
+    at,
   };
 }
 
@@ -410,6 +411,138 @@ for (const value of ['not json', '{"walls":5,"spout":"x"}', '[1]', 'null']) {
     expect(errors.length === 0, errors.join('; '));
   });
 }
+
+const verifiedDraft = async (page) => {
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-test');
+  await page.evaluate(() => { game.run(); game.finish(); });
+  await page.click('#edit-board');
+  expect(!(await page.evaluate(() => document.getElementById('ed-share').disabled)), 'draft did not verify');
+};
+
+await test('editor: Esc, right-click or a tool key mid-drag puts the board back and keeps Share honest', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await verifiedDraft(page);
+  const before = JSON.stringify(await page.evaluate(() => game.editor.draft));
+  const m = await boardMouse(page);
+  for (const [tool, from, cancel] of [['v', [100, 520], 'Escape'], ['s', [300, 300], 'Escape'], ['v', [100, 520], 'w'], ['v', [100, 520], 'right']]) {
+    await page.keyboard.press(tool);
+    await page.mouse.move(...m.at(...from));
+    await page.mouse.down();
+    await page.mouse.move(...m.at(600, 200), { steps: 4 });
+    if (cancel === 'right') await page.mouse.click(...m.at(600, 200), { button: 'right' });
+    else await page.keyboard.press(cancel);
+    await page.mouse.up();
+    const st = await page.evaluate(() => ({ draft: JSON.stringify(game.editor.draft), locked: document.getElementById('ed-share').disabled }));
+    expect(st.draft === before, `${tool}/${cancel} left the board changed: ${st.draft}`);
+    expect(!st.locked, `${tool}/${cancel} locked an unchanged board`);
+  }
+  const url = await page.evaluate(() => game.editor.shareUrl());
+  const ok = await page.evaluate(async (code) => {
+    const c = await import('./src/custom.js');
+    const d = c.decodeBoard(code);
+    return c.verifySolution(c.toLevel(d), d.solution);
+  }, url.split('#custom/')[1]);
+  expect(ok, 'the shared solution does not solve the shared board');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: typing a name is one undo step, and renaming keeps the verification', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await verifiedDraft(page);
+  await page.fill('#ed-name', '');
+  await page.type('#ed-name', 'Hello world');
+  await page.press('#ed-name', 'Enter');
+  expect((await draft(page)).name === 'Hello world', JSON.stringify(await draft(page)));
+  expect(!(await page.evaluate(() => document.getElementById('ed-share').disabled)), 'renaming locked Share');
+  await page.click('#ed-undo');
+  expect((await draft(page)).name === 'Straight down', `one undo left ${(await draft(page)).name}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Enter on a focused button presses it, and M mutes', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  await page.keyboard.press('m');
+  expect(await page.evaluate(() => localStorage.getItem('overdub.muted') === '1'), 'M did not mute in the editor');
+  await page.focus('#ed-test');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => !game.editor.active && game.state.custom?.label === 'Test'), 'Enter on Test did nothing');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: the share card closes on Esc and on any edit', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await verifiedDraft(page);
+  const card = () => page.evaluate(() => !document.getElementById('card').hidden);
+  await page.click('#ed-share');
+  expect(await card(), 'no share card');
+  await page.keyboard.press('Escape');
+  expect(!(await card()), 'Esc left the share card open');
+  await page.click('#ed-share');
+  await page.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
+  expect(!(await card()), 'an edit left a stale share card open');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Clear asks first, and Cancel keeps the board', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-clear');
+  expect((await cardText(page)).includes('Clear the board'), await cardText(page));
+  await page.locator('#card-buttons button', { hasText: 'Cancel' }).click();
+  expect((await draft(page)).name === 'Straight down', 'Cancel cleared the board');
+  await page.click('#ed-clear');
+  await page.locator('#card-buttons button', { hasText: 'Clear' }).click();
+  expect((await draft(page)).name === 'My board', 'Clear did not clear');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: the Test par is the par the link plays with', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft({ ...FIRST_TAKE, solution: null }));
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-test');
+  await page.evaluate((sol) => { game.place(sol[0]); game.run(); game.finish(); }, FIRST_TAKE.solution);
+  const text = await cardText(page);
+  const url = await page.evaluate(() => game.editor.shareUrl());
+  const par = await page.evaluate(async (code) => (await import('./src/custom.js')).toLevel((await import('./src/custom.js')).decodeBoard(code)).par, url.split('#custom/')[1]);
+  expect(text.includes(`par: ${par} part`), `card "${text}" vs link par ${par}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('custom link: after Remix a reload reopens the editor with the remix, not the link', async (open) => {
+  const probe = await open('?level=1');
+  const code = await encode(probe.page, FIRST_TAKE);
+  const { page, errors } = await open(`#custom/${code}`, `localStorage.getItem('overdub.draft') || ${withDraft(DROP)}`);
+  await page.click('#edit-board');
+  expect((await cardText(page)).includes('Replace your board'), 'Remix over a real draft did not ask');
+  await page.locator('#card-buttons button', { hasText: 'Remix' }).click();
+  expect(await page.evaluate(() => location.hash === '#edit'), await page.evaluate(() => location.hash));
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  const st = await page.evaluate(() => ({ active: game.editor.active, name: game.editor.draft.name }));
+  expect(st.active && st.name === 'Tiny First Take', JSON.stringify(st));
+  await page.keyboard.press('b');
+  await page.locator('.board-card').nth(2).click();
+  expect(await page.evaluate(() => location.hash === ''), 'leaving the editor kept #edit');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('custom link: leaving a shared built-in board drops its link from the URL', async (open) => {
+  const { page, errors } = await open('#first-take/p160.120.15');
+  await page.click('#next-btn');
+  expect(await page.evaluate(() => location.hash === ''), await page.evaluate(() => location.hash));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('custom link: a link whose solution fails cannot be re-shared', async (open) => {
+  const probe = await open('?level=1');
+  const code = await encode(probe.page, { ...FIRST_TAKE, solution: [[{ type: 'plank', x: 700, y: 100, angle: 0 }]] });
+  const { page, errors } = await open(`#custom/${code}`);
+  const st = await page.evaluate(() => ({ watch: document.getElementById('watch').hidden, share: document.getElementById('share').disabled, url: game.state.custom.shareUrl() }));
+  expect(st.watch && st.share && st.url === null, JSON.stringify(st));
+  expect(errors.length === 0, errors.join('; '));
+});
 
 await browser.close();
 if (failed) {
