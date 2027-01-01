@@ -185,7 +185,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **Tape-reverse takes** (4,5,5,2 = 16): It's the boldest take on the loop-pedal theme: a ghost runs backwards, starts where it ended and holds a plate at tick 0. It adds a new lever with no duplicate in the backlog. The sim seam is small because echoVel derives velocity from frame differences, though main.js plumbing and the board make it tight.
 - [ ] **Toggle plates: every arrival flips the door** (4,5,3,3 = 15): Parity across takes makes each added ghost matter in a new way, since a helpful ghost can shut your door. It reuses the plate, gate and fan pipeline as it is, fits the ghost rule through the unarmed-entry exclusion, and no one has tried it yet.
 - [ ] **Varispeed takes: double-time and half-time ghosts** (4,5,4,2 = 15): It's the loop pedal's octave switch, and a principled way past the Findings' dead end that a ghost knock can't lift you above the spout. It shares the playback seam with Tape-reverse, so it is cheap if that lands first and about an hour if it doesn't.
-- [ ] **Struck parts ring: planks and seesaws shiver like plucked strings** (3,3,5,3 = 14): It's render and audio only, so the hashes are untouched, and it answers Jono's 'make it look cool' directly. A 3-take machine reads as an instrument being played in each take's colour. It narrowly beats Wobble fan, which risks showing mostly red strands on fragile goldens.
+- [x] **Struck parts ring: planks and seesaws shiver like plucked strings** (3,3,5,3 = 14): It's render and audio only, so the hashes are untouched, and it answers Jono's 'make it look cool' directly. A 3-take machine reads as an instrument being played in each take's colour. It narrowly beats Wobble fan, which risks showing mostly red strands on fragile goldens.
 
 ## Archive tags
 
@@ -387,3 +387,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Touch follow-ups:
     - A part dragged from the tray rides 70 board px above the finger (`FINGER_LIFT`). Tap-to-place still lands where you tap.
     - The rotate/flip/delete handles act on touch pointerup (`onHandle`), which fixes the lost tap straight after a drag. The phone drag test no longer needs its 800 ms sleep.
+  - Visual polish (workflow wf_e1a854b6-bbd, two worktree agents):
+    - **Board atmosphere** (`src/atmosphere.js`): lit backdrop with a vignette, walls as lit tubes with shadows, a take-coloured light pool per marble, a goal beacon that brightens as the marble nears, and dust motes in the light. Static layers are cached per board.
+    - **Struck parts ring** (`src/ring.js`): planks, seesaws and trampolines shiver as a standing wave in the striking take's colour, with a length-pitched pluck.
+    - Both are render/audio only (60/60 recordings match), and p95 holds at 16.8 ms on quartet/pinball.
+  - Jono (2027-01-01 midday): phones must work in both portrait and landscape (landscape likely the better fit). The editor doesn't need phones. He wants to explore new visual themes (wood, steampunk, a couple more) as screenshots to decide on, without implementing them in the game yet.
