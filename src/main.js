@@ -928,6 +928,9 @@ function coachStep() {
   return null;
 }
 
+const statusLine = $('status');
+new MutationObserver(() => { statusLine.title = statusLine.textContent; }).observe(statusLine, { childList: true, characterData: true, subtree: true });
+
 function renderChrome() {
   if (editor.active) return editor.render();
   const lv = state.level;
@@ -1137,6 +1140,7 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
 
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
+  const labels = [];
   drawBackdrop(c, lv, thumb);
   for (const z of lv.noBuild || []) {
     c.save();
@@ -1158,11 +1162,7 @@ function drawBase(c, t, thumb = false) {
     c.setLineDash([5, 5]);
     c.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
     c.setLineDash([]);
-    c.fillStyle = '#ff7a95cc';
-    c.font = '600 10px system-ui';
-    c.textAlign = 'right';
-    c.fillText('NO PARTS HERE', z.x + z.w - 6, z.y + z.h - 6);
-    c.textAlign = 'left';
+    labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 6, y: z.y + z.h - 6, color: '#ff7a95cc', font: '600 10px system-ui', align: 'right' });
   }
   const g = lv.goal;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
@@ -1190,15 +1190,7 @@ function drawBase(c, t, thumb = false) {
     c.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1);
     c.setLineDash([]);
   }
-  c.font = '600 11px system-ui';
-  c.save();
-  c.strokeStyle = '#04150bcc';
-  c.lineWidth = 3;
-  c.lineJoin = 'round';
-  c.strokeText('GOAL', g.x + 4, g.y + 13);
-  c.restore();
-  c.fillStyle = '#7dff9a';
-  c.fillText('GOAL', g.x + 4, g.y + 13);
+  labels.push({ text: 'GOAL', x: g.x + 4, y: g.y + 13, color: '#7dff9a', font: '600 11px system-ui' });
   (lv.portals || []).forEach((pp, i) => {
     drawPortal(c, pp.a, PORTAL_COLORS[i % PORTAL_COLORS.length], 'in', thumb);
     drawPortal(c, pp.b, PORTAL_COLORS[i % PORTAL_COLORS.length], 'out', thumb);
@@ -1212,10 +1204,9 @@ function drawBase(c, t, thumb = false) {
     c.fillRect(p.x, p.y, p.w, p.h);
     c.fillStyle = on ? '#ffd166' : '#ffd16699';
     c.fillRect(p.x, p.y + p.h - 5, p.w, 5);
-    c.font = '700 13px system-ui';
-    c.fillText(p.id, p.x + p.w / 2 - 4, p.y - 4);
+    labels.push({ text: p.id, x: p.x + p.w / 2 - 4, y: p.y - 4, color: on ? '#ffd166' : '#ffd16699', font: '700 13px system-ui' });
   }
-  for (const m of lv.mutes || []) drawMute(c, m, t, thumb);
+  for (const m of lv.mutes || []) drawMute(c, m, t, thumb, labels);
   (lv.gates || []).forEach((gt, i) => {
     const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
     const [ax, ay, bx, by] = gt.wall;
@@ -1226,21 +1217,14 @@ function drawBase(c, t, thumb = false) {
     } else beam(c, ax, ay, bx, by, WALL_H * 2 + 2, '#ff9f43');
     if (gt.delay && !thumb) drawDelay(c, lv, gt, t);
   });
-  (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb));
+  (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb, labels));
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
   drawWalls(c, lv.walls, thumb);
   const take = thumb ? 0 : takeIndex();
   drawPhased(c, lv.scaffold, take === 0, TAKE_COLORS[0], 'take 1 only', thumb);
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
   if (!thumb) {
-    c.fillStyle = '#ff9f43';
-    c.font = '600 10px system-ui';
-    for (const gt of lv.gates || []) {
-      const { x, y, align } = gateLabelAt(lv, gt.wall);
-      c.textAlign = align;
-      c.fillText(gateLabel(gt), x, y);
-    }
-    c.textAlign = 'left';
+    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), color: '#ff9f43', font: '600 10px system-ui' });
   }
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
@@ -1249,6 +1233,22 @@ function drawBase(c, t, thumb = false) {
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
+  drawLabels(c, labels);
+}
+
+function drawLabels(c, labels) {
+  c.save();
+  c.lineJoin = 'round';
+  c.lineWidth = 3;
+  c.strokeStyle = '#04050dcc';
+  for (const l of labels) {
+    c.font = l.font;
+    c.textAlign = l.align || 'left';
+    c.strokeText(l.text, l.x, l.y);
+    c.fillStyle = l.color;
+    c.fillText(l.text, l.x, l.y);
+  }
+  c.restore();
 }
 
 const gateLabel = (gt) => (gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open') + (gt.delay ? ` · ${delayText(gt.delay)} delay` : '');
@@ -1360,7 +1360,7 @@ function mutedAt(k) {
   return state.rec?.mutedAt?.[k] ?? -1;
 }
 
-function drawMute(c, m, t, thumb) {
+function drawMute(c, m, t, thumb, labels) {
   const col = TAKE_COLORS[m.take % TAKE_COLORS.length];
   const at = t == null ? -1 : mutedAt(m.take);
   const done = at >= 0 && t >= at;
@@ -1404,16 +1404,11 @@ function drawMute(c, m, t, thumb) {
   c.lineTo(4, 6);
   c.stroke();
   c.restore();
-  if (thumb) return;
-  c.fillStyle = col;
-  c.font = '700 11px system-ui';
-  c.textAlign = 'center';
-  c.fillText(`MUTE ${m.take + 1}`, m.x + m.w / 2, m.y + 42);
-  c.textAlign = 'left';
+  if (!thumb) labels.push({ text: `MUTE ${m.take + 1}`, x: m.x + m.w / 2, y: m.y + 42, color: col, font: '700 11px system-ui', align: 'center' });
 }
 
 const AIR = '#8ff0ff';
-function drawFan(c, f, on, thumb) {
+function drawFan(c, f, on, thumb, labels) {
   const len = Math.hypot(f.push[0], f.push[1]);
   const ux = f.push[0] / len;
   const uy = f.push[1] / len;
@@ -1449,10 +1444,7 @@ function drawFan(c, f, on, thumb) {
   c.lineWidth = 1.5;
   c.strokeRect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1);
   c.setLineDash([]);
-  if (thumb) return;
-  c.fillStyle = on ? AIR : `${AIR}88`;
-  c.font = '600 10px system-ui';
-  c.fillText(f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', f.x + 4, f.y + f.h - 5);
+  if (!thumb) labels.push({ text: f.when?.length ? `fan: ${f.when.join('+')}${on ? '' : ' (off)'}` : 'fan', x: f.x + 4, y: f.y + f.h - 5, color: on ? AIR : `${AIR}88`, font: '600 10px system-ui' });
 }
 
 const PORTAL_COLORS = ['#b48cff', '#5ef2c8'];
@@ -3142,6 +3134,8 @@ function machineRecs(level, machine) {
   return recCache.get(key);
 }
 
+const SOLVED_MARK = '<span class="solved-mark">✓</span>';
+
 /** Hovering a solved card plays the player's machine in its thumbnail, every take's marble at once. */
 function playCard(card, level, machine) {
   const recs = machineRecs(level, machine);
@@ -3265,7 +3259,7 @@ function openSelect() {
       b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
     }
     const fresh = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">new: ${NEW_PIECES[i].join(', ')}</span>` : '';
-    b.innerHTML = `${diff}${fresh}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    b.innerHTML = `${diff}${fresh}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       const same = i === state.levelIndex && !state.custom && !state.attract;
       closeSelect();
@@ -3335,7 +3329,7 @@ function renderMine() {
     const card = document.createElement('button');
     card.className = 'board-card mine' + (b.solved ? ' solved' : '');
     card.title = `Edit ${b.name}`;
-    card.innerHTML = `<img src="${mineThumbnail(b.i, b.level)}" alt="" draggable="false"><div class="row"><span class="name"></span></div><div class="row meta"><span>${b.level.takes} take${b.level.takes > 1 ? 's' : ''} · par ${b.level.par}</span><span>${b.solved ? '✓ ready to share' : 'draft'}</span></div>`;
+    card.innerHTML = `<img src="${mineThumbnail(b.i, b.level)}" alt="" draggable="false"><div class="row"><span class="name"></span>${b.solved ? SOLVED_MARK : ''}</div><div class="row meta"><span>${b.level.takes} take${b.level.takes > 1 ? 's' : ''} · par ${b.level.par}</span><span>${b.solved ? '✓ ready to share' : 'draft'}</span></div>`;
     card.querySelector('.name').textContent = b.name;
     card.onclick = () => editor.openBoard(b.i);
     grid.append(card);

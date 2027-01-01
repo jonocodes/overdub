@@ -20,10 +20,21 @@ async function open(path, init, device) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base + path);
   await page.waitForFunction(() => window.game, null, { timeout: 5000 }).catch(() => {});
+  const id = boardIds.get(path);
+  const opened = id && (await page.evaluate(() => window.game?.state.level?.id));
+  if (opened !== id) {
+    await ctx.close();
+    throw new Error(`${path} opened board ${opened}, not ${id}: did src/levels.js change after uitest started?`);
+  }
   return { page, errors, ctx };
 }
 
-const board = (id) => `?level=${LEVELS.findIndex((l) => l.id === id) + 1}`;
+const boardIds = new Map();
+function board(id) {
+  const path = `?level=${LEVELS.findIndex((l) => l.id === id) + 1}`;
+  boardIds.set(path, id);
+  return path;
+}
 const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
 const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
 const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
@@ -1787,6 +1798,45 @@ await test('reduced motion: no shake or flash and a light confetti on a solve', 
   expect(full.shake > 0 && full.flash > 0, `no effects without reduced motion: ${JSON.stringify(full)}`);
   expect(calm.shake === 0 && calm.flash === 0, JSON.stringify(calm));
   expect(calm.spawned < full.spawned * 0.6, `${calm.spawned} vs ${full.spawned} particles`);
+});
+
+await test('a long status line never moves the board, and its title holds the whole text', async (open) => {
+  const long = `▶ ${'ghost 1 rolls down the ramp and holds the gate open while you '.repeat(6)}(Esc to stop)`;
+  for (const device of [undefined, { viewport: { width: 901, height: 700 } }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]) {
+    const { page, errors } = await open(board('hold-the-door'), null, device);
+    const st = await page.evaluate(async (long) => {
+      const top = () => document.getElementById('board').getBoundingClientRect().top;
+      const el = document.getElementById('status');
+      el.textContent = 'Solved!';
+      const short = top();
+      el.textContent = long;
+      await new Promise((r) => setTimeout(r));
+      return { short, long: top(), title: el.title === long, clipped: el.scrollHeight > el.clientHeight };
+    }, long);
+    expect(st.short === st.long && st.title && st.clipped, `${JSON.stringify(device?.viewport ?? 'desktop')}: ${JSON.stringify(st)}`);
+    expect(errors.length === 0, errors.join('; '));
+  }
+});
+
+await test('picker: the solved ✓ survives a long name and the difficulty dots sit above the hover run', async (open) => {
+  const hold = LEVELS.find((l) => l.id === 'hold-the-door');
+  const { page, errors } = await open('', `localStorage.setItem('overdub.solved', '["hold-the-door"]'); localStorage.setItem('overdub.best', ${JSON.stringify(JSON.stringify({ 'hold-the-door': { parts: 2, stars: 2, machine: hold.solution } }))})`);
+  const card = page.locator('#select-grid .board-card.solved');
+  const mark = await card.evaluate((c) => {
+    const m = c.querySelector('.solved-mark');
+    const name = c.querySelector('.name');
+    const [mb, cb] = [m?.getBoundingClientRect(), c.getBoundingClientRect()];
+    return { found: !!m, inName: name.contains(m), inside: !!m && mb.right <= cb.right && mb.width > 0 };
+  });
+  expect(mark.found && !mark.inName && mark.inside, JSON.stringify(mark));
+  await card.hover();
+  await page.waitForSelector('#select-grid .board-card.solved .card-run');
+  const onTop = await card.evaluate((c) => {
+    const b = c.querySelector('.diff').getBoundingClientRect();
+    return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.diff');
+  });
+  expect(onTop, 'the hover run covers the difficulty dots');
+  expect(errors.length === 0, errors.join('; '));
 });
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
