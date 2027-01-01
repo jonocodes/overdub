@@ -478,9 +478,9 @@ button { -webkit-tap-highlight-color: transparent; }
   #card-buttons button { min-height: 40px; }
   #share-url { min-width: 0; }
 
-  #select { padding: 10px max(12px, env(safe-area-inset-right)) 20px max(12px, env(safe-area-inset-left)); }
-  .big-title { font-size: 36px; }
-  .tagline { font-size: 13px; }
+  #select { padding: 8px max(12px, env(safe-area-inset-right)) 20px max(12px, env(safe-area-inset-left)); background: #070914ee; }
+  .big-title { font-size: 26px; margin: 0; }
+  .tagline { font-size: 12px; margin: 2px 0 6px; }
   .select-head { flex-wrap: wrap; gap: 8px 12px; }
-  #select-grid, #mine-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); }
+  #select-grid, #mine-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }

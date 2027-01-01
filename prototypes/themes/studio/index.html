@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Overdub · Studio theme mockup</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="studio.css" />
+</head>
+<body>
+<div class="console">
+  <header class="top">
+    <div class="brand">
+      <span class="rec-lamp"></span>
+      <span class="word">OVERDUB</span>
+      <span class="model">OD-4 <em>four-track marble recorder</em></span>
+    </div>
+    <nav class="nav">
+      <button class="key"><i class="led amber"></i>▦ Boards</button>
+      <div class="key-pair">
+        <button class="key sq" title="Previous board">◀</button>
+        <span class="board-num">17 / 24</span>
+        <button class="key sq" title="Next board">▶</button>
+      </div>
+      <button class="key sq mute" title="Sound on/off">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 6.5a5 5 0 0 1 0 7M15.2 4.3a8 8 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <section class="stage">
+    <div class="bezel">
+      <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+      <div class="vfd">
+        <span class="vfd-title">Quartet</span>
+        <span class="vfd-status"><b class="rec-txt">● REC</b> take 4 of 4 · overdubbing 3 ghosts · par 3</span>
+        <span class="vfd-counter" id="counter">00:00.00</span>
+      </div>
+      <div class="screen"><canvas id="board"></canvas></div>
+      <div class="bezel-legend"><span>OD-4</span><span>CH 1 · 2 · 3 · 4</span><span>120 TICKS / SEC</span></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="phone-title">
+      <span class="vfd-title">Quartet</span>
+      <span class="vfd-status"><b class="rec-txt">● REC</b> take 4/4 · 3 ghosts</span>
+    </div>
+
+    <div class="panel deck">
+      <canvas id="reels"></canvas>
+      <div class="strips" id="strips"></div>
+    </div>
+
+    <p class="scribble" id="hint"></p>
+
+    <div class="panel parts">
+      <div class="panel-head"><span>Parts</span><small>shared by all takes</small></div>
+      <div class="slot">
+        <svg class="fader-icon" viewBox="0 0 64 22" aria-hidden="true">
+          <defs>
+            <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c3ff"/><stop offset=".45" stop-color="#a98cff"/><stop offset="1" stop-color="#5b43a8"/></linearGradient>
+          </defs>
+          <rect x="2" y="9" width="60" height="4" rx="2" fill="#07080a"/>
+          <rect x="6" y="4" width="52" height="14" rx="3.5" fill="url(#cap)"/>
+          <rect x="6" y="4" width="52" height="3" rx="1.5" fill="#fff" opacity=".35"/>
+          <rect x="31" y="5" width="2" height="12" fill="#fff" opacity=".9"/>
+        </svg>
+        <span class="slot-name">Plank</span>
+        <span class="slot-count"><i class="led violet"></i>1 left</span>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button class="tbtn play"><span class="glyph">▶</span><span class="lbl">Run<span class="long"> take</span></span></button>
+      <button class="tbtn rec"><span class="glyph">●</span><span class="lbl">Keep<span class="long"> as ghost</span></span></button>
+      <button class="tbtn"><span class="glyph">↺</span><span class="lbl">Redo<span class="long"> take</span></span></button>
+      <button class="tbtn"><span class="glyph">⤺</span><span class="lbl">Undo<span class="long"> last</span> ghost</span></button>
+    </div>
+
+    <div class="secondary">
+      <button class="key small"><i class="led"></i>Reset</button>
+      <button class="key small"><i class="led amber"></i>Watch<span class="long"> a solution</span></button>
+      <button class="key small"><i class="led"></i>Share</button>
+    </div>
+  </aside>
+</div>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

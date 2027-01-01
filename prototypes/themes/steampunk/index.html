@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Overdub — steampunk theme mockup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <div class="gear-corner tl"></div><div class="gear-corner tr"></div><div class="gear-corner bl"></div><div class="gear-corner br"></div>
+  <header>
+    <h1 class="wordmark">OVERDUB<small>Patent Looping Contraption</small></h1>
+    <nav>
+      <button class="brass" id="boards-btn"><span class="ico">▦</span> Boards</button>
+      <button class="brass sq" title="Previous board">◀</button>
+      <span id="board-num" class="plate-num"></span>
+      <button class="brass sq" title="Next board">▶</button>
+      <button class="brass sq" id="mute" title="Sound"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8c1.6 1.2 1.6 6.8 0 8M19 5c3 2.5 3 11.5 0 14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <section id="stage">
+      <div id="hud">
+        <div class="title-block">
+          <div id="title">Quartet</div>
+          <div id="status">Take the fourth &mdash; three ghosts are playing along.</div>
+        </div>
+        <div id="hud-right">
+          <div id="takes"></div>
+          <canvas id="looper" width="240" height="240"></canvas>
+        </div>
+      </div>
+      <div class="bezel"><canvas id="board" width="1600" height="1200"></canvas></div>
+    </section>
+    <aside>
+      <div class="phone-head">
+        <span class="wordmark small">OVERDUB</span>
+        <span class="phone-nav"><button class="brass sq">▦</button><button class="brass sq">◀</button><button class="brass sq">▶</button><button class="brass sq">♪</button></span>
+      </div>
+      <div class="phone-hud"><div><div class="p-title">Quartet</div><div class="p-status">Take 4 of 4 &middot; 3 ghosts</div></div><div class="p-lamps"></div><canvas id="looper-phone" width="160" height="160"></canvas></div>
+      <p id="hint"></p>
+      <h2 class="plaque">Parts <small>shared by all takes</small></h2>
+      <div id="tray">
+        <div class="part-card">
+          <canvas id="plank-icon" width="200" height="60"></canvas>
+          <div class="part-meta"><b>Plank</b><span class="left">1 left</span></div>
+        </div>
+        <div class="par">Par <b>3</b> parts</div>
+      </div>
+      <h2 class="plaque">Take</h2>
+      <div id="take-actions">
+        <button class="brass big run"><span class="lamp-dot"></span><span>Run<span class="long"> take</span></span></button>
+        <button class="brass big keep"><span class="lamp-dot"></span><span>Keep<span class="long"> as ghost</span></span></button>
+        <button class="iron"><span>↺ Redo<span class="long"> take</span></span></button>
+        <button class="iron"><span>⤺ Undo<span class="long"> last</span> ghost</span></button>
+      </div>
+      <div id="more-actions">
+        <button class="iron small">Reset<span class="long"> board</span></button>
+        <button class="iron small">Watch<span class="long"> a solution</span></button>
+        <button class="iron small">Share<span class="long"> takes</span></button>
+      </div>
+      <h2 class="plaque ledger-head">Ledger of takes</h2>
+      <ol id="ledger"></ol>
+    </aside>
+  </main>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

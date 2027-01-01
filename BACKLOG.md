@@ -392,3 +392,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - **Struck parts ring** (`src/ring.js`): planks, seesaws and trampolines shiver as a standing wave in the striking take's colour, with a length-pitched pluck.
     - Both are render/audio only (60/60 recordings match), and p95 holds at 16.8 ms on quartet/pinball.
   - Jono (2027-01-01 midday): phones must work in both portrait and landscape (landscape likely the better fit). The editor doesn't need phones. He wants to explore new visual themes (wood, steampunk, a couple more) as screenshots to decide on, without implementing them in the game yet.
+  - Landscape phone picker: nearly opaque backdrop (the attract run no longer clashes with the header), a compact title, and 5 columns of smaller cards.
