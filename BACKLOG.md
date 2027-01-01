@@ -29,7 +29,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
 - Conveyor part: a one-way strip running a→b, so rotation sets direction; ⇄ reverses. Level `belts` supported. Animated chevrons.
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -124,6 +124,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Uphill | take 1 (conveyor) | 64; plank-only 0 |
   | Knock Twice | take 1 touches glass | 796 |
   | Knock Twice | take 2 | 262 |
+  | Relay | take 2 to plate A | 137 |
+  | Relay | take 3 | 371 (cheese: take 1 to A 0, 2-take solve 0) |
   | Playground | take 1 to plate A | 336 |
   | Playground | take 2 | 977 |
 
@@ -146,3 +148,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Stars and par: star tokens (ghosts can collect them), par parts, result card checklist, picker stars.
   - Art pass 1: blueprint background, beams with shadow, shine and grain, striped goal, hi-DPI canvas.
   - Conveyor mechanic + Uphill board (goal above the spout, so only a belt can get there). A two-sided belt loop doesn't reverse when rotated 180°, which would confuse; belts are one-way strips.
+  - Relay board: 3-take baton (ghost 1 knocks take 2 onto A; ghost 2 holds the gate; your own take-2 plank is in the way in take 3).
