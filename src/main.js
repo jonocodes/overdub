@@ -1088,7 +1088,7 @@ function drawBase(c, t, thumb = false) {
     }),
   );
   if (!thumb) {
-    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), color: C.gate, font: '600 10px system-ui' });
+    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), gate: true, color: C.gate, font: '600 10px system-ui' });
   }
   (lv.seesaws || []).forEach((p, i) => D.boardSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t)));
   D.spout(c, lv.spout, thumb);
