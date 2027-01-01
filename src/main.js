@@ -39,6 +39,7 @@ const state = {
 // ---------- level + take flow ----------
 
 function loadLevel(i) {
+  state.encore = null;
   closeSelect();
   clearFx();
   state.demo = null;
@@ -71,6 +72,7 @@ function takesLeft() {
 }
 
 function toBuild() {
+  state.encore = null;
   state.mode = 'build';
   state.rec = null;
   state.tick = 0;
@@ -90,9 +92,10 @@ function runCurrent() {
   renderChrome();
 }
 
-function finishRun() {
+function finishRun(allowEncore = true) {
   state.mode = 'result';
   const n = allParts().length;
+  if (state.rec.success && allowEncore && !state.demo && !state.rec.encored && startEncore()) return;
   if (state.rec.success) {
     state.solved.add(state.level.id);
     localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
@@ -111,6 +114,7 @@ function finishRun() {
       `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${check(gotStar, 'a marble grabs the ★ (ghosts count)')}</ul>`,
       [
       ['↺ Replay', replay],
+      decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
       stars < 3 ? ['↺ Retry take', redoTake] : null,
       ['🔗 Share', showShare],
       last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
@@ -257,6 +261,7 @@ window.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  if (state.encore) return endEncore();
   if (e.button !== 0 || state.demo) return;
   if (state.held) {
     if (placeable(state.held.part)) dropHeld();
@@ -296,6 +301,10 @@ canvas.addEventListener(
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
+  if (state.encore) {
+    e.preventDefault();
+    return endEncore();
+  }
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
@@ -1018,9 +1027,40 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.save();
   ctx.translate(sx, sy);
+  const k = state.encore ? state.encore.zoom : 0;
+  if (k) {
+    const e = state.encore;
+    const [lx, ly] = recPos(state.rec, state.tick);
+    const cx = (e.x + lx) / 2;
+    const cy = (e.y + ly) / 2;
+    const fit = Math.min(1.8, W / (Math.abs(e.x - lx) + 260), H / (Math.abs(e.y - ly) + 220));
+    e.z = e.z ? e.z + (Math.max(1, fit) - e.z) * 0.08 : Math.max(1, fit);
+    const z = 1 + (e.z - 1) * k;
+    const fx = Math.max(W / 2 / z, Math.min(W - W / 2 / z, cx));
+    const fy = Math.max(H / 2 / z, Math.min(H - H / 2 / z, cy));
+    if (e.fx == null) {
+      e.fx = fx;
+      e.fy = fy;
+    }
+    e.fx += (fx - e.fx) * 0.1;
+    e.fy += (fy - e.fy) * 0.1;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(z, z);
+    ctx.translate(-(W / 2 + (e.fx - W / 2) * k), -(H / 2 + (e.fy - H / 2) * k));
+  }
   drawScene();
   drawFx(ctx, W, H);
   ctx.restore();
+  if (k) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, 34 * k);
+    ctx.fillRect(0, H - 34 * k, W, 34 * k);
+    ctx.globalAlpha = k;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 13px system-ui';
+    ctx.fillText('🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawScene() {
@@ -1112,7 +1152,8 @@ function frame() {
   const now = performance.now();
   stepFx(Math.min(0.05, (now - lastFrame) / 1000));
   lastFrame = now;
-  if (state.mode === 'run' && !state.paused) {
+  if (state.encore) stepEncore(now);
+  else if (state.mode === 'run' && !state.paused) {
     const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
     for (let s = 0; s < steps && state.tick < state.rec.ticks; s++) {
       playEvents(state.tick);
@@ -1269,6 +1310,42 @@ function playEvents(t) {
   });
 }
 
+// ---------- encore ----------
+
+function decisiveMoment(rec) {
+  return rec.events.find((e) => (e.kind === 'echo-hit' || e.kind === 'ghost-seesaw' || e.kind === 'break') && e.t <= rec.successTick);
+}
+
+function startEncore() {
+  const ev = decisiveMoment(state.rec);
+  if (!ev) return false;
+  state.rec.encored = true;
+  state.encore = { from: Math.max(0, ev.t - 45), to: Math.min(state.rec.ticks - 1, ev.t + 75), x: ev.x, y: ev.y, start: performance.now(), zoom: 0, last: -1 };
+  state.mode = 'result';
+  state.tick = state.encore.from;
+  renderChrome();
+  return true;
+}
+
+function stepEncore(now) {
+  const e = state.encore;
+  const secs = (now - e.start) / 1000;
+  const tick = Math.min(e.to, Math.floor(e.from + secs * 30));
+  for (let t = Math.max(e.last + 1, e.from); t <= tick; t++) playEvents(t);
+  e.last = tick;
+  state.tick = tick;
+  const ease = (v) => v * v * (3 - 2 * v);
+  e.zoom = ease(Math.min(1, secs / 0.6)) * ease(Math.max(0, Math.min(1, (e.to - tick) / 18)));
+  if (tick >= e.to) endEncore();
+}
+
+function endEncore() {
+  if (!state.encore) return;
+  state.encore = null;
+  state.tick = state.rec.ticks - 1;
+  finishRun(false);
+}
+
 // ---------- timeline ----------
 
 function replay() {
@@ -1317,6 +1394,7 @@ function syncTimeline() {
 }
 
 function togglePlay() {
+  if (state.encore) return endEncore();
   if (state.mode === 'build' || state.demo) return;
   if (state.mode === 'result') {
     if (state.tick >= state.rec.ticks - 1) state.tick = 0;
@@ -1328,6 +1406,7 @@ function togglePlay() {
 }
 
 function scrubTo(t) {
+  if (state.encore) endEncore();
   if (state.mode === 'build' || state.demo) return;
   state.tick = Math.max(0, Math.min(state.rec.ticks - 1, t));
   if (state.mode === 'run' && !state.paused) {
@@ -1457,7 +1536,7 @@ window.game = {
   keep: keepTake,
   finish() {
     while (state.mode === 'run' && state.tick < state.rec.ticks) state.tick++;
-    if (state.mode === 'run') finishRun();
+    if (state.mode === 'run') finishRun(false);
   },
 };
 
