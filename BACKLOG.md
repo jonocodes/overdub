@@ -181,7 +181,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Boards Conveyor Loop (portals+belts) and Bellows (plate fan+glass): workflow wf_c4075091-588 (script /tmp/wf-portal-bellows.js). Save each ```js block to /tmp/bs/<id>.level.js / .steps.js, then `just addboard`, `just audit <id>`, `just gallery <id>`.
 
 ## Next (in priority order)
 
@@ -238,6 +237,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Audit after the trig change: billiards take 2 137 → 99, relay take 2 137 → 99, everything else within a few solutions.
 
 ### Level design dead ends (from the 2027-01-01 level review)
+
+- A race against a recorded ghost into a one-marble chimney can't work: a ghost whose recording ends pinned (e.g. under a glass lid) plugs the chimney for good, and arriving under an already-waiting marble it passes through and traps it (Bellows agent, 2027-01-01).
 
 - A ghost knock can't lift the live marble above its start: rolling friction leaves the ghost at ~520 px/s after a long ramp, so knocks peak around y≈390 when a goal needs y<190. Only seesaw slams (or bumpers, fans, conveyors) add enough energy. Belt Relay gets round it: a take-1 belt feeds the ghost energy first, so its knock reaches y≈64. Memory Lane turns a horizontal knock upward with a fixed kicker.
 - Two-way portals on a rolling path: a marble rolling back re-enters the exit ring. Put exit rings where nothing can roll back into them.
@@ -328,3 +329,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Sim fix (found by the Playground agent): `placementProblem` passed the array index to `seesawSweep` via `flatMap`, so the first board seesaw's swing was unprotected. Fixed with a unit test; re-audited catapult/relay-race/echo-of-an-echo/quartet: difficulties unchanged, cheese 0.
   - Delay gates + Slapback (19, after Wormhole, diff 2): ghost 1 only taps plate A on its way into a pit, and the gate opens 1.5 s later for as long as the tap lasted; take 2 gets round to the door in that window. Audit: take 1 -> taps A 366, take 2 296, cheese 0 for take 1, take 1 ends on A, take 2 after an empty take 1, and take 2 with the delay removed. Audit goals now take `pass A` (presses A at any tick). Vertical gate labels move right when a wall meets the top end from the left (Muffle's too). Known gap: with a non-golden take 1 that taps A late, the same board *without* the delay can be solved, so "no delay" is only checked against the golden take 1.
   - Playground seesaw: agent swept ~8M runs and found no layout where the ★ is launch-only (non-launch paths, including ghost pinches in the A pit that lift the marble to y≈-31, reach every spot launches do; a roof-ledge pocket gave only 14 fragile launch starSolutions). Shipped the hint fallback: the board seesaw is called optional. A real launch-only ★ would need par 3, a higher seesaw or stronger kicks. Note: the pit pinch contradicts the old finding that ghost knocks can't lift above the start. Audit with the placement fix: take1->A 337, take2 974.
+  - Conveyor Loop (21, after Slapback, diff 2: belt carries ghost 1 into a ring that drops it on plate A; key 583/193, 6 cheese lines 0 incl. no belt / no ring) and Bellows (17, after Brittle, diff 3: ghost 1 holds A to power a fan column; two fan riders break the glass lid; key 347/305/241, 7 cheese lines 0). Gallery entries added. 30 boards.

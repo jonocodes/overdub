@@ -1118,7 +1118,8 @@ await test('ghost scrub: in build mode the timeline previews where kept ghosts a
   const { page, errors } = await open(board('hold-the-door'));
   expect(await page.evaluate(() => getComputedStyle(document.getElementById('timeline')).visibility === 'hidden'), 'timeline shown with no ghosts');
   await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); });
-  expect(await page.evaluate(() => game.state.mode === 'build' && getComputedStyle(document.getElementById('timeline')).visibility === 'visible'), 'no timeline in build mode with a ghost');
+  const shown = await page.waitForFunction(() => game.state.mode === 'build' && getComputedStyle(document.getElementById('timeline')).visibility === 'visible', null, { timeout: 3000 }).then(() => true, () => false);
+  expect(shown, 'no timeline in build mode with a ghost');
   await page.locator('#scrub').fill('240');
   expect(await page.evaluate(() => game.state.peek) === 240, await page.evaluate(() => game.state.peek));
   await page.waitForFunction(() => document.getElementById('tl-time').textContent === '2.0s', null, { timeout: 5000 }).catch(() => {});
