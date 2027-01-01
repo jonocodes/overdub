@@ -447,3 +447,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - Editor overlays and timeline lanes still use the default drawing.
       - Hints no longer name colours (Vanishing Bridge and Brittle fixed).
       - The 🔊 button overflows at 360px in both themes.
+  - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
