@@ -330,6 +330,10 @@ export function createEditor(api) {
     change(() => {
       if (ref.kind === 'star') draft.star = null;
       else if (ref.kind === 'plate') {
+        const gates = draft.gates.filter((g) => g.plate === ref.i).length;
+        const fans = draft.fans.filter((f) => f.plate === ref.i).length;
+        const rewired = [gates && `${gates} gate${gates > 1 ? 's' : ''} now open${gates > 1 ? '' : 's'} only when every plate is pressed`, fans && `${fans} fan${fans > 1 ? 's' : ''} now always blow${fans > 1 ? '' : 's'}`].filter(Boolean);
+        if (rewired.length) api.notify(`Plate erased: ${rewired.join(', and ')}.`);
         draft.plates.splice(ref.i, 1);
         for (const g of draft.gates) g.plate = g.plate === ref.i ? ALL : g.plate > ref.i ? g.plate - 1 : g.plate;
         for (const f of draft.fans) f.plate = f.plate === ref.i ? NONE : f.plate > ref.i ? f.plate - 1 : f.plate;

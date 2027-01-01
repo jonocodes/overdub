@@ -943,11 +943,13 @@ function placeCard() {
   const fx = f ? f[f.length - 2] : W / 2;
   const fy = f ? f[f.length - 1] : H / 2;
   const margin = 12;
+  card.style.maxWidth = `${Math.min(420, canvas.offsetWidth - 2 * margin)}px`;
+  card.style.maxHeight = `${canvas.offsetHeight - 2 * margin}px`;
   const maxLeft = canvas.offsetWidth - card.offsetWidth - margin;
   const left = fx < W / 2 ? maxLeft : margin;
   const top = fy > H / 2 ? margin : canvas.offsetHeight - card.offsetHeight - margin;
   card.style.left = `${canvas.offsetLeft + Math.max(margin, Math.min(maxLeft, left))}px`;
-  card.style.top = `${canvas.offsetTop + top}px`;
+  card.style.top = `${canvas.offsetTop + Math.max(margin, top)}px`;
 }
 
 function hideCard() {
@@ -1758,14 +1760,23 @@ function draw() {
   }
 }
 
-function drawScene() {
+/** Marks where the board's own labels sit, so ghost labels step around them. */
+function reserveLabels(lv) {
   placedLabels.length = 0;
-  for (const p of state.level.plates || []) placedLabels.push({ x: p.x + p.w / 2 - 6, y: p.y - 4, w: 14 });
-  for (const m of state.level.mutes || []) placedLabels.push({ x: m.x + m.w / 2 - 24, y: m.y + 42, w: 48 });
-  for (const { wall } of state.level.gates || []) {
+  const add = (x, y, w) => placedLabels.push({ x, y, w });
+  for (const p of lv.plates || []) add(p.x + p.w / 2 - 6, p.y - 4, 14);
+  for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
+  for (const { wall } of lv.gates || []) {
     const { x, y, align } = gateLabelAt(wall);
-    placedLabels.push({ x: align === 'center' ? x - 24 : x - 48, y, w: 48 });
+    add(align === 'center' ? x - 24 : x - 48, y, 48);
   }
+  for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) add(Math.min(ax, bx) - 20, Math.min(ay, by) - 6, 52);
+  for (const z of lv.noBuild || []) add(z.x + z.w - 86, z.y + z.h - 6, 80);
+  for (const [ax, ay, bx, by] of lv.scaffold || []) if (Math.abs(by - ay) < Math.abs(bx - ax)) add((ax + bx) / 2 - 45, (ay + by) / 2 - 10, 90);
+}
+
+function drawScene() {
+  reserveLabels(state.level);
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);
@@ -2386,7 +2397,7 @@ function drawPoster(c) {
   const { n, takes, stars } = score();
   const rec = state.rec;
   const t = rec.ticks - 1;
-  placedLabels.length = 0;
+  reserveLabels(state.level);
   drawBase(c, t);
   state.committed.forEach((take, i) => {
     for (const p of take.parts) {
