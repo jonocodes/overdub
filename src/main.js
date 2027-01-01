@@ -340,7 +340,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'm':
     case 'M':
-      audio.muted = !audio.muted;
+      audio.setMuted(!audio.muted);
       break;
     case 'Escape':
       dropHeld(true);
@@ -1109,31 +1109,77 @@ function frame() {
 
 // ---------- audio ----------
 
-const PENTA = [0, 2, 4, 7, 9];
+const SCALES = [
+  [0, 2, 4, 7, 9],
+  [0, 3, 5, 7, 10],
+  [0, 2, 5, 7, 9],
+  [0, 2, 4, 7, 11],
+];
+const ROOTS = [196, 220, 174.6, 233.1, 207.7, 246.9];
+
 const audio = {
   ctx: null,
-  muted: false,
+  out: null,
+  muted: localStorage.getItem('overdub.muted') === '1',
   unlock() {
-    if (!this.ctx) this.ctx = new AudioContext();
+    if (this.ctx) return;
+    this.ctx = new AudioContext();
+    const c = this.ctx;
+    this.out = c.createGain();
+    this.out.gain.value = 0.8;
+    const verb = c.createConvolver();
+    const len = c.sampleRate * 1.6;
+    const ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    verb.buffer = ir;
+    const wet = c.createGain();
+    wet.gain.value = 0.22;
+    this.out.connect(c.destination);
+    this.out.connect(verb).connect(wet).connect(c.destination);
+  },
+  setMuted(m) {
+    this.muted = m;
+    localStorage.setItem('overdub.muted', m ? '1' : '0');
+    $('mute').textContent = m ? '🔇' : '🔊';
   },
   note(x, velocity, { bright = false, gain = 1, octave = 0 } = {}) {
     if (!this.ctx || this.muted) return;
+    const scale = SCALES[state.levelIndex % SCALES.length];
+    const root = ROOTS[state.levelIndex % ROOTS.length];
     const step = Math.floor((1 - x / W) * 10);
-    const semis = PENTA[step % 5] + 12 * (Math.floor(step / 5) + octave);
-    const f = 220 * Math.pow(2, semis / 12) * (bright ? 2 : 1);
+    const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave);
+    const f = root * Math.pow(2, semis / 12) * (bright ? 2 : 1);
     const now = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = bright ? 'triangle' : 'sine';
-    o.frequency.value = f;
-    const v = Math.min(0.25, velocity / 2000) * gain;
-    g.gain.setValueAtTime(v, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 0.8 : 0.35));
-    o.connect(g).connect(this.ctx.destination);
-    o.start(now);
-    o.stop(now + 0.9);
+    const v = Math.min(0.2, velocity / 2500) * gain;
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(v + 0.0001, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 1.1 : 0.5));
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = bright ? 4200 : 2200;
+    for (const [type, mult, amp] of [['sine', 1, 1], ['triangle', 2, 0.25]]) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type;
+      o.frequency.value = f * mult;
+      g.gain.value = amp;
+      o.connect(g).connect(lp);
+      o.start(now);
+      o.stop(now + 1.2);
+    }
+    lp.connect(env).connect(this.out);
   },
 };
+$('mute').onclick = () => {
+  audio.unlock();
+  audio.setMuted(!audio.muted);
+};
+audio.setMuted(audio.muted);
+window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
 const fxCooldown = new Map();
 function fxReady(key, t, gap = 12) {

@@ -39,6 +39,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - The goal flashes bright once it's reached, so touching it and bouncing back out reads as a win; that's the rule for now. A "takes" caption sits by the take dots, and hovering a locked part shows "🔒 locked (take N)".
   - Board picker overlay (opens on first load, ▦ Boards / B, ◀ ▶ in the header): thumbnails, solved tick, best parts and takes (`localStorage` `overdub.best`).
   - Timeline under the board during and after a run: play/pause (P), drag or , . to scrub, markers for ghost arming (rings), ghost hits, seesaw slams, glass, star, portal and goal.
+  - Sound: a scale and root per board, softer sine+triangle plucks through a lowpass, a generated-impulse reverb, and a 🔊/🔇 header button (remembered). Not yet checked by ear.
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
   - Juice (`src/fx.js`): sparks on hits (coloured by marble), a comet tail on the live marble, a ring when a ghost arms, shake and flash when a ghost slams a seesaw or hits you, pink rings on trampoline bounces, goal confetti. Effects have a per-marble cooldown so resting contacts don't spam.
 - Tooling:
@@ -71,7 +72,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Two new boards**: Relay (3-take ghost chain) and Boing (trampoline intro). A seesaw-counterweight board (a resting ghost pins a seesaw, since it has infinite mass) is still in the idea pool.
 - [x] **Portal pair** (new mechanic): level portals, round, same velocity out, two-way. Board: Wormhole. Player-placed portals are a possible follow-up.
 - [x] **Timeline scrubber.** A slider under the board during and after a run to scrub ticks, with markers where a ghost arms and where ghosts hit things.
-- [ ] **Sound pass.** Softer tones, a pitch-snapped scale per board, subtle reverb, a mute toggle in the UI.
+- [x] **Sound pass.** Softer tones, a pitch-snapped scale per board, subtle reverb, a mute toggle in the UI.
 - [ ] **Share link.** Encode the board plus the parts of each take into the URL hash, and load from it.
 - [ ] **Firefox determinism check.** Run `tools/shots.mjs` in Firefox if Playwright has it in the nix store, and compare recording hashes.
 
@@ -157,3 +158,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Portals + Wormhole board. The first layout only solved by luck: the gate was open for 8 ticks while ghost 1 bounced on the plate, so the plate was made tall enough to hold a bouncing ghost. Also fixed live teleporting after the ghost-arming check (a replayed take armed its ghost at the portal).
   - Timeline scrubber with event markers; P pauses.
   - Test that every golden solution survives 10px nudges (catches lucky solutions like the first Wormhole).
+  - Sound pass: per-board scales, reverb, softer tones, mute button.
