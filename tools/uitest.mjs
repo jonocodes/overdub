@@ -2183,6 +2183,49 @@ await test('studio: on phones the LCD keeps its width, clears the board, and tra
   }
 });
 
+await test('chalk: on a landscape phone the status stays off the board and the timeline inside the frame', async (open) => {
+  const { page, errors } = await open(`${board('hold-the-door')}&theme=chalk`, null, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const at = () => page.evaluate(() => {
+    const b = (s) => document.querySelector(s).getBoundingClientRect();
+    return { status: b('#status').bottom, board: b('#board').top, timeline: Math.max(b('#tl-play').bottom, b('#scrub').bottom), floor: innerHeight - parseFloat(getComputedStyle(document.body).getPropertyValue('--rail')) };
+  });
+  const build = await at();
+  expect(build.status <= build.board - 2, `the status runs onto the board's outline (${JSON.stringify(build)})`);
+  expect(build.timeline <= build.floor, `the frame covers the timeline (${JSON.stringify(build)})`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('chalk: the picker clears the ledge, the story keeps its size and both disclosures match', async (open) => {
+  const { page, errors } = await open(`${board('hold-the-door')}&theme=chalk`);
+  const sol = await page.evaluate(() => game.state.level.solution.length);
+  for (let k = 0; k < sol; k++) {
+    await page.evaluate((k) => {
+      game.place(game.state.level.solution[k]);
+      game.run();
+      game.finish();
+    }, k);
+    if (k < sol - 1) await page.evaluate(() => game.keep());
+  }
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('#card .story, #card .story b')].map((e) => getComputedStyle(e).fontSize));
+  expect(sizes.length > 1 && new Set(sizes).size === 1, `the story's ghost names are not story-sized: ${sizes}`);
+  const looks = await page.evaluate(() => ['#how', '#controls-help'].map((s) => {
+    const d = document.querySelector(s);
+    const m = getComputedStyle(d.querySelector('summary'));
+    return [getComputedStyle(d).borderLeftWidth, m.maskImage || m.webkitMaskImage, m.fontSize].join(' ');
+  }));
+  expect(looks[0] === looks[1], `How it works and Controls differ: ${looks.join(' | ')}`);
+  await page.evaluate(() => game.openSelect());
+  await page.waitForTimeout(200);
+  const gap = await page.evaluate(() => {
+    const s = document.getElementById('select');
+    s.scrollTop = s.scrollHeight;
+    const last = [...s.querySelectorAll('.board-card')].at(-1).getBoundingClientRect().bottom;
+    return innerHeight - parseFloat(getComputedStyle(document.body).getPropertyValue('--ledge')) - last;
+  });
+  expect(gap >= 0, `the ledge covers the last row of boards by ${-gap}px`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

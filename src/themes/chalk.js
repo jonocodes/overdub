@@ -509,11 +509,10 @@ function goalNote(lv, obs) {
   return best;
 }
 
-let shown = null;
 /** The slate, a vignette, faint eraser marks and lecture notes, and the goal's note: one cached layer per board. */
 function backdrop(c, lv, thumb) {
-  shown = lv;
-  layer(c, 'ch-backdrop', `chalk|${JSON.stringify([lv.name, lv.spout, lv.goal, lv.walls, lv.plates, lv.fans, lv.seesaws, lv.portals, thumb])}`, (g, s) => {
+  const obs = obstacles(lv);
+  layer(c, 'ch-backdrop', `chalk|${JSON.stringify([lv.name, lv.spout, lv.goal, lv.walls, obs, thumb])}`, (g, s) => {
     g.drawImage(slate(s > 1.05 ? 2 : 1), 0, 0, W, H);
     const r = rng(seedOf(lv.walls.length, lv.goal.x, lv.spout.x));
     g.save();
@@ -536,7 +535,6 @@ function backdrop(c, lv, thumb) {
     g.fillStyle = v;
     g.fillRect(0, 0, W, H);
     if (thumb) return;
-    const obs = obstacles(lv);
     chalkSheet(g, s, (x) => {
       doodles(x, lv, obs);
       const n = goalNote(lv, obs);
@@ -1083,10 +1081,14 @@ function plateTag(c, id, x, y, lit) {
   });
 }
 
+/** Chalk's gate bar and its slanted hand reach further than Space's, so gate labels step clear of it. */
+const gateNudge = { left: [6, 0], right: [-6, 0], center: [0, -3] };
+
 function labels(c, list) {
   for (const l of list) {
+    const [dx, dy] = l.gate ? gateNudge[l.align] : [0, 0];
     if (l.circle) plateTag(c, l.circle, l.x, l.y, l.lit);
-    else text(c, l.text, l.x, l.y, { size: l.size ?? 15, color: l.color.length === 9 ? l.color.slice(0, 7) : l.color, align: l.align || 'left', alpha: l.alpha ?? 1 });
+    else text(c, l.text, l.x + dx, l.y + dy, { size: l.size ?? 15, color: l.color.length === 9 ? l.color.slice(0, 7) : l.color, align: l.align || 'left', alpha: l.alpha ?? 1 });
   }
 }
 

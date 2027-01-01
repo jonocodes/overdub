@@ -1077,7 +1077,7 @@ body.theme-chalk::before {
   border-image: repeating-radial-gradient(ellipse farthest-side at 50% 50%, #8e5d35 0 3px, #7c4e2b 3px 5px, #996a3f 5px 9px, #6d4324 9px 10px, #8a5a33 10px 14px) 14;
   box-shadow: inset 0 0 0 1px rgba(20, 10, 3, 0.7), inset 0 7px 14px -6px rgba(0, 0, 0, 0.7), inset 7px 0 12px -8px rgba(0, 0, 0, 0.5), inset -7px 0 12px -8px rgba(0, 0, 0, 0.5);
 }
-body.theme-chalk :is(h1, #title, aside h2, #how summary, .select-head h2) { -webkit-mask-image: var(--grain); mask-image: var(--grain); }
+body.theme-chalk :is(h1, #title, aside h2, details summary, .select-head h2) { -webkit-mask-image: var(--grain); mask-image: var(--grain); }
 body.theme-chalk h1 { padding-right: 6px; font-family: var(--block); font-weight: 700; letter-spacing: 0.22em; color: var(--chalk); text-shadow: 0 0 6px rgba(243, 241, 231, 0.25); }
 body.theme-chalk h1 small { font-family: var(--hand); font-style: italic; font-weight: 400; letter-spacing: 0.05em; font-size: 13px; color: var(--dim); }
 body.theme-chalk #board-num { font-size: 15px; color: var(--dim); }
@@ -1088,7 +1088,7 @@ body.theme-chalk .take-dot {
   width: 28px; height: 28px; border: 2px solid var(--c); border-radius: 52% 46% 55% 47% / 48% 55% 45% 52%;
   font-family: var(--block); font-size: 12px; font-weight: 700; color: var(--c);
 }
-body.theme-chalk .take-dot.done { color: #1d2f28; background: repeating-linear-gradient(-50deg, var(--c) 0 2px, color-mix(in srgb, var(--c) 45%, transparent) 2px 4px); }
+body.theme-chalk .take-dot.done { color: #1d2f28; background: radial-gradient(circle closest-side, var(--c) 72%, transparent 76%), repeating-linear-gradient(-50deg, var(--c) 0 2px, color-mix(in srgb, var(--c) 45%, transparent) 2px 4px); }
 body.theme-chalk .take-dot.now { color: var(--chalk); border-color: var(--chalk); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(243, 241, 231, 0.6); }
 body.theme-chalk canvas#board { border-radius: 3px; background: #2a433a; box-shadow: 0 0 0 2px rgba(243, 241, 231, 0.32), 0 0 0 4px rgba(20, 34, 28, 0.6), 0 8px 24px rgba(0, 0, 0, 0.35); }
 body.theme-chalk button { font-family: var(--hand); font-size: 15px; background: var(--btn-bg); border: 2px solid var(--btn-border); border-radius: var(--btn-radius); text-shadow: 0 0 4px rgba(243, 241, 231, 0.25); }
@@ -1108,7 +1108,7 @@ body.theme-chalk #tray button { border-color: rgba(243, 241, 231, 0.5); backgrou
 body.theme-chalk #tray button > span:last-child { font-style: italic; padding: 0 8px; border: 1.5px solid rgba(243, 241, 231, 0.45); border-radius: 50% 45% 50% 40% / 60% 50% 55% 45%; }
 body.theme-chalk #tray .icon { width: 72px; height: 22px; }
 body.theme-chalk details { font-size: 14px; }
-body.theme-chalk #how { background: none; border: 0; border-left: 2px solid rgba(243, 241, 231, 0.22); border-radius: 0; padding: 4px 4px 4px 12px; font-size: 15px; }
+body.theme-chalk :is(#how, #controls-help) { background: none; border: 0; border-left: 2px solid rgba(243, 241, 231, 0.22); border-radius: 0; padding: 4px 4px 4px 12px; font-size: 15px; }
 body.theme-chalk #how summary, body.theme-chalk details summary { font-family: var(--hand); font-size: 19px; font-weight: 700; font-style: italic; text-transform: none; letter-spacing: 0.01em; color: var(--chalk); text-decoration: underline 1.5px rgba(243, 241, 231, 0.6); text-underline-offset: 5px; }
 body.theme-chalk #how ol { font-size: 15px; }
 body.theme-chalk #how b.goal { color: var(--board-goal); }
@@ -1127,7 +1127,7 @@ body.theme-chalk :is(#card, #tip, #handles, #theme-menu, #toast) {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 20px rgba(0, 0, 0, 0.3);
 }
 body.theme-chalk #card-text { font-size: 17px; }
-body.theme-chalk #card-text b { font-size: 22px; }
+body.theme-chalk #card-text > b { font-size: 22px; }
 body.theme-chalk #card .stars { text-shadow: 0 0 10px rgba(246, 211, 109, 0.4); }
 body.theme-chalk #card .story { font-size: 14px; }
 body.theme-chalk #tip { font-size: 15px; }
@@ -1153,7 +1153,7 @@ body.theme-chalk #select-stats .stat { background: rgba(31, 50, 43, 0.8); border
 body.theme-chalk .board-card { background: var(--dust), rgba(31, 50, 43, 0.92); border: 2px solid rgba(243, 241, 231, 0.35); border-radius: var(--radius-lg); font-size: 15px; }
 body.theme-chalk .board-card img { border-radius: 2px; box-shadow: 0 0 0 1.5px rgba(243, 241, 231, 0.3); }
 body.theme-chalk .board-card.current { border-color: var(--chalk); box-shadow: 0 0 12px rgba(243, 241, 231, 0.25); }
-body.theme-chalk .board-card .name { font-weight: 700; }
+body.theme-chalk .board-card .name { font-weight: 700; padding-right: 0.25em; }
 body.theme-chalk .board-card .meta { font-size: 13px; }
 body.theme-chalk .board-card .diff, body.theme-chalk .board-card .new-piece { font-family: var(--hand); background: rgba(20, 34, 28, 0.85); }
 body.theme-chalk .board-card .new-piece { font-size: 12px; font-style: italic; }
@@ -1190,6 +1190,7 @@ body.theme-chalk :is(.ed-head button, #ed-boards button, .stepper button, #ed-in
   body.theme-chalk main { padding: 0 34px 14px; gap: 22px; }
   body.theme-chalk canvas#board { height: min(600px, calc(100vh - 226px)); }
   body.theme-chalk #looper { width: 64px; height: 64px; }
+  body.theme-chalk #select { padding-bottom: calc(var(--ledge) + 20px); }
 }
 
 /* Phones and tablets: a thin frame and no ledge. */
@@ -1212,7 +1213,9 @@ body.theme-chalk :is(.ed-head button, #ed-boards button, .stepper button, #ed-in
   body.theme-chalk #tray .icon { width: 48px; height: 17px; }
 }
 @media (max-height: 540px) and (max-width: 1000px) and (orientation: landscape) {
-  body.theme-chalk { padding-top: 14px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); --board-h: calc(100dvh - 100px); }
+  body.theme-chalk { padding-top: 14px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); --board-h: calc(100dvh - 110px); }
+  body.theme-chalk #hud { height: 46px; }
+  body.theme-chalk #status { font-size: 12px; line-height: 1.15; }
   body.theme-chalk #take-actions { background: rgba(34, 54, 47, 0.94); }
   body.theme-chalk #take-actions #run { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 5px), rgba(243, 241, 231, 0.88); }
   body.theme-chalk #card { background: var(--dust), #1f322b; }
