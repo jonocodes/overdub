@@ -149,7 +149,7 @@ details ul { padding-left: 18px; }
 .m.ghost-on { background: #ff7ad966; border: 2px solid #ff7ad9; }
 
 #handles {
-  position: absolute;
+  position: absolute; z-index: 5;
   transform: translate(-50%, -100%);
   display: flex;
   gap: 4px;
@@ -248,7 +248,7 @@ canvas#board.enter { animation: enter 0.35s ease-out; }
 #editor { display: none; }
 body.editing #editor { display: block; }
 body.editing aside > :not(#editor) { display: none; }
-body.editing #prev-btn, body.editing #next-btn, body.editing #timeline, body.editing #handles, body.editing #tip { visibility: hidden; }
+body.editing #prev-btn, body.editing #next-btn, body.editing #timeline, body.editing #handles, body.editing #tip, body.editing #looper { visibility: hidden; }
 body.picking.editing aside { display: none; }
 #editor h2 { margin: 12px 0 6px; }
 .ed-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }

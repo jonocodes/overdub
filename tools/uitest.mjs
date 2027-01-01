@@ -268,6 +268,21 @@ await test('a link to an unknown board says so in the picker', async (open) => {
   expect((await page.locator('#select-progress').textContent()).includes("doesn't have"), 'no explanation');
 });
 
+await test('picker thumbnails are small JPEGs, one machine thumbnail per board', async (open) => {
+  const { page } = await open('');
+  await page.waitForFunction(() => !document.getElementById('select').hidden);
+  const st = await page.evaluate(() => {
+    const srcs = [...document.querySelectorAll('#select-grid img')].map((i) => i.src);
+    return { jpeg: srcs.every((s) => s.startsWith('data:image/jpeg')), mb: srcs.reduce((n, s) => n + s.length, 0) / 1e6 };
+  });
+  expect(st.jpeg && st.mb < 3, JSON.stringify(st));
+});
+
+await test('the looper hides in the editor', async (open) => {
+  const { page } = await open('#edit');
+  expect((await page.evaluate(() => getComputedStyle(document.getElementById('looper')).visibility)) === 'hidden', 'looper still shown');
+});
+
 await test('typing in the share box does not trigger shortcuts', async (open) => {
   const { page } = await open(board('hold-the-door'));
   await playGolden(page);

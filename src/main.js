@@ -3099,22 +3099,30 @@ $('share').onclick = () => !state.demo && showShare();
 // ---------- board select ----------
 
 const thumbs = new Map();
+const THUMB_SCALE = 0.6;
+
+function thumbCanvas() {
+  const c = document.createElement('canvas');
+  c.width = W * THUMB_SCALE;
+  c.height = H * THUMB_SCALE;
+  const g = c.getContext('2d');
+  g.scale(THUMB_SCALE, THUMB_SCALE);
+  g.fillStyle = '#0a0d1c';
+  g.fillRect(0, 0, W, H);
+  return [c, g];
+}
+
 const thumbnail = (i) => thumbnailOf(LEVELS[i], i);
 
 function thumbnailOf(level, key) {
   if (thumbs.has(key)) return thumbs.get(key);
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
-  g.fillStyle = '#0a0d1c';
-  g.fillRect(0, 0, W, H);
+  const [c, g] = thumbCanvas();
   const { level: saved, committed } = state;
   state.level = level;
   state.committed = [];
   drawBase(g, null, true);
   Object.assign(state, { level: saved, committed });
-  const url = c.toDataURL();
+  const url = c.toDataURL('image/jpeg', 0.88);
   thumbs.set(key, url);
   return url;
 }
@@ -3129,6 +3137,7 @@ function machineRecs(level, machine) {
       recs = runAll(level, machine);
     } catch {}
     recCache.set(key, recs?.at(-1)?.success ? recs : null);
+    if (recCache.size > 60) recCache.delete(recCache.keys().next().value);
   }
   return recCache.get(key);
 }
@@ -3189,16 +3198,12 @@ function playCard(card, level, machine) {
 /** A solved board's card shows the player's own last winning machine: its parts and every take's path. */
 function machineThumbnail(i, machine) {
   const level = LEVELS[i];
-  const key = `machine:${level.id}:${JSON.stringify(machine)}`;
-  if (thumbs.has(key)) return thumbs.get(key);
+  const key = `machine:${level.id}`;
+  const sig = JSON.stringify(machine);
+  if (thumbs.get(key)?.sig === sig) return thumbs.get(key).url;
   const recs = machineRecs(level, machine);
   if (!recs) return null;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
-  g.fillStyle = '#0a0d1c';
-  g.fillRect(0, 0, W, H);
+  const [c, g] = thumbCanvas();
   const { level: saved, committed } = state;
   state.level = level;
   state.committed = [];
@@ -3227,8 +3232,8 @@ function machineThumbnail(i, machine) {
   });
   g.globalAlpha = 1;
   g.shadowBlur = 0;
-  const url = c.toDataURL();
-  thumbs.set(key, url);
+  const url = c.toDataURL('image/jpeg', 0.88);
+  thumbs.set(key, { sig, url });
   return url;
 }
 
