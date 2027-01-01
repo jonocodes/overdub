@@ -495,6 +495,11 @@ function segsNear(a, b, gap) {
   return false;
 }
 
+function segsCross(a, b) {
+  const side = (px, py, s) => Math.sign((s.bx - s.ax) * (py - s.ay) - (s.by - s.ay) * (px - s.ax));
+  return side(a.ax, a.ay, b) * side(a.bx, a.by, b) < 0 && side(b.ax, b.ay, a) * side(b.bx, b.by, a) < 0;
+}
+
 /** Every pose a seesaw can swing through, sampled. */
 function seesawSweep(p) {
   const s = makeSeesaw(p, 0, '');
@@ -523,6 +528,7 @@ export function placementProblem(level, part, others = []) {
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));
   if (isSeesaw(part) && mine.some((m) => blockers.some((b) => segsNear(m, b, PLANK_H + WALL_H)))) return 'a seesaw needs room to swing';
+  if (!isSeesaw(part) && fixed.some((f) => segsCross(s, f))) return 'it would cut through a wall';
   const swings = others.filter(isSeesaw).flatMap(seesawSweep).concat((level.seesaws || []).flatMap(seesawSweep));
   if (mine.some((m) => swings.some((w) => segsNear(m, w, 2 * PLANK_H)))) return "in a seesaw's swing";
   return null;

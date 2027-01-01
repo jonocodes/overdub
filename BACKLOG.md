@@ -95,7 +95,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **9 UI bugs** (bug hunter): watching or loading a share link saved a solve; leaving mid-encore lost the solve; a share link with an early winning take mixed takes and froze the render loop; `?level=abc` and corrupt localStorage broke startup; Enter/Space hit focused buttons and the share input; Esc/B during an encore; replay left the header stale; huge share angles. All covered by `tools/uitest.mjs`.
 - [x] **Result card**: it sits bottom-centre over the goal on 8 boards and its 5 buttons wrap to 2–3 lines. Move it off the action, stop wrapping, drop Share from it (the sidebar has it).
 - [x] **Say why**: a miss card gives no reason (no parts placed / fell off / stopped at a shut gate / glass n of N); "Take recorded." on 1-take boards; keeping a take that ended off plate A gives no warning; rejected drops silently go back to the tray; no-build zones are unlabeled.
-- [ ] **Parts crossing fixed walls** are accepted (validPlacement only checks seesaws). Block it, then re-run `just audit` and the tests, since goldens and counts may move.
+- [x] **Parts crossing fixed walls** are accepted (validPlacement only checks seesaws). Block it, then re-run `just audit` and the tests, since goldens and counts may move.
 - [x] **Text diet**: hints of 4–5 lines; HOW IT WORKS always open and repeating the hint; Catapult/Wormhole don't say "take 1 needs no parts".
 - [x] **Picker**: the attract loop is invisible under the dim and blur; the second row is cut off at 720px; unsolved boards' dim ★★★ read as earned.
 - [ ] **Board set**: Playground repeats Hold the Door; Third Time Lucky reuses Knock Twice's geometry; Relay reuses Billiards; Pinball's par star is free (par 2, golden uses 1). The level reviewer is proposing replacements.
@@ -208,3 +208,5 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Text diet: every hint ≤ ~110 chars; Catapult/Wormhole say take 1 needs no parts; HOW IT WORKS starts closed once Hold the Door is solved.
   - Picker: compact 6-column grid, vignette instead of blur, game chrome hidden and the attract board centred behind it; no stars on unsolved boards.
   - Loop-pedal layers: per-take voices (`VOICES` in main.js), stereo pan by x, ghosts louder and include bounces/bumps, master limiter. Not quantised (it would lag the visuals). Unverified by ear; checked by uitest (3 voices heard on Relay) and an offline render for levels.
+  - Loop-pedal layers, Scaffolding + Vanishing Bridge (board 4: take 2 364 solutions, cheese 0), parts may not cut through walls (Relay's take-3 golden moved to plank 130,300,0).
+  - Audit after the wall rule: first-take 555, boing 193, hold-the-door 181/2420, catapult 81, billiards 58, uphill 62, pinball 7, knock-twice 697/198, third-time 72, wormhole 531, relay 58/278, playground 337/974; every cheese line still 0.

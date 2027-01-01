@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
-import { runAll, runTake, hashRecording, validPlacement } from '../src/sim.js';
+import { runAll, runTake, hashRecording, validPlacement, placementProblem } from '../src/sim.js';
 
 for (const level of LEVELS) {
   test(`${level.id}: golden solution solves on its last take only`, () => {
@@ -66,6 +66,13 @@ test('scaffolding is solid in take 1 only, and ghost 1 still rolls across it', (
   assert.equal(take1.platesDown[take1.ticks - 1], 'A');
   assert.ok(take2.frames[2 * 150 + 1] > take1.frames[2 * 150 + 1] + 40, 'the live marble falls through the missing bridge');
   assert.equal(take2.platesDown[take2.ticks - 1], 'A', 'ghost 1 still ends on plate A');
+});
+
+test('parts may not cut through walls, but may touch them', () => {
+  const level = { walls: [[400, 100, 400, 500]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 } };
+  assert.equal(placementProblem(level, { type: 'plank', x: 400, y: 300, angle: 0 }), 'it would cut through a wall');
+  assert.equal(validPlacement(level, { type: 'plank', x: 350, y: 300, angle: 0 }), true);
+  assert.equal(validPlacement(level, { type: 'plank', x: 450, y: 300, angle: 30 }), true);
 });
 
 test('a ghost resting on a pivot cannot jam the seesaw or produce NaN', () => {

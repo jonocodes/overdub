@@ -332,7 +332,7 @@ export const LEVELS = [
     par: 2,
     star: { x: 180, y: 160 },
     starSolution: [[], [{ type: 'plank', x: 290, y: 120, angle: 135 }], [{ type: 'plank', x: 220, y: 180, angle: 15 }]],
-    solution: [[], [{ type: 'plank', x: 290, y: 120, angle: 135 }], [{ type: 'plank', x: 210, y: 380, angle: 150 }]],
+    solution: [[], [{ type: 'plank', x: 290, y: 120, angle: 135 }], [{ type: 'plank', x: 130, y: 300, angle: 0 }]],
     notes: [
       'no parts. The marble takes the long way: down the ramps, off the kicker and along the floor. Slow, but it makes ghost 1.',
       'a shortcut plank drops you into the dip early. Ghost 1 arrives at full speed and knocks you up into plate A\'s cup.',

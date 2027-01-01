@@ -35,7 +35,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Parts
 
-- **Plank / long plank:** fixed segments. Rotate them in 15° steps.
+- **Plank / long plank:** fixed segments. Rotate them in 15° steps. No part may cut through a board wall, though it may touch one.
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
 - **Conveyor:** a belt that drags whatever touches it towards its arrow end. Rotating it 180° (or ⇄) reverses it. It's the only part that can lift a marble above where it started. Boards can also have fixed belts (`belts` in board data).
 - **Bumper:** a round pad that kicks the marble straight away from it at 600 px/s or more, so like the conveyor it can lift a marble above its start.
