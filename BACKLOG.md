@@ -171,6 +171,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - **Potholes, shelved** (2027-01-01): each take's marble drops into a one-marble hole and its ghost fills it for the next take. Problem: a plank near the spout gives the marble enough speed to skip the holes, so one take solves it (73 solutions even with building limited to a small zone by the spout). It needs holes that catch a marble whatever its speed, for example fed from above by a chute.
 - Audit after the trig change: billiards take 2 137 → 99, relay take 2 137 → 99, everything else within a few solutions.
 
+### Level design dead ends (from the 2027-01-01 level review)
+
+- A ghost knock can't lift the live marble above its start: rolling friction leaves the ghost at ~520 px/s after a long ramp, so knocks peak around y≈390 when a goal needs y<190. Only seesaw slams (or bumpers, fans, conveyors) add enough energy.
+- Two-way portals on a rolling path: a marble rolling back re-enters the exit ring. Put exit rings where nothing can roll back into them.
+- Counterweight (a resting ghost pins a seesaw): one-take cheese beat the intended take 2 on all 9 layouts tried. Shelved unless seesaws get heavier.
+- A plate rectangle touching its gate lets one marble open the gate just by passing through the plate. Keep doors 30px+ clear of the plate.
+- Plates only need a marble passing over them (Trapdoor and Echo of an Echo rely on this).
+
 ## Session log
 
 - **2026-12-31:**
@@ -213,4 +221,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Pinball par 1; star at (380,240) needs the higher bumper spot (190,390/400).
   - Fans powered by plates + Updraft board (take 1 -> A 168, take 2 177, cheese 0). `later` walls (arrive in take 2) are a cheap follow-up to scaffolding if a board wants them.
   - Board set (18 boards): new Through the Floor, Trapdoor, Chord, Echo of an Echo (finale); Third Time Lucky relaid out; Wormhole reworked so take 1 needs a part and the portal decides both takes; Playground is the closing sandbox. Order: first-take, hold-the-door, vanishing-bridge, through-the-floor, trapdoor, catapult, billiards, boing, uphill, pinball, updraft, knock-twice, third-time, wormhole, chord, relay, echo-of-an-echo, playground.
-  - Audit (key steps): through-the-floor 155/93, trapdoor 214, third-time 88, wormhole 332/420, chord 120/60/436, echo-of-an-echo 371; all cheese 0. Designer's failed ideas (energy-lock knocks, counterweight, rolling two-way portals, plates touching gates) are in the review journal wf_d9198c5e-3e4.
+  - Audit (key steps): through-the-floor 155/93, trapdoor 214, third-time 88, wormhole 332/420, chord 120/60/436, echo-of-an-echo 371; all cheese 0. Designer's failed ideas are under Findings.
