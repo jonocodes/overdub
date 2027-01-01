@@ -505,15 +505,15 @@ function segsNear(a, b, gap) {
   return false;
 }
 
-function segsCross(a, b) {
+export function segsCross(a, b) {
   const side = (px, py, s) => Math.sign((s.bx - s.ax) * (py - s.ay) - (s.by - s.ay) * (px - s.ax));
   return side(a.ax, a.ay, b) * side(a.bx, a.by, b) < 0 && side(b.ax, b.ay, a) * side(b.bx, b.by, a) < 0;
 }
 
-/** Every pose a seesaw can swing through, sampled. */
-function seesawSweep(p) {
+/** Every pose a seesaw can swing through, sampled `2 * n + 1` times. */
+export function seesawSweep(p, n = 2) {
   const s = makeSeesaw(p, 0, '');
-  return [-1, -0.5, 0, 0.5, 1].map((f) => seesawSegment(s, s.a0 + f * SEESAW_TILT));
+  return Array.from({ length: 2 * n + 1 }, (_, k) => seesawSegment(s, s.a0 + (k / n - 1) * SEESAW_TILT));
 }
 
 /**

@@ -223,6 +223,11 @@ body.picking.editing aside { display: none; }
 #ed-inspect[hidden] { display: none; }
 #ed-inspect button { font-size: 12px; padding: 2px 8px; }
 .ed-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); }
+.ed-chips .ed-label { min-width: 56px; }
+#ed-inspect .stepper output { min-width: 50px; }
+.ed-note { color: var(--dim); line-height: 1.35; }
+.ed-note.warn { color: #ffd166; }
+.ed-note.bad { color: #ff7a95; }
 .ed-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
 .ed-row small { color: var(--dim); }
 #ed-tray { display: flex; flex-direction: column; gap: 1px; }

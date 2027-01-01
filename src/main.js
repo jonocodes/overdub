@@ -2051,11 +2051,13 @@ $('next-btn').onclick = () => state.levelIndex < LEVELS.length - 1 && loadLevel(
 
 // ---------- editor ----------
 
+/** Draws `level` as it stands before the first take, so scaffolding shows solid. */
 function drawLevel(c, level) {
-  const saved = state.level;
+  const { level: saved, committed } = state;
   state.level = level;
+  state.committed = [];
   drawBase(c, null);
-  state.level = saved;
+  Object.assign(state, { level: saved, committed });
 }
 
 function halt() {

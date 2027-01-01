@@ -1,8 +1,14 @@
 // Player-made boards: the editor's draft format, its level conversion, and the
 // #custom/ share-link codec. No DOM, so the tests import it too.
-import { PART_TYPES, W, H, R, runAll, validPlacement } from './sim.js';
+import { PART_TYPES, W, H, R, PLANK_H, runAll, validPlacement, wallSegment, beltSegment, partSegment, seesawSweep, segsCross, segDistance } from './sim.js';
 
-export const LIMITS = { walls: 60, plates: 6, gates: 6, glass: 6, portals: 2, noBuild: 6, name: 40, tray: 5, takes: 3, par: 30, need: 4, link: 6000 };
+export const LIMITS = { walls: 60, scaffold: 20, plates: 6, gates: 6, glass: 6, portals: 2, noBuild: 6, fans: 4, belts: 6, seesaws: 4, name: 40, tray: 5, takes: 3, par: 30, need: 4, link: 6000 };
+export const FAN_PUSH = [900, 1800, 2700];
+export const BELT_SPEEDS = [100, 200, 360];
+export const ARM = { min: 45, max: 220 };
+/** A fan's or gate's `plate`: an index, ALL plates, or (fans only) NONE, i.e. always on. */
+export const ALL = -1;
+export const NONE = -2;
 export const TYPE_ORDER = Object.keys(PART_TYPES);
 const CODES = { plank: 'p', long: 'l', seesaw: 's', trampoline: 't', conveyor: 'c', bumper: 'b' };
 const TYPES = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k]));
@@ -30,6 +36,10 @@ export function starterDraft() {
     portals: [],
     star: { x: 400, y: 300 },
     noBuild: [],
+    scaffold: [],
+    fans: [],
+    belts: [],
+    seesaws: [],
     solution: null,
   };
 }
@@ -39,6 +49,7 @@ export function starterDraft() {
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null);
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const snap = (v) => Math.round(v / GRID) * GRID;
+const angle15 = (a) => (((Math.round(a / 15) * 15) % 360) + 360) % 360;
 
 export function cleanName(v) {
   const s = String(typeof v === 'string' ? v : '')
@@ -87,7 +98,23 @@ function parts(v, max) {
       angle: num(p.angle, -1e6, 1e6),
     })
     .filter((p) => p && p.type && p.x != null && p.y != null && p.angle != null)
-    .map((p) => ({ type: p.type, x: snap(p.x), y: snap(p.y), angle: (((Math.round(p.angle / 15) * 15) % 360) + 360) % 360 }));
+    .map((p) => ({ type: p.type, x: snap(p.x), y: snap(p.y), angle: angle15(p.angle) }));
+}
+
+function fan(v, plates) {
+  const r = rect(v);
+  if (!r) return null;
+  const push = Array.isArray(v.push) ? [0, 1].map((i) => num(v.push[i], -FAN_PUSH.at(-1), FAN_PUSH.at(-1)) ?? 0) : [];
+  return { ...r, push: push[0] || push[1] ? push : [0, -FAN_PUSH[1]], plate: num(v.plate, NONE, plates - 1) ?? ALL };
+}
+
+function seesaw(v) {
+  if (!v || typeof v !== 'object') return null;
+  const x = num(v.x, 0, W);
+  const y = num(v.y, 0, H);
+  if (x == null || y == null) return null;
+  const arm = (a, d) => Math.round((num(a, ARM.min, ARM.max) ?? d) / 5) * 5;
+  return { x, y, angle: angle15(num(v.angle, -1e6, 1e6) ?? 0), left: arm(v.left, PART_TYPES.seesaw.left), right: arm(v.right, PART_TYPES.seesaw.right) };
 }
 
 /** A clean, bounded draft from anything (storage, a link), or null if it isn't a board at all. */
@@ -113,7 +140,7 @@ export function sanitizeDraft(v) {
     walls: list(v.walls, LIMITS.walls).map(seg).filter(Boolean),
     plates,
     gates: list(v.gates, LIMITS.gates)
-      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, -1, plates.length - 1) ?? -1 })
+      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, ALL, plates.length - 1) ?? ALL })
       .filter((g) => g && g.wall),
     glass: list(v.glass, LIMITS.glass)
       .map((g) => g && { wall: seg(g.wall), need: num(g.need, 2, LIMITS.need) ?? 2 })
@@ -123,6 +150,12 @@ export function sanitizeDraft(v) {
       .filter((p) => p && p.a && p.b),
     star: point(v.star),
     noBuild: list(v.noBuild, LIMITS.noBuild).map(rect).filter(Boolean),
+    scaffold: list(v.scaffold, LIMITS.scaffold).map(seg).filter(Boolean),
+    fans: list(v.fans, LIMITS.fans).map((f) => fan(f, plates.length)).filter(Boolean),
+    belts: list(v.belts, LIMITS.belts)
+      .map((b) => b && { wall: seg(b.wall), speed: num(b.speed, BELT_SPEEDS[0] / 2, BELT_SPEEDS.at(-1) * 2) ?? BELT_SPEEDS[1] })
+      .filter((b) => b && b.wall),
+    seesaws: list(v.seesaws, LIMITS.seesaws).map(seesaw).filter(Boolean),
     solution: null,
   };
   if (Array.isArray(v.solution) && v.solution.length) {
@@ -141,6 +174,7 @@ export const autoPar = (d) => (d.solution ? d.solution.flat().length : trayTotal
 
 export function toLevel(d, { hint = '' } = {}) {
   const ids = d.plates.map((_, i) => plateId(i));
+  const needs = (plate) => (plate === NONE ? [] : plate >= 0 && plate < ids.length ? [ids[plate]] : ids);
   return {
     id: 'custom',
     name: cleanName(d.name) || 'Untitled board',
@@ -148,8 +182,12 @@ export function toLevel(d, { hint = '' } = {}) {
     takes: d.takes,
     spout: { ...d.spout },
     walls: d.walls.map((w) => [...w]),
+    scaffold: d.scaffold.map((w) => [...w]),
+    belts: d.belts.map((b) => ({ wall: [...b.wall], speed: b.speed })),
+    seesaws: d.seesaws.map((s) => ({ ...s })),
+    fans: d.fans.map(({ x, y, w, h, push, plate }) => ({ x, y, w, h, push: [...push], when: needs(plate) })),
     plates: d.plates.map((p, i) => ({ id: ids[i], ...p })),
-    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: g.plate >= 0 && g.plate < ids.length ? [ids[g.plate]] : ids })),
+    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate) })),
     tallies: d.glass.map((g) => ({ wall: [...g.wall], need: g.need })),
     portals: d.portals.map((p) => ({ a: [...p.a], b: [...p.b] })),
     noBuild: d.noBuild.map((z) => ({ ...z })),
@@ -160,6 +198,33 @@ export function toLevel(d, { hint = '' } = {}) {
     solution: d.solution ? d.solution.map((t) => t.map((p) => ({ ...p }))) : [],
     notes: [],
   };
+}
+
+/** The rest pose of a board seesaw, for hit tests. */
+export const seesawRest = (p) => partSegment({ ...p, type: 'seesaw' });
+
+const solids = (level) =>
+  level.walls.concat(level.scaffold || [], (level.gates || []).map((g) => g.wall), (level.tallies || []).map((g) => g.wall)).map(wallSegment).concat((level.belts || []).map(beltSegment));
+
+/** Why a board seesaw can't stand where it is, or null. */
+export function seesawProblem(level, p, others = []) {
+  const sweep = seesawSweep(p, 5);
+  if (sweep.some((s) => Math.min(s.ax, s.bx) < 0 || Math.max(s.ax, s.bx) > W || Math.min(s.ay, s.by) < 0 || Math.max(s.ay, s.by) > H)) return 'its swing leaves the board';
+  if (sweep.some((s) => segDistance(level.spout.x, level.spout.y, s) < R + PLANK_H)) return 'it swings into the spout';
+  const rest = seesawRest(p);
+  if (solids(level).some((f) => segsCross(rest, f))) return 'it cuts through a wall';
+  const swings = others.flatMap((o) => seesawSweep(o, 5));
+  if (sweep.some((m) => swings.some((o) => segsCross(m, o)))) return 'it swings into another seesaw';
+  return null;
+}
+
+/**
+ * Whether a board seesaw's swing passes through a wall, which can carry a marble riding the
+ * arm through it. Only a warning: Catapult's long arm clips its chimney on purpose.
+ */
+export function seesawClips(level, p) {
+  const walls = solids(level);
+  return seesawSweep(p, 5).some((m) => walls.some((f) => segsCross(m, f)));
 }
 
 /** Whether `solution` is legal on `level` (tray, placement) and its last take reaches the goal. */
@@ -218,6 +283,10 @@ function toCompact(d) {
   if (d.portals.length) c.po = flat(d.portals.map((p) => [...p.a, ...p.b]));
   if (d.star) c.st = [d.star.x, d.star.y];
   if (d.noBuild.length) c.nb = flat(d.noBuild.map((z) => [z.x, z.y, z.w, z.h]));
+  if (d.scaffold.length) c.sc = flat(d.scaffold);
+  if (d.fans.length) c.fa = flat(d.fans.map((f) => [f.x, f.y, f.w, f.h, ...f.push, f.plate]));
+  if (d.belts.length) c.be = flat(d.belts.map((b) => [...b.wall, b.speed]));
+  if (d.seesaws.length) c.ss = flat(d.seesaws.map((s) => [s.x, s.y, s.angle, s.left, s.right]));
   if (d.solution) c.so = encodeTakes(d.solution);
   return c;
 }
@@ -240,6 +309,10 @@ function fromCompact(c) {
     portals: chunk(c.po, 4).map((p) => ({ a: p.slice(0, 2), b: p.slice(2) })),
     star: Array.isArray(c.st) ? { x: c.st[0], y: c.st[1] } : null,
     noBuild: chunk(c.nb, 4).map(xywh),
+    scaffold: chunk(c.sc, 4),
+    fans: chunk(c.fa, 7).map(([x, y, w, h, ax, ay, plate]) => ({ x, y, w, h, push: [ax, ay], plate })),
+    belts: chunk(c.be, 5).map((b) => ({ wall: b.slice(0, 4), speed: b[4] })),
+    seesaws: chunk(c.ss, 5).map(([x, y, angle, left, right]) => ({ x, y, angle, left, right })),
     solution: typeof c.so === 'string' ? decodeTakes(c.so.slice(0, 2000)) : null,
   });
 }
@@ -260,7 +333,12 @@ export function decodeBoard(code) {
     if (typeof code !== 'string' || !code || code.length > LIMITS.link || /[^A-Za-z0-9_-]/.test(code)) return null;
     const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
     const json = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
-    return fromCompact(JSON.parse(json));
+    const d = fromCompact(JSON.parse(json));
+    if (d) {
+      const lv = toLevel(d);
+      d.seesaws = d.seesaws.reduce((kept, p) => (seesawProblem(lv, p, kept) ? kept : [...kept, p]), []);
+    }
+    return d;
   } catch {
     return null;
   }

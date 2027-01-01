@@ -24,12 +24,13 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Making boards
 
-**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, goal, spout, plates, gates, glass, portals, star, no-parts zones), the rules (takes and par) and the parts tray. The draft is saved in `localStorage` (`overdub.draft`) as you go, and Ctrl+Z undoes. While the editor is open the URL is `#edit`, so a reload comes back to it.
+**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, scaffolding, goal, spout, star, plates, gates, glass, fans, belts, seesaws, portals, no-parts zones), the rules (takes and par) and the parts tray. The draft is saved in `localStorage` (`overdub.draft`) as you go, and Ctrl+Z undoes. While the editor is open the URL is `#edit`, so a reload comes back to it.
 
 - **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
 - **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again (renaming and par don't, since they can't make it unsolvable). Par left on auto is your solution's part count, or the tray size before you solve it. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor, asking first if that would replace a board you've built.
-- Scaffolding, fans, belts and fixed seesaws aren't in the palette yet; the draft format would need them first.
-- Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A solution that doesn't fit the tray or doesn't reach the goal in the sim is dropped. A link that won't decode falls back to the picker with a notice.
+- Selecting a piece opens its settings under the palette: which plate a gate or fan needs (a fan can also run always), a fan's direction and strength, a belt's speed and direction, a seesaw's arm lengths and angle.
+- A board seesaw may rest against a wall but not cut through one. Its swing is shaded red while it can't stand where it is, and ▶ Test won't start until it has room. Amber means the swing passes through a wall, which Catapult does on purpose, so it's only a warning.
+- Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A seesaw that can't stand where it is gets dropped, and so does a solution that doesn't fit the tray or doesn't reach the goal in the sim. A link that won't decode falls back to the picker with a notice.
 
 ## The ghost rules
 
@@ -78,7 +79,7 @@ Collisions play notes from a per-board scale, pitched by x and panned left to ri
 | `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
-| `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
+| `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
 | `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating and malicious `#custom/` links. `just check` runs it. |
 
 ## Designing a board

@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
-import { runAll, W, H } from '../src/sim.js';
-import { starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, encodeTakes, decodeTakes, LIMITS } from '../src/custom.js';
+import { runAll, hashRecording, W, H } from '../src/sim.js';
+import { starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, encodeTakes, decodeTakes, seesawProblem, seesawClips, LIMITS, ALL, NONE, ARM, FAN_PUSH } from '../src/custom.js';
 
-/** A built-in board as an editor draft, for boards made only of editor pieces. */
+/** A built-in board as an editor draft. */
 function asDraft(lv) {
   const plates = lv.plates || [];
+  const plate = (when) => (!when.length ? NONE : when.length === 1 && plates.length > 1 ? plates.findIndex((p) => p.id === when[0]) : ALL);
   return {
     name: lv.name,
     takes: lv.takes,
@@ -16,27 +17,91 @@ function asDraft(lv) {
     goal: lv.goal,
     walls: lv.walls,
     plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })),
-    gates: (lv.gates || []).map((g) => ({ wall: g.wall, plate: g.opensWhen.length === 1 && plates.length > 1 ? plates.findIndex((p) => p.id === g.opensWhen[0]) : -1 })),
+    gates: (lv.gates || []).map((g) => ({ wall: g.wall, plate: plate(g.opensWhen) })),
     glass: (lv.tallies || []).map((t) => ({ wall: t.wall, need: t.need })),
     portals: lv.portals || [],
     star: lv.star,
     noBuild: lv.noBuild || [],
+    scaffold: lv.scaffold || [],
+    fans: (lv.fans || []).map(({ x, y, w, h, push, when }) => ({ x, y, w, h, push, plate: plate(when) })),
+    belts: lv.belts || [],
+    seesaws: lv.seesaws || [],
     solution: lv.solution,
   };
 }
 
-const editable = LEVELS.filter((lv) => !lv.belts && !lv.seesaws && !lv.scaffold && !lv.fans);
-
-test('editable built-in boards survive draft -> link -> level and still solve', () => {
-  assert.ok(editable.length >= 6);
-  for (const lv of editable) {
+test('every built-in board survives draft -> link -> level and replays bit for bit', () => {
+  for (const lv of LEVELS) {
     const d = decodeBoard(encodeBoard(sanitizeDraft(asDraft(lv))));
     assert.ok(d, lv.id);
     const level = toLevel(d);
+    for (const key of ['scaffold', 'belts', 'seesaws']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
+    assert.deepEqual(level.fans, (lv.fans || []).map((f) => ({ ...f })), lv.id);
     assert.deepEqual(level.solution, lv.solution.map((t) => t.map(({ type, x, y, angle }) => ({ type, x, y, angle }))), lv.id);
     assert.ok(verifySolution(level, d.solution), lv.id);
-    assert.equal(runAll(level, lv.solution).at(-1).success, true, lv.id);
+    assert.deepEqual(runAll(level, lv.solution).map(hashRecording), runAll(lv, lv.solution).map(hashRecording), lv.id);
   }
+});
+
+test('a draft or link from before scaffolding, fans, belts and seesaws still loads', () => {
+  const old = { name: 'Old', walls: [[20, 580, 780, 580]], plates: [{ x: 100, y: 500, w: 80, h: 30 }], gates: [{ wall: [300, 400, 300, 580], plate: 0 }] };
+  const d = sanitizeDraft(old);
+  for (const key of ['scaffold', 'fans', 'belts', 'seesaws']) assert.deepEqual(d[key], [], key);
+  const link = Buffer.from(JSON.stringify({ v: 1, n: 'Old', k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580] })).toString('base64url');
+  const fromLink = decodeBoard(link);
+  assert.equal(fromLink.name, 'Old');
+  for (const key of ['scaffold', 'fans', 'belts', 'seesaws']) assert.deepEqual(fromLink[key], [], key);
+  assert.deepEqual(toLevel(fromLink).fans, []);
+});
+
+test('a fan follows its plate: none is always on, all needs every plate', () => {
+  const d = sanitizeDraft({ plates: [{ x: 0, y: 0, w: 20, h: 20 }, { x: 40, y: 0, w: 20, h: 20 }], fans: [0, 1, ALL, NONE].map((plate) => ({ x: 100, y: 100, w: 50, h: 50, push: [0, -1800], plate })) });
+  assert.deepEqual(toLevel(d).fans.map((f) => f.when), [['A'], ['B'], ['A', 'B'], []]);
+});
+
+test('a board seesaw may not cut through a wall, and swinging through one is flagged', () => {
+  const lv = toLevel(sanitizeDraft({ spout: { x: 60, y: 60 }, walls: [[20, 580, 780, 580]] }));
+  const p = { x: 400, y: 400, angle: 0, left: 100, right: 100 };
+  assert.equal(seesawProblem(lv, p), null);
+  assert.equal(seesawClips(lv, p), false);
+  assert.match(seesawProblem({ ...lv, walls: [[450, 300, 450, 500]] }, p), /wall/);
+  assert.match(seesawProblem({ ...lv, belts: [{ wall: [350, 380, 350, 480], speed: 100 }] }, p), /wall/);
+  assert.match(seesawProblem(lv, { ...p, x: 50 }), /board/);
+  assert.match(seesawProblem(lv, p, [{ ...p, x: 500 }]), /another seesaw/);
+  assert.match(seesawProblem({ ...lv, spout: { x: 480, y: 400 } }, p), /spout/);
+  const clipped = { ...lv, walls: [[480, 330, 480, 380]] };
+  assert.equal(seesawProblem(clipped, p), null);
+  assert.equal(seesawClips(clipped, p), true);
+  assert.equal(seesawClips({ ...lv, walls: [[500, 400, 560, 400]] }, p), false, 'a wall the arm only touches is a stop');
+  const link = encodeBoard(sanitizeDraft({ walls: [[450, 300, 450, 500]], seesaws: [p, { ...p, x: 200, left: 60, right: 60 }] }));
+  assert.deepEqual(decodeBoard(link).seesaws.map((s) => s.x), [200], 'a link drops a seesaw that cuts through a wall');
+});
+
+test('a maximal board still fits in a link', () => {
+  const big = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const plates = big(LIMITS.plates, (i) => ({ x: 100 + i * 100, y: 555, w: 95, h: 35 }));
+  const d = sanitizeDraft({
+    name: 'W'.repeat(LIMITS.name),
+    takes: LIMITS.takes,
+    tray: { plank: 5, long: 5, seesaw: 5, trampoline: 5, conveyor: 5, bumper: 5 },
+    par: 29,
+    spout: { x: 789, y: 589 },
+    goal: { x: 705, y: 505, w: 85, h: 85 },
+    walls: big(LIMITS.walls, (i) => [705 + i, 555, 795 - i, 595]),
+    scaffold: big(LIMITS.scaffold, (i) => [705 + i, 455, 795 - i, 595]),
+    plates,
+    gates: big(LIMITS.gates, (i) => ({ wall: [705 + i, 555, 795, 595], plate: 5 })),
+    glass: big(LIMITS.glass, (i) => ({ wall: [705 + i, 555, 795, 595], need: 4 })),
+    portals: big(LIMITS.portals, () => ({ a: [705, 555], b: [785, 585] })),
+    star: { x: 785, y: 585 },
+    noBuild: big(LIMITS.noBuild, () => ({ x: 705, y: 505, w: 85, h: 85 })),
+    fans: big(LIMITS.fans, () => ({ x: 705, y: 505, w: 85, h: 85, push: [-2700, -2700], plate: NONE })),
+    belts: big(LIMITS.belts, (i) => ({ wall: [705 + i, 555, 795, 595], speed: 360 })),
+    seesaws: big(LIMITS.seesaws, (i) => ({ x: 105 + 200 * i, y: 305, angle: 345, left: 95, right: 95 })),
+  });
+  d.solution = big(LIMITS.takes, () => big(10, () => ({ type: 'conveyor', x: 790, y: 590, angle: 345 })));
+  assert.ok(encodeBoard(d).length <= LIMITS.link, String(encodeBoard(d).length));
+  assert.ok(decodeBoard(encodeBoard(d)));
 });
 
 test('a link is compact', () => {
@@ -67,6 +132,15 @@ test('sanitizeDraft clamps hostile values and caps counts', () => {
     glass: [{ wall: [0, 0, 100, 100], need: 1000 }],
     portals: Array.from({ length: 9 }, () => ({ a: [1, 2], b: [3e9, 4] })),
     star: 'nope',
+    scaffold: Array.from({ length: 50 }, () => [1e9, 'x', 3, 4]).concat([[10, 10, 50, 50]]),
+    fans: [
+      { x: 700, y: 500, w: 1e9, h: -5, push: [NaN, 1e9], plate: 99 },
+      { x: 10, y: 10, w: 50, h: 50, push: 'up', plate: -99 },
+      { x: 10, y: 10, w: 50, h: 50, push: [0, 0], plate: 'A' },
+      'fan', null, { x: 'a' },
+    ].concat(Array.from({ length: 20 }, () => ({ x: 10, y: 10, w: 50, h: 50, push: [1e308, -1e308], plate: 0 }))),
+    belts: [{ wall: [0, 0, 100, 0], speed: 1e9 }, { wall: [0, 0, 100, 0], speed: -50 }, { wall: [0, 0, 0, 0], speed: 100 }, { wall: [0, 0, 100, 0], speed: 'x' }].concat(Array.from({ length: 20 }, () => ({ wall: [0, 0, 100, 0], speed: 100 }))),
+    seesaws: [{ x: 1e9, y: -1e9, angle: 1e300, left: 1e9, right: -1e9 }, { x: 400, y: 300, angle: 'x', left: NaN, right: 103 }, { x: 'a', y: 1 }, null].concat(Array.from({ length: 20 }, () => ({ x: 400, y: 300, angle: 0, left: 90, right: 90 }))),
     solution: [[{ type: 'plank', x: 1e12, y: 5, angle: 1e300 }]],
   });
   assert.ok(!d.name.includes('<') && !d.name.includes('\u202e') && [...d.name].length <= LIMITS.name, d.name);
@@ -82,6 +156,19 @@ test('sanitizeDraft clamps hostile values and caps counts', () => {
   assert.equal(d.glass[0].need, LIMITS.need);
   assert.equal(d.portals.length, LIMITS.portals);
   assert.equal(d.star, null);
+  assert.equal(d.scaffold.length, 0, 'the first 20 scaffold entries are junk');
+  assert.equal(d.fans.length, 3, 'junk fans are dropped and the cap counts them');
+  assert.deepEqual(d.fans[0], { x: 700, y: 500, w: 100, h: 10, push: [0, FAN_PUSH.at(-1)], plate: d.plates.length - 1 });
+  assert.deepEqual(d.fans[1].push, [0, -1800], 'a fan with no push blows up');
+  assert.equal(d.fans[1].plate, NONE);
+  assert.deepEqual([d.fans[2].push, d.fans[2].plate], [[0, -1800], ALL]);
+  assert.equal(d.belts.length, LIMITS.belts - 1);
+  assert.deepEqual(d.belts.slice(0, 3).map((b) => b.speed), [720, 50, 200]);
+  assert.equal(d.seesaws.length, 2, 'junk seesaws count towards the cap');
+  assert.deepEqual(d.seesaws[0], { x: W, y: 0, angle: d.seesaws[0].angle, left: ARM.max, right: ARM.min });
+  assert.ok(d.seesaws[0].angle >= 0 && d.seesaws[0].angle < 360 && d.seesaws[0].angle % 15 === 0);
+  assert.deepEqual(d.seesaws[1], { x: 400, y: 300, angle: 0, left: 90, right: 105 });
+  for (const f of toLevel(d).fans) assert.ok(f.push.every(Number.isFinite) && f.x + f.w <= W && f.y + f.h <= H, JSON.stringify(f));
   assert.deepEqual(d.solution, [[{ type: 'plank', x: W, y: 10, angle: d.solution[0][0].angle }]]);
   assert.ok(d.solution[0][0].angle >= 0 && d.solution[0][0].angle < 360);
 });

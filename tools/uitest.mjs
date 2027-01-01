@@ -365,6 +365,10 @@ const hostile = {
   po: Array.from({ length: 80 }, () => 123456789),
   st: [1e999, 5],
   nb: [1, 2],
+  sc: Array.from({ length: 84 }, (_, i) => i % 9),
+  fa: Array.from({ length: 35 }, (_, i) => [700, 500, 1e99, -5, 1e99, -1e99, 99][i % 7]),
+  be: Array.from({ length: 35 }, (_, i) => [0, 0, 99, 0, 1e99][i % 5]),
+  ss: Array.from({ length: 25 }, (_, i) => [400, 300, 1e99, 1e99, -1e99][i % 5]),
   so: 'p1e999.1.1_zzz~' + 'p10.10.0_'.repeat(60),
 };
 for (const [label, hash, broken] of [
@@ -385,11 +389,14 @@ for (const [label, hash, broken] of [
     }
     const st = await page.evaluate(() => {
       const lv = game.state.level;
-      return { title: document.getElementById('title').textContent, img: !!document.querySelector('#title img, #hud img'), pwned: !!window.pwned, takes: lv.takes, walls: lv.walls.length, plates: lv.plates.length, portals: lv.portals.length, spout: lv.spout, par: lv.par, tray: lv.tray };
+      return { title: document.getElementById('title').textContent, img: !!document.querySelector('#title img, #hud img'), pwned: !!window.pwned, takes: lv.takes, walls: lv.walls.length, plates: lv.plates.length, portals: lv.portals.length, spout: lv.spout, par: lv.par, tray: lv.tray, scaffold: lv.scaffold.length, fans: lv.fans, belts: lv.belts, seesaws: lv.seesaws };
     });
     expect(!st.img && !st.pwned && st.title === 'img src=x onerror="window.pwned=1"Evil', JSON.stringify(st));
     expect(st.takes === 3 && st.walls <= 60 && st.plates <= 6 && st.portals <= 2 && st.par <= 30, JSON.stringify(st));
     expect(st.spout.x <= 800 && st.spout.y >= 0 && Object.values(st.tray).every((n) => n <= 5), JSON.stringify(st));
+    expect(st.scaffold <= 20 && st.fans.length <= 4 && st.belts.length <= 6 && st.seesaws.length <= 4, JSON.stringify(st));
+    expect(st.fans.every((f) => f.push.every((v) => Number.isFinite(v) && Math.abs(v) <= 2700) && f.x + f.w <= 800 && f.y + f.h <= 600), JSON.stringify(st.fans));
+    expect(st.belts.every((b) => b.speed > 0 && b.speed <= 720) && st.seesaws.every((p) => p.left >= 45 && p.left <= 220 && p.right >= 45 && p.right <= 220), JSON.stringify(st));
     await page.evaluate(() => { game.run(); game.finish(); });
     expect(errors.length === 0, errors.join('; '));
   });
@@ -569,6 +576,130 @@ await test('🎞 Clip records the winning run and its encore and downloads a web
   const path = await download.path();
   const { statSync } = await import('node:fs');
   expect(statSync(path).size > 20000, `clip is ${statSync(path).size} bytes`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+// ---------- editor pieces: scaffolding, fans, belts, seesaws ----------
+
+const FAN_RELAY = {
+  name: 'Fan relay',
+  takes: 2,
+  tray: {},
+  spout: { x: 80, y: 60 },
+  goal: { x: 630, y: 500, w: 140, h: 76 },
+  walls: [[20, 20, 20, 580], [20, 580, 780, 580], [780, 580, 780, 20], [380, 280, 380, 340], [380, 340, 560, 340], [560, 340, 560, 260]],
+  scaffold: [[40, 120, 380, 240]],
+  plates: [{ x: 385, y: 310, w: 170, h: 28 }],
+  fans: [{ x: 30, y: 470, w: 170, h: 105, push: [1800, 0], plate: 0 }],
+};
+
+await test('editor: places scaffolding, a fan, a belt and a seesaw, and sets each up in the inspector', async (open) => {
+  const { page, errors } = await open('');
+  await page.click('#make-board');
+  const m = await boardMouse(page);
+  const insp = page.locator('#ed-inspect');
+  const chip = (name) => insp.getByRole('button', { name, exact: true }).click();
+  const step = (row, sign) => insp.locator('.ed-row', { hasText: row }).getByRole('button', { name: sign, exact: true }).click();
+  await page.keyboard.press('p');
+  await m.drag([60, 540], [180, 570]);
+  await page.keyboard.press('p');
+  await m.drag([300, 540], [400, 570]);
+  await page.keyboard.press('a');
+  await m.drag([60, 200], [360, 260]);
+  expect((await insp.textContent()).includes('take 1 only'), await insp.textContent());
+  await page.keyboard.press('f');
+  await m.drag([640, 100], [740, 480]);
+  await chip('→');
+  await chip('Gale');
+  await chip('B');
+  await page.keyboard.press('c');
+  await m.drag([200, 420], [480, 470]);
+  await chip('Fast');
+  await chip('⇄ Reverse');
+  await page.keyboard.press('e');
+  await m.click(420, 330);
+  await step('Left arm', '+');
+  await step('Right arm', '+');
+  await step('Angle', '+');
+  await page.keyboard.press('r');
+  const d = await draft(page);
+  expect(JSON.stringify(d.scaffold) === '[[60,200,360,260]]', JSON.stringify(d.scaffold));
+  expect(JSON.stringify(d.fans) === '[{"x":640,"y":100,"w":100,"h":380,"push":[2700,0],"plate":1}]', JSON.stringify(d.fans));
+  expect(JSON.stringify(d.belts) === '[{"wall":[480,470,200,420],"speed":360}]', JSON.stringify(d.belts));
+  expect(JSON.stringify(d.seesaws) === '[{"x":420,"y":330,"angle":30,"left":100,"right":60}]', JSON.stringify(d.seesaws));
+  await page.keyboard.press('x');
+  await m.click(120, 555);
+  expect((await draft(page)).fans[0].plate === 0, 'deleting plate A did not keep the fan on the old plate B');
+  await page.keyboard.press('v');
+  await m.drag([420, 338], [300, 338]);
+  expect((await draft(page)).seesaws[0].x === 300, JSON.stringify((await draft(page)).seesaws));
+  await page.keyboard.press('e');
+  for (let i = 0; i < 4; i++) await m.click(100 + i * 150, 150);
+  expect((await draft(page)).seesaws.length === 4 && (await status(page)).includes('up to 4 seesaws'), await status(page));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Test plays a draft where ghost 1 rides scaffolding onto the plate that powers a fan', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(FAN_RELAY));
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-test');
+  const first = await page.evaluate(() => {
+    game.run();
+    game.finish();
+    const { rec, level } = game.state;
+    return { success: rec.success, plates: rec.platesDown.at(-1), scaffold: level.scaffold.length, when: level.fans[0].when };
+  });
+  expect(!first.success && first.plates === 'A' && first.scaffold === 1 && first.when.join() === 'A', JSON.stringify(first));
+  const second = await page.evaluate(() => {
+    game.keep();
+    game.run();
+    game.finish();
+    return { success: game.state.rec.success, fan: game.state.rec.fanOn.some(Boolean) };
+  });
+  expect(second.success && second.fan, JSON.stringify(second));
+  await page.click('#edit-board');
+  expect(!(await page.evaluate(() => document.getElementById('ed-share').disabled)), 'the fan relay did not verify');
+  const url = await page.evaluate(() => game.editor.shareUrl());
+  const shared = await page.evaluate(async (code) => {
+    const c = await import('./src/custom.js');
+    const d = c.decodeBoard(code);
+    return { scaffold: d.scaffold, fans: d.fans, ok: c.verifySolution(c.toLevel(d), d.solution) };
+  }, url.split('#custom/')[1]);
+  expect(shared.ok && JSON.stringify(shared.scaffold) === JSON.stringify(FAN_RELAY.scaffold) && JSON.stringify(shared.fans) === JSON.stringify(FAN_RELAY.fans), JSON.stringify(shared));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('custom link: scaffolding, fans, belts and seesaws survive the link and a Remix', async (open) => {
+  const probe = await open('?level=1');
+  const board = { ...FAN_RELAY, belts: [{ wall: [420, 200, 600, 180], speed: 100 }], seesaws: [{ x: 300, y: 420, angle: 345, left: 120, right: 60 }], solution: [[], []] };
+  const code = await encode(probe.page, board);
+  const { page, errors } = await open(`#custom/${code}`);
+  const lv = await page.evaluate(() => {
+    const { scaffold, fans, belts, seesaws } = game.state.level;
+    return { scaffold, fans, belts, seesaws, watch: !document.getElementById('watch').hidden };
+  });
+  expect(lv.watch, 'the maker solution did not verify');
+  expect(JSON.stringify(lv.scaffold) === JSON.stringify(board.scaffold) && lv.fans[0].when.join() === 'A', JSON.stringify(lv));
+  expect(JSON.stringify(lv.belts) === JSON.stringify(board.belts) && JSON.stringify(lv.seesaws) === JSON.stringify(board.seesaws), JSON.stringify(lv));
+  await page.click('#edit-board');
+  const d = await draft(page);
+  for (const key of ['scaffold', 'fans', 'belts', 'seesaws']) expect(JSON.stringify(d[key]) === JSON.stringify(board[key]), `${key}: ${JSON.stringify(d[key])}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: a seesaw that cuts through a wall blocks Test and says why', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft({ ...DROP, walls: [...DROP.walls, [450, 300, 450, 500]], seesaws: [{ x: 400, y: 400, angle: 0, left: 100, right: 100 }] }));
+  await page.evaluate(() => game.editor.open());
+  expect((await page.textContent('#ed-verify')).includes('cuts through a wall'), await page.textContent('#ed-verify'));
+  await page.click('#ed-test');
+  expect(await page.evaluate(() => game.editor.active), 'Test ran with a broken seesaw');
+  expect((await status(page)).includes('cuts through a wall'), await status(page));
+  expect((await page.textContent('#ed-inspect')).includes("can't stand here"), await page.textContent('#ed-inspect'));
+  const m = await boardMouse(page);
+  await page.keyboard.press('v');
+  await m.drag([400, 408], [200, 408]);
+  await page.click('#ed-test');
+  expect(await page.evaluate(() => !game.editor.active && game.state.level.seesaws[0].x === 200), 'moving the seesaw clear did not allow Test');
   expect(errors.length === 0, errors.join('; '));
 });
 

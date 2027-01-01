@@ -1,7 +1,7 @@
 // The board editor: a draft board drawn with the game's own renderer, a tool palette
 // in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
-import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment } from './sim.js';
-import { LIMITS, TYPE_ORDER, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName } from './custom.js';
+import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
+import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
 const KEY = 'overdub.draft';
 const GRID = 10;
@@ -16,20 +16,41 @@ const TOOLS = [
   { id: 'select', label: 'Move', key: 'v', help: 'Drag anything to move it. Drag a wall end to stretch it, or a box corner to resize it.', icon: svg('<path d="M6 3l12 9.5-5.6 1.1 3.4 6.6-2.6 1.3-3.3-6.7L6 18.6z" fill="#e8ebff"/>') },
   { id: 'erase', label: 'Erase', key: 'x', help: 'Click something to remove it. Right-click erases with any tool.', icon: svg('<g transform="rotate(-35 12 12)"><rect x="3" y="8" width="18" height="8" rx="2" fill="#ff7a95"/><rect x="3" y="8" width="7" height="8" rx="2" fill="#ffd0da"/></g>') },
   { id: 'wall', label: 'Wall', key: 'w', help: 'Drag to draw a wall. Ends snap to the grid.', icon: svg('<line x1="4" y1="18" x2="20" y2="6" stroke="#9aa5d6" stroke-width="5" stroke-linecap="round"/><line x1="5" y1="16.5" x2="19" y2="6" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>') },
+  { id: 'scaffold', label: 'Scaffold', key: 'a', help: 'Drag to draw scaffolding: a wall that stands in take 1 only. Later takes fall through it, but ghost 1 still rolls along it.', icon: svg('<line x1="4" y1="18" x2="20" y2="6" stroke="#4fd1ff" stroke-width="5" stroke-linecap="round"/><line x1="5.5" y1="16.9" x2="18.5" y2="7.1" stroke="#fff" stroke-opacity=".85" stroke-width="1.3" stroke-dasharray="2.6 2.4"/>') },
   { id: 'goal', label: 'Goal', key: 'g', help: 'Drag a box for the goal. There is one goal, so drawing a new one moves it.', icon: svg('<rect x="3.5" y="7.5" width="17" height="11" fill="#7dff9a30" stroke="#7dff9a" stroke-dasharray="3 2"/>') },
   { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: svg('<circle cx="12" cy="12" r="6.5" fill="#e8ecff"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="#7f8fe0" stroke-width="1.6" fill="none"/>') },
+  { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd166"/>') },
   { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: svg('<rect x="3" y="9" width="18" height="9" fill="#ffd16633"/><rect x="3" y="15" width="18" height="3" fill="#ffd166"/>') },
   { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate.', icon: svg('<rect x="10" y="3" width="4.5" height="18" rx="2" fill="#ff9f43"/>') },
   { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: svg('<rect x="9" y="3" width="6" height="18" fill="#9be8ff40" stroke="#9be8ff" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="#fff" stroke-width=".9"/>') },
+  { id: 'fan', label: 'Fan', key: 'f', help: 'Drag a box of moving air. Select it to set which way it blows and which plate switches it on.', icon: svg('<rect x="4.5" y="3.5" width="15" height="17" fill="#8ff0ff14" stroke="#8ff0ff88" stroke-dasharray="2.5 2"/><path d="M9 18V7.5M15 18V7.5M6.6 10L9 7.5l2.4 2.5M12.6 10L15 7.5l2.4 2.5" stroke="#8ff0ff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
+  { id: 'belt', label: 'Belt', key: 'c', help: 'Drag a fixed conveyor belt. It carries marbles from where you start dragging towards where you stop.', icon: svg('<rect x="2.5" y="9" width="19" height="7" rx="3.5" fill="#15182c" stroke="#9aa5d6" stroke-width="2"/><path d="M7.5 11l2 1.5-2 1.5M11.5 11l2 1.5-2 1.5M15.5 11l2 1.5-2 1.5" stroke="#9aa5d6" stroke-width="1.2" fill="none"/>') },
+  { id: 'seesaw', label: 'Seesaw', key: 'e', help: 'Click to place a fixed seesaw pivot. Select it to set its arms and angle; R rotates it.', icon: svg('<path d="M12 12.5l-4.5 7.5h9z" fill="#8e97c4"/><rect x="6" y="19.5" width="12" height="1.6" fill="#3a4068"/><line x1="2.5" y1="15.2" x2="21.5" y2="9.2" stroke="#c9cfee" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12.2" r="1.5" fill="#2a2f50"/>') },
   { id: 'portal', label: 'Portal', key: 'o', help: 'Click for one ring, then again for its partner. Up to 2 pairs.', icon: svg('<circle cx="12" cy="12" r="7" fill="#0b0a1f" stroke="#b48cff" stroke-width="2.2"/><path d="M12 5a7 7 0 0 1 7 7" stroke="#eadfff" stroke-width="2.2" fill="none"/>') },
-  { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd166"/>') },
   { id: 'noBuild', label: 'No parts', key: 'n', help: 'Drag a box where players may not put parts.', icon: svg('<rect x="3.5" y="5.5" width="17" height="13" fill="#ff446618" stroke="#ff4466aa" stroke-dasharray="3 2"/><path d="M6 18l8-12M11 18l8-12" stroke="#ff446666" stroke-width="1.5"/>') },
 ];
-const SEGS = { wall: 'walls', gate: 'gates', glass: 'glass' };
-const RECTS = { goal: 'goal', plate: 'plates', noBuild: 'noBuild' };
-const CAPS = { wall: ['walls', LIMITS.walls, 'walls'], gate: ['gates', LIMITS.gates, 'gates'], glass: ['glass', LIMITS.glass, 'glass panes'], plate: ['plates', LIMITS.plates, 'plates'], noBuild: ['noBuild', LIMITS.noBuild, 'no-parts zones'], portal: ['portals', LIMITS.portals, 'portal pairs'] };
-const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100] };
-const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone' };
+const SINGLE = new Set(['spout', 'star', 'goal']);
+const LISTS = { wall: 'walls', scaffold: 'scaffold', gate: 'gates', glass: 'glass', belt: 'belts', plate: 'plates', noBuild: 'noBuild', fan: 'fans', portal: 'portals', seesaw: 'seesaws' };
+const SEGS = { gate: 'gates', glass: 'glass', belt: 'belts', scaffold: 'scaffold', wall: 'walls' };
+const WRAPPED = new Set(['gate', 'glass', 'belt']);
+const CAPS = {
+  wall: [LIMITS.walls, 'walls'],
+  scaffold: [LIMITS.scaffold, 'scaffold pieces'],
+  gate: [LIMITS.gates, 'gates'],
+  glass: [LIMITS.glass, 'glass panes'],
+  plate: [LIMITS.plates, 'plates'],
+  noBuild: [LIMITS.noBuild, 'no-parts zones'],
+  portal: [LIMITS.portals, 'portal pairs'],
+  fan: [LIMITS.fans, 'fans'],
+  belt: [LIMITS.belts, 'belts'],
+  seesaw: [LIMITS.seesaws, 'seesaws'],
+};
+const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100], fan: [80, 200] };
+const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', scaffold: 'Scaffolding', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone', fan: 'Fan', belt: 'Belt', seesaw: 'Seesaw' };
+const FAN_DIRS = [['↑', 'up', 0, -1], ['↓', 'down', 0, 1], ['←', 'left', -1, 0], ['→', 'right', 1, 0]];
+const FAN_NAMES = ['Light', 'Strong', 'Gale'];
+const BELT_NAMES = ['Slow', 'Medium', 'Fast'];
+const WARN = '#ffd166';
 const HI = '#4fd1ff';
 const DANGER = '#ff4466';
 
@@ -102,31 +123,29 @@ export function createEditor(api) {
   // ---------- items ----------
 
   function get(ref) {
-    if (ref.kind === 'spout') return draft.spout;
-    if (ref.kind === 'star') return draft.star;
-    if (ref.kind === 'goal') return draft.goal;
-    if (ref.kind === 'wall') return draft.walls[ref.i];
-    if (ref.kind === 'gate' || ref.kind === 'glass') return draft[SEGS[ref.kind]][ref.i]?.wall;
-    return draft[ref.kind === 'plate' ? 'plates' : ref.kind === 'portal' ? 'portals' : 'noBuild'][ref.i];
+    if (SINGLE.has(ref.kind)) return draft[ref.kind];
+    const item = draft[LISTS[ref.kind]][ref.i];
+    return WRAPPED.has(ref.kind) ? item?.wall : item;
   }
 
   function set(ref, v) {
-    if (ref.kind === 'spout' || ref.kind === 'star' || ref.kind === 'goal') draft[ref.kind] = v;
-    else if (ref.kind === 'wall') draft.walls[ref.i] = v;
-    else if (ref.kind === 'gate' || ref.kind === 'glass') draft[SEGS[ref.kind]][ref.i].wall = v;
-    else draft[ref.kind === 'plate' ? 'plates' : ref.kind === 'portal' ? 'portals' : 'noBuild'][ref.i] = v;
+    if (SINGLE.has(ref.kind)) draft[ref.kind] = v;
+    else if (WRAPPED.has(ref.kind)) draft[LISTS[ref.kind]][ref.i].wall = v;
+    else draft[LISTS[ref.kind]][ref.i] = v;
   }
 
   function segments() {
-    return [
-      ...draft.gates.map((g, i) => ({ kind: 'gate', i, s: g.wall })),
-      ...draft.glass.map((g, i) => ({ kind: 'glass', i, s: g.wall })),
-      ...draft.walls.map((s, i) => ({ kind: 'wall', i, s })),
-    ];
+    return Object.keys(SEGS).flatMap((kind) => draft[SEGS[kind]].map((item, i) => ({ kind, i, s: WRAPPED.has(kind) ? item.wall : item })));
   }
 
   function rects() {
-    return [...draft.plates.map((r, i) => ({ kind: 'plate', i, r })), { kind: 'goal', r: draft.goal }, ...draft.noBuild.map((r, i) => ({ kind: 'noBuild', i, r }))];
+    return [...draft.plates.map((r, i) => ({ kind: 'plate', i, r })), { kind: 'goal', r: draft.goal }, ...draft.noBuild.map((r, i) => ({ kind: 'noBuild', i, r })), ...draft.fans.map((r, i) => ({ kind: 'fan', i, r }))];
+  }
+
+  /** Each board seesaw's hard problem, or whether its swing clips a wall. */
+  function seesawChecks() {
+    const lv = level();
+    return draft.seesaws.map((p, i) => ({ problem: seesawProblem(lv, p, draft.seesaws.filter((_, j) => j !== i)), clips: seesawClips(lv, p) }));
   }
 
   /** The thing under (x, y), with which end or corner was grabbed. */
@@ -138,6 +157,7 @@ export function createEditor(api) {
       if (near(p.a[0], p.a[1], PORTAL_R + 2)) return { kind: 'portal', i, handle: 'a' };
       if (near(p.b[0], p.b[1], PORTAL_R + 2)) return { kind: 'portal', i, handle: 'b' };
     }
+    for (const [i, p] of draft.seesaws.entries()) if (near(p.x, p.y + 8, 13)) return { kind: 'seesaw', i };
     const segs = segments();
     for (const { kind, i, s } of segs) {
       if (near(s[0], s[1], 9)) return { kind, i, handle: 'a' };
@@ -147,6 +167,10 @@ export function createEditor(api) {
     for (const { kind, i, s } of segs) {
       const d = segDistance(x, y, wallSegment(s));
       if (d < 9 && (!best || d < best.d)) best = { kind, i, d };
+    }
+    for (const [i, p] of draft.seesaws.entries()) {
+      const d = segDistance(x, y, seesawRest(p));
+      if (d < 9 && (!best || d < best.d)) best = { kind: 'seesaw', i, d };
     }
     if (best) return { kind: best.kind, i: best.i };
     for (const { kind, i, r } of rects()) if (near(r.x + r.w, r.y + r.h, 10)) return { kind, i, handle: 'corner' };
@@ -170,6 +194,7 @@ export function createEditor(api) {
   function moved(ref, orig, dx, dy) {
     const shift = (xs, d, lo, hi) => clamp(d, lo - Math.min(...xs), hi - Math.max(...xs));
     if (ref.kind === 'spout' || ref.kind === 'star') return { x: clamp(orig.x + dx, R, W - R), y: clamp(orig.y + dy, R, H - R) };
+    if (ref.kind === 'seesaw') return { ...orig, x: clamp(orig.x + dx, 0, W), y: clamp(orig.y + dy, 0, H) };
     if (ref.kind === 'portal') {
       const p = clone(orig);
       p[ref.handle] = [clamp(orig[ref.handle][0] + dx, R, W - R), clamp(orig[ref.handle][1] + dy, R, H - R)];
@@ -196,8 +221,9 @@ export function createEditor(api) {
       if (ref.kind === 'star') draft.star = null;
       else if (ref.kind === 'plate') {
         draft.plates.splice(ref.i, 1);
-        for (const g of draft.gates) g.plate = g.plate === ref.i ? -1 : g.plate > ref.i ? g.plate - 1 : g.plate;
-      } else draft[{ wall: 'walls', gate: 'gates', glass: 'glass', portal: 'portals', noBuild: 'noBuild' }[ref.kind]].splice(ref.i, 1);
+        for (const g of draft.gates) g.plate = g.plate === ref.i ? ALL : g.plate > ref.i ? g.plate - 1 : g.plate;
+        for (const f of draft.fans) f.plate = f.plate === ref.i ? NONE : f.plate > ref.i ? f.plate - 1 : f.plate;
+      } else draft[LISTS[ref.kind]].splice(ref.i, 1);
     });
     selected = null;
     hover = null;
@@ -206,8 +232,8 @@ export function createEditor(api) {
 
   function full(t) {
     const cap = CAPS[t];
-    if (!cap || draft[cap[0]].length < cap[1]) return false;
-    api.notify(`A board can have up to ${cap[1]} ${cap[2]}.`);
+    if (!cap || draft[LISTS[t]].length < cap[0]) return false;
+    api.notify(`A board can have up to ${cap[0]} ${cap[1]}.`);
     return true;
   }
 
@@ -217,19 +243,19 @@ export function createEditor(api) {
     if (SEGS[d.tool]) {
       if (a.x === b.x && a.y === b.y) return null;
       const s = [a.x, a.y, b.x, b.y];
-      return d.tool === 'wall' ? s : d.tool === 'gate' ? { wall: s, plate: -1 } : { wall: s, need: 2 };
+      return { wall: s, scaffold: s, gate: { wall: s, plate: ALL }, glass: { wall: s, need: 2 }, belt: { wall: s, speed: BELT_SPEEDS[1] } }[d.tool];
     }
     let r = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
     if (r.w < GRID || r.h < GRID) {
       const [w, h] = DEFAULT_SIZE[d.tool];
       r = { x: clamp(a.x - w / 2, 0, W - w), y: clamp(a.y - h / 2, 0, H - h), w, h };
     }
-    return r;
+    return d.tool === 'fan' ? { ...r, push: [0, -FAN_PUSH[1]], plate: NONE } : r;
   }
 
   function add(t, item, d = draft) {
     if (t === 'goal') d.goal = item;
-    else d[SEGS[t] || RECTS[t]].push(item);
+    else d[LISTS[t]].push(item);
   }
 
   // ---------- input ----------
@@ -257,6 +283,16 @@ export function createEditor(api) {
       draft[tool] = at;
       cached = null;
       drag = { type: 'move', refs: [{ ref: { kind: tool }, orig: at }], start: p, before };
+    } else if (tool === 'seesaw') {
+      if (!full('seesaw')) {
+        const before = JSON.stringify(draft);
+        const { left, right } = PART_TYPES.seesaw;
+        const at = { x: p.x, y: p.y, angle: 0, left, right };
+        draft.seesaws.push(at);
+        cached = null;
+        selected = { kind: 'seesaw', i: draft.seesaws.length - 1 };
+        drag = { type: 'move', refs: [{ ref: selected, orig: at }], start: p, before };
+      }
     } else if (tool === 'portal') {
       const at = [clamp(p.x, R, W - R), clamp(p.y, R, H - R)];
       if (!pendingPortal) {
@@ -294,7 +330,7 @@ export function createEditor(api) {
     } else {
       const item = drawn(d);
       if (item) change(() => add(d.tool, item));
-      if (item && d.tool !== 'goal') selected = { kind: d.tool, i: draft[SEGS[d.tool] || RECTS[d.tool]].length - 1 };
+      if (item && d.tool !== 'goal') selected = { kind: d.tool, i: draft[LISTS[d.tool]].length - 1 };
       render();
     }
   });
@@ -346,6 +382,7 @@ export function createEditor(api) {
       return erase(selected);
     }
     if (k === 'b') return api.openSelect();
+    if (k === 'r' && selected?.kind === 'seesaw') return change(() => rotate(draft.seesaws[selected.i], e.shiftKey ? -15 : 15));
     const t = TOOLS.find((x) => x.key === k);
     if (t) pick(t.id);
   }
@@ -358,6 +395,8 @@ export function createEditor(api) {
     if (id !== 'select') selected = null;
     render();
   }
+
+  const rotate = (p, by) => (p.angle = (((p.angle + by) % 360) + 360) % 360);
 
   // ---------- drawing ----------
 
@@ -390,6 +429,14 @@ export function createEditor(api) {
         c.lineTo(...pts[1]);
         c.stroke();
       }
+    } else if (ref.kind === 'seesaw') {
+      const p = get(ref);
+      const { problem, clips } = seesawChecks()[ref.i];
+      sweep(c, p, problem ? DANGER : clips ? WARN : color);
+      c.setLineDash([4, 4]);
+      c.beginPath();
+      c.arc(p.x, p.y + 8, 17, 0, Math.PI * 2);
+      c.stroke();
     } else if (SEGS[ref.kind]) {
       const s = get(ref);
       c.globalAlpha = 0.35;
@@ -412,6 +459,26 @@ export function createEditor(api) {
         c.strokeRect(r.x + r.w - 5, r.y + r.h - 5, 10, 10);
       }
     }
+    c.restore();
+  }
+
+  /** The area a seesaw's arms swing through. */
+  function sweep(c, p, color) {
+    const poses = seesawSweep(p, 5);
+    const arm = new Path2D();
+    for (const end of ['a', 'b']) {
+      arm.moveTo(p.x, p.y);
+      for (const s of poses) arm.lineTo(s[end + 'x'], s[end + 'y']);
+      arm.closePath();
+    }
+    c.save();
+    c.setLineDash([]);
+    c.fillStyle = c.strokeStyle = color;
+    c.lineWidth = 1;
+    c.globalAlpha = 0.14;
+    c.fill(arm);
+    c.globalAlpha = 0.6;
+    c.stroke(arm);
     c.restore();
   }
 
@@ -447,6 +514,7 @@ export function createEditor(api) {
       c.stroke();
       c.restore();
     }
+    seesawChecks().forEach(({ problem, clips }, i) => (problem || clips) && !same(selected, { kind: 'seesaw', i }) && sweep(c, draft.seesaws[i], problem ? DANGER : WARN));
     const live = (ref) => ref && (ref.kind === 'spout' || ref.kind === 'goal' || get(ref));
     if (hover && live(hover) && !same(hover, selected)) outline(c, hover, tool === 'erase' ? DANGER : HI + 'aa', false);
     if (selected && live(selected)) outline(c, selected, HI, true);
@@ -556,6 +624,53 @@ export function createEditor(api) {
     ]);
   }
 
+  const span = (text, className = '') => Object.assign(document.createElement('span'), { textContent: text, className });
+
+  /** A row of toggle chips, each `[text, title, active, onPick]` or a plain string. */
+  function chips(label, options, after) {
+    const row = document.createElement('div');
+    row.className = 'ed-chips';
+    if (label) row.append(span(label, 'ed-label'));
+    for (const opt of options) {
+      if (typeof opt === 'string') {
+        row.append(span(opt));
+        continue;
+      }
+      const [text, title, on, fn] = opt;
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.title = title;
+      b.classList.toggle('active', on);
+      b.onclick = fn;
+      row.append(b);
+    }
+    if (after) row.append(span(after));
+    return row;
+  }
+
+  function stepRow(label, value, onStep, lo, hi, unit = '') {
+    const row = document.createElement('div');
+    row.className = 'ed-row';
+    const s = span('', 'stepper');
+    row.append(span(label), s);
+    const st = stepper(s, onStep);
+    st.out.textContent = value + unit;
+    st.minus.disabled = value <= lo;
+    st.plus.disabled = value >= hi;
+    return row;
+  }
+
+  /** Chips for which plate powers a gate or fan; fans also get "always". */
+  function plateChips(item, label, after, always) {
+    const n = draft.plates.length;
+    const pickPlate = (i) => () => change(() => (item.plate = i));
+    const opts = [];
+    if (always) opts.push(['always', 'Always on, no plate needed', item.plate === NONE || !n, pickPlate(NONE)], ...(n ? ['or while'] : []));
+    if (n > 1) opts.push(['all', 'Every plate is pressed', item.plate === ALL, pickPlate(ALL)]);
+    for (let i = 0; i < n; i++) opts.push([plateId(i), `Plate ${plateId(i)} is pressed`, item.plate === i || (n === 1 && item.plate === ALL), pickPlate(i)]);
+    return chips(label, opts, n && after);
+  }
+
   function inspector() {
     const el = $('ed-inspect');
     const ref = selected && (selected.kind === 'spout' || selected.kind === 'goal' || get(selected)) ? selected : null;
@@ -577,35 +692,36 @@ export function createEditor(api) {
     el.append(head);
     if (ref.kind === 'gate') {
       const gate = draft.gates[ref.i];
-      const row = document.createElement('div');
-      row.className = 'ed-chips';
-      row.append(Object.assign(document.createElement('span'), { textContent: 'Opens while' }));
-      if (draft.plates.length < 2) row.append(Object.assign(document.createElement('span'), { textContent: draft.plates.length ? 'plate A is pressed.' : 'a plate is pressed. Add one, or it stays open.' }));
-      else {
-        for (const i of [-1, ...draft.plates.keys()]) {
-          const b = document.createElement('button');
-          b.textContent = i < 0 ? 'all' : plateId(i);
-          b.title = i < 0 ? 'Every plate is pressed' : `Plate ${plateId(i)} is pressed`;
-          b.classList.toggle('active', i < 0 ? gate.plate < 0 : gate.plate === i);
-          b.onclick = () => change(() => (gate.plate = i));
-          row.append(b);
-        }
-        row.append(Object.assign(document.createElement('span'), { textContent: 'pressed' }));
-      }
-      el.append(row);
+      if (draft.plates.length < 2) el.append(chips('Opens while', [], draft.plates.length ? 'plate A is pressed.' : 'a plate is pressed. Add one, or it stays open.'));
+      else el.append(plateChips(gate, 'Opens while', 'pressed'));
     } else if (ref.kind === 'glass') {
       const pane = draft.glass[ref.i];
-      const row = document.createElement('div');
-      row.className = 'ed-row';
-      row.append(Object.assign(document.createElement('span'), { textContent: 'Marbles to break it' }));
-      const s = document.createElement('span');
-      s.className = 'stepper';
-      row.append(s);
-      const st = stepper(s, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))));
-      st.out.textContent = pane.need;
-      st.minus.disabled = pane.need <= 2;
-      st.plus.disabled = pane.need >= LIMITS.need;
-      el.append(row);
+      el.append(stepRow('Marbles to break it', pane.need, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))), 2, LIMITS.need));
+    } else if (ref.kind === 'scaffold') {
+      el.append(span('Solid in take 1 only. Ghost 1 still rolls along it in later takes.', 'ed-note'));
+    } else if (ref.kind === 'fan') {
+      const f = draft.fans[ref.i];
+      const mag = Math.hypot(...f.push);
+      const strength = FAN_PUSH.reduce((best, v, i) => (Math.abs(v - mag) < Math.abs(FAN_PUSH[best] - mag) ? i : best), 0);
+      const dir = FAN_DIRS.findIndex(([, , x, y]) => x * f.push[0] + y * f.push[1] > mag * 0.7);
+      const setPush = (d, m) => () => change(() => (f.push = [FAN_DIRS[d][2] * FAN_PUSH[m], FAN_DIRS[d][3] * FAN_PUSH[m]]));
+      el.append(chips('Blows', FAN_DIRS.map(([arrow, word], i) => [arrow, `Blows ${word}`, i === dir, setPush(i, strength)])));
+      el.append(chips('Strength', FAN_NAMES.map((name, i) => [name, `${FAN_PUSH[i]} px/s² (gravity is 900)`, i === strength, setPush(Math.max(dir, 0), i)])));
+      el.append(plateChips(f, 'Runs', 'pressed', true));
+      if (!draft.plates.length) el.append(span('Add a plate to switch it on and off.', 'ed-note'));
+    } else if (ref.kind === 'belt') {
+      const belt = draft.belts[ref.i];
+      el.append(chips('Speed', BELT_NAMES.map((name, i) => [name, `${BELT_SPEEDS[i]} px/s`, belt.speed === BELT_SPEEDS[i], () => change(() => (belt.speed = BELT_SPEEDS[i]))])));
+      el.append(chips('', [['⇄ Reverse', 'Run the belt the other way', false, () => change(() => (belt.wall = [...belt.wall.slice(2), ...belt.wall.slice(0, 2)]))]]));
+    } else if (ref.kind === 'seesaw') {
+      const p = draft.seesaws[ref.i];
+      const arm = (side) => (d) => change(() => (p[side] = clamp(Math.round((p[side] + d * 10) / 10) * 10, ARM.min, ARM.max)));
+      el.append(stepRow('Left arm', p.left, arm('left'), ARM.min, ARM.max, ' px'));
+      el.append(stepRow('Right arm', p.right, arm('right'), ARM.min, ARM.max, ' px'));
+      el.append(stepRow('Angle', p.angle > 180 ? p.angle - 360 : p.angle, (d) => change(() => rotate(p, d * 15)), -Infinity, Infinity, '°'));
+      const { problem, clips } = seesawChecks()[ref.i];
+      if (problem) el.append(span(`⚠ It can't stand here: ${problem}. ▶ Test won't start until it has room.`, 'ed-note bad'));
+      else if (clips) el.append(span('⚠ Its swing passes through a wall. A marble on that arm can be carried through.', 'ed-note warn'));
     }
   }
 
@@ -646,7 +762,11 @@ export function createEditor(api) {
     const v = $('ed-verify');
     const n = draft.solution?.flat().length;
     v.className = !draft.solution ? '' : n ? 'ok' : 'warn';
-    if (!draft.solution) v.textContent = '🔒 Solve it in ▶ Test to unlock sharing.';
+    const bad = seesawChecks().find((c) => c.problem);
+    if (bad) {
+      v.className = 'warn';
+      v.textContent = `⚠ A seesaw can't stand where it is: ${bad.problem}. Fix it to test.`;
+    } else if (!draft.solution) v.textContent = '🔒 Solve it in ▶ Test to unlock sharing.';
     else if (!n) v.textContent = '⚠ Solved with no parts at all. Players can just press Run. Share anyway, or make it harder.';
     else v.textContent = `✓ Solved in ${draft.solution.length} take${draft.solution.length > 1 ? 's' : ''} with ${n} part${n === 1 ? '' : 's'}. Ready to share.`;
   }
@@ -663,6 +783,12 @@ export function createEditor(api) {
   }
 
   function test() {
+    const bad = seesawChecks().findIndex((c) => c.problem);
+    if (bad >= 0) {
+      selected = { kind: 'seesaw', i: bad };
+      api.notify(`That seesaw can't stand there: ${seesawChecks()[bad].problem}. Give it room to swing first.`);
+      return render();
+    }
     const key = boardKey();
     const lv = toLevel(draft, { hint: 'Testing your draft. Solve it to unlock sharing.' });
     close();
