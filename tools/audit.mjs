@@ -1,6 +1,8 @@
 // Difficulty audit: for each board, how many single-part placements solve its key
 // step, and how many solve it one take early (cheese). Optional JSON arg overrides
 // TUNING, e.g. node tools/audit.mjs catapult '{"wallBounce":0.15}'.
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import { LEVELS } from '../src/levels.js';
 import { TUNING } from '../src/sim.js';
 import { sweep } from './solve.mjs';
@@ -64,14 +66,34 @@ const STEPS = {
   ],
 };
 
-const [only, overrides] = process.argv.slice(2);
-if (overrides) Object.assign(TUNING, JSON.parse(overrides));
-for (const level of LEVELS) {
-  if (only && only !== 'all' && only !== level.id) continue;
-  for (const step of STEPS[level.id] || []) {
-    const prior = typeof step.prior === 'string' ? level.solution.slice(0, Number(step.prior.split(':')[1])) : step.prior;
-    const accept = step.goal === 'success' ? (r) => r.success : step.goal === 'glass' ? (r) => r.tallyTouches.some((t) => t.length) : (r) => r.platesDown[r.ticks - 1].includes(step.goal);
-    const n = sweep(level, prior, step.type, accept).length;
-    console.log(`${level.id.padEnd(14)} ${step.label.padEnd(22)} ${String(n).padStart(5)}`);
+function count(level, step) {
+  const prior = typeof step.prior === 'string' ? level.solution.slice(0, Number(step.prior.split(':')[1])) : step.prior;
+  const accept = step.goal === 'success' ? (r) => r.success : step.goal === 'glass' ? (r) => r.tallyTouches.some((t) => t.length) : (r) => r.platesDown[r.ticks - 1].includes(step.goal);
+  return sweep(level, prior, step.type, accept).length;
+}
+
+if (isMainThread) {
+  const [only, overrides = '{}'] = process.argv.slice(2);
+  const jobs = LEVELS.filter((l) => !only || only === 'all' || only === l.id).flatMap((level) => (STEPS[level.id] || []).map((step) => ({ id: level.id, step })));
+  const lines = new Array(jobs.length);
+  let next = 0;
+  let printed = 0;
+  const flush = () => {
+    while (printed < jobs.length && lines[printed] != null) console.log(lines[printed++]);
+  };
+  const workers = Math.min(jobs.length, Math.max(1, availableParallelism() - 1));
+  for (let w = 0; w < workers; w++) {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { overrides } });
+    const feed = () => (next < jobs.length ? worker.postMessage({ i: next, ...jobs[next++] }) : worker.terminate());
+    worker.on('message', ({ i, n }) => {
+      const { id, step } = jobs[i];
+      lines[i] = `${id.padEnd(16)} ${step.label.padEnd(24)} ${String(n).padStart(5)}`;
+      flush();
+      feed();
+    });
+    feed();
   }
+} else {
+  Object.assign(TUNING, JSON.parse(workerData.overrides));
+  parentPort.on('message', ({ i, id, step }) => parentPort.postMessage({ i, n: count(LEVELS.find((l) => l.id === id), step) }));
 }

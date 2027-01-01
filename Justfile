@@ -33,6 +33,6 @@ uitest filter="":
 determinism:
     node tools/determinism.mjs http://127.0.0.1:{{port}}/
 
-# Difficulty audit: solution counts for each board's key step (slow: ~30 s per line)
+# Difficulty audit: solution counts for each board's key step and cheese lines, one worker thread per core
 audit level="all" tuning="{}":
     node tools/audit.mjs {{level}} '{{tuning}}'
