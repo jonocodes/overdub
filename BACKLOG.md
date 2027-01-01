@@ -16,6 +16,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - This is a hobby project, browser only, and not for sale. Boards should be "not too hard, not too easy".
 - 3D isn't doing much for us. The diorama was removed, and the game stays flat 2D.
 - Committing and branching are fine without asking.
+- **From 2027-01-01 afternoon (supersedes below): no new levels.** Focus on making it look awesome and on mobile UI (stack the sidebar differently if needed). Queue items that add boards are cancelled, and new mechanics that need a board wait.
 - **From 2026-12-31 night: keep building until tokens run out.** Jono wants it to *look cool*. New levels (after the first 5), new mechanics and UI work are all welcome. When the queue runs dry, generate new ideas, score them, and build the best one. Mobile stays in **Later** until he asks.
 
 ## Implemented
@@ -173,17 +174,22 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 14 (2027-01-01 08:00)
 
-- [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first.
-- [ ] **Counterweight board** (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
+- [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first. Play and visual high/medium findings are fixed. Editor mediums are on an agent branch. The lows are still open (list in /tmp/review3.json).
+- [ ] **Mobile pass** (Jono asked 2027-01-01): layout under 900px with the sidebar stacked under the board, a sticky take bar, a scrolling tray, tap-sized handles, and phone-viewport uitests. Agent branch in progress.
+- [ ] ~~**Counterweight board**~~ (cancelled 2027-01-01: no new levels) (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
 
 ### Queue 15 (ideation workflow wf_1b43be6d-0bd, judged 2027-01-01 09:00: fun, fits ghosts, looks cool, cheapness; full build plans in /tmp/queue15.json)
 
-- [ ] **Hold pad: freeze an old ghost mid-flight** (5,5,4,3 = 17): This is the Sustain pad from the Later list and the starred BRAINSTORM idea, finally built. It keeps the ghost rule, and the mute pad gives an almost line-for-line template (mutedAt at sim.js:295/440/477, mutedAt(k) at main.js:1319), so it is the strongest new mechanic that fits in an hour.
+- [ ] ~~**Hold pad: freeze an old ghost mid-flight**~~ (cancelled 2027-01-01: needs a board. The WIP sim, render and codec are kept at tag `archive/hold-pad-wip`) (5,5,4,3 = 17): This is the Sustain pad from the Later list and the starred BRAINSTORM idea, finally built. It keeps the ghost rule, and the mute pad gives an almost line-for-line template (mutedAt at sim.js:295/440/477, mutedAt(k) at main.js:1319), so it is the strongest new mechanic that fits in an hour.
 - [x] **Tape-echo sends: older takes sound further away** (2,5,4,5 = 16): It's the 'echoes replay through a tape-delay filter' line from BRAINSTORM, which was never built (main.js has no createDelay). It changes audio only and makes every existing board sound like an overdub stack without touching the sim or the hashes.
 - [ ] **Tape-reverse takes** (4,5,5,2 = 16): It's the boldest take on the loop-pedal theme: a ghost runs backwards, starts where it ended and holds a plate at tick 0. It adds a new lever with no duplicate in the backlog. The sim seam is small because echoVel derives velocity from frame differences, though main.js plumbing and the board make it tight.
 - [ ] **Toggle plates: every arrival flips the door** (4,5,3,3 = 15): Parity across takes makes each added ghost matter in a new way, since a helpful ghost can shut your door. It reuses the plate, gate and fan pipeline as it is, fits the ghost rule through the unarmed-entry exclusion, and no one has tried it yet.
 - [ ] **Varispeed takes: double-time and half-time ghosts** (4,5,4,2 = 15): It's the loop pedal's octave switch, and a principled way past the Findings' dead end that a ghost knock can't lift you above the spout. It shares the playback seam with Tape-reverse, so it is cheap if that lands first and about an hour if it doesn't.
 - [ ] **Struck parts ring: planks and seesaws shiver like plucked strings** (3,3,5,3 = 14): It's render and audio only, so the hashes are untouched, and it answers Jono's 'make it look cool' directly. A 3-take machine reads as an instrument being played in each take's colour. It narrowly beats Wobble fan, which risks showing mostly red strands on fragile goldens.
+
+## Archive tags
+
+- `archive/hold-pad-wip`: an unfinished Hold pad (freeze a ghost mid-flight) with sim, render and codec but no board. Cancelled when new levels were ruled out.
 
 ## Idea pool (unscored)
 
@@ -347,3 +353,15 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Board order reshuffled for a smoother difficulty ramp (2s and 3s first, 4s in the 17–27 stretch, pinball and relay as the two 5s before the Playground sandbox), keeping each piece's first board early (plates 2, scaffolding 3, belts 4, seesaw 7, fans 10, glass 11, portals 13, delay 14, mute 21). Saves are keyed by id, so progress is unaffected.
   - New-piece badges: picker cards show "new: …" (green, bottom-left of the thumbnail) for the pieces (TIPS keys) and tray part types a board is the first to use (`NEW_PIECES`).
   - Tape echo: each voice bus gets a send → DelayNode (0.3 Hz wow) → lowpass → out with a feedback loop; `audio.mixFor(takeIndex())` at tick 0 sets the sends from `echoSend(age)` in `src/mix.js` (live dry; older = wetter 0.12/age, longer, darker, feedback ≤ 0.45). Relay clip: peak −8.3 dB, RMS −30.5 dB (was −11.7/−32), no clipping. ffmpeg on this box is broken (glibc), so loudness was measured by decodeAudioData in Chromium.
+  - Jono checked in (no new levels; look awesome; mobile). Counterweight board and Hold pad cancelled; the Hold pad WIP is archived at `archive/hold-pad-wip`.
+  - Review 3 fixes (play/visual):
+    - Backspace no longer undoes a ghost (use the button).
+    - Progress merges across tabs: `syncProgress` on boot, before writes and on `storage` events; `betterBest` resolves the same board.
+    - Enter/Space on a focused summary, link or select no longer trigger shortcuts.
+    - The take card reports the actual plate press ("pressed plate A at 1.2 s, then let go"), or "never touched", plus what that plate drives.
+    - Clicking the current board in the picker just closes it.
+    - A scrub pause stops the bed.
+    - The picker is modal (header/main inert, card hidden, focus moved to the current card).
+    - The poster legend moves to the title row.
+    - The encore caption shows under reduced motion.
+    - Tray buttons keep focus across re-renders.

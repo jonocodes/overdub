@@ -153,6 +153,81 @@ await test('Enter on a focused header button acts once', async (open) => {
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('two tabs keep each other\'s solved boards and bests', async (open) => {
+  const { page: a, ctx, errors } = await open(board('first-take'));
+  const b = await ctx.newPage();
+  b.on('pageerror', (e) => errors.push(e.message));
+  await b.goto(base + board('vanishing-bridge'));
+  await b.waitForFunction(() => window.game);
+  await playGolden(a);
+  await a.evaluate(() => game.finish());
+  await playGolden(b);
+  await b.evaluate(() => game.finish());
+  const st = await storage(b);
+  const best = JSON.parse(st.best);
+  expect(JSON.parse(st.solved).sort().join() === 'first-take,vanishing-bridge', st.solved);
+  expect(best['first-take'] && best['vanishing-bridge'], st.best);
+  expect((await a.evaluate(() => game.state.solved.has('vanishing-bridge'))), 'tab A never heard about B\'s solve');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('Backspace with nothing selected never undoes a ghost', async (open) => {
+  const { page } = await open(board('hold-the-door'));
+  await page.evaluate(() => { const g = game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); });
+  await page.keyboard.press('Backspace');
+  await page.evaluate(() => { game.run(); game.finish(); });
+  await page.keyboard.press('Backspace');
+  expect((await page.evaluate(() => game.state.committed.length)) === 1, 'ghost undone by Backspace');
+});
+
+await test('Space on a focused summary toggles it and does not run', async (open) => {
+  const { page } = await open(board('hold-the-door'));
+  await page.focus('#how summary');
+  await page.keyboard.press(' ');
+  expect((await page.evaluate(() => game.state.mode)) === 'build', 'Space on the summary started a run');
+});
+
+await test('take card on a fan board reports the press instead of a gate', async (open) => {
+  const { page } = await open(board('crosswind'));
+  await page.evaluate(() => { const g = game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  const text = await cardText(page);
+  expect(/pressed plate A/.test(text) && !/gate/.test(text), text);
+});
+
+await test('picking the current board in the picker keeps its ghosts', async (open) => {
+  const { page } = await open(board('hold-the-door'));
+  await page.evaluate(() => { const g = game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); });
+  await page.keyboard.press('b');
+  await page.click('.board-card.current');
+  expect((await page.evaluate(() => game.state.committed.length)) === 1, 'current board restarted');
+});
+
+await test('the picker is modal: the card behind is hidden and unreachable', async (open) => {
+  const { page } = await open(board('first-take'));
+  await playGolden(page);
+  await page.evaluate(() => game.finish());
+  await page.keyboard.press('b');
+  const st = await page.evaluate(() => ({ inert: document.querySelector('main').inert, vis: getComputedStyle(document.getElementById('card')).visibility, inPicker: !!document.activeElement.closest('#select') }));
+  expect(st.inert && st.vis === 'hidden' && st.inPicker, JSON.stringify(st));
+  await page.keyboard.press('Escape');
+  expect(!(await page.evaluate(() => document.querySelector('main').inert)), 'main still inert after closing');
+});
+
+await test('scrubbing a running take silences the bed', async (open) => {
+  const { page } = await open(board('echo-of-an-echo'));
+  await page.evaluate(() => { const g = game, s = g.state.level.solution; for (const k of [0, 1]) { g.place(s[k]); g.run(); g.finish(); g.keep(); } g.place(s[2]); g.run(); });
+  await page.waitForFunction(() => game.state.tick > 120);
+  await page.keyboard.press(',');
+  expect((await page.evaluate(() => game.audio.bed)) == null, 'bed still playing while paused');
+});
+
+await test('tray button keeps keyboard focus after placing', async (open) => {
+  const { page } = await open(board('hold-the-door'));
+  await page.focus('#tray button');
+  await page.keyboard.press('Enter');
+  expect((await page.evaluate(() => !!document.activeElement.closest('#tray'))), 'focus left the tray');
+});
+
 await test('typing in the share box does not trigger shortcuts', async (open) => {
   const { page } = await open(board('hold-the-door'));
   await playGolden(page);
@@ -200,7 +275,7 @@ await test('a miss at a shut gate names the plate', async (open) => {
 await test('keeping a take that missed plate A warns', async (open) => {
   const { page } = await open(board('hold-the-door'));
   await page.evaluate(() => { game.run(); game.finish(); });
-  expect((await cardText(page)).includes("didn't end on plate A"), await cardText(page));
+  expect((await cardText(page)).includes("never touched plate A, so as a ghost it won't open a gate"), await cardText(page));
 });
 
 await test('an invalid drop says why', async (open) => {
@@ -1353,7 +1428,7 @@ await test('keeping a take sweeps its path in its colour; undoing it rewinds', a
   expect((await page.evaluate(() => game.state.keepFx?.i)) === 0, 'no sweep after keeping');
   await page.waitForTimeout(1400);
   expect((await page.evaluate(() => game.state.keepFx)) == null, 'sweep never ended');
-  await page.keyboard.press('Backspace');
+  await page.click('#undo');
   const rw = await page.evaluate(() => ({ committed: game.state.committed.length, i: game.state.rewindFx?.i }));
   expect(rw.committed === 0 && rw.i === 0, `undo did not rewind: ${JSON.stringify(rw)}`);
   await page.waitForTimeout(900);

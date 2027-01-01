@@ -47,15 +47,37 @@ const state = {
   mouse: { x: 0, y: 0 },
   fast: false,
   paused: false,
-  solved: new Set(load('overdub.solved', [], Array.isArray)),
-  tipsSeen: load('overdub.tips', [], Array.isArray),
-  best: load('overdub.best', {}, (v) => v && typeof v === 'object' && !Array.isArray(v)),
+  solved: new Set(),
+  tipsSeen: [],
+  best: {},
   nextId: 1,
   lastRec: null,
   trayDrag: false,
   demo: null,
   custom: null,
 };
+
+function betterBest(a, b) {
+  if (!a || !b) return a || b;
+  const [win, lose] = b.parts < a.parts || (b.parts === a.parts && b.takes < a.takes) ? [b, a] : [a, b];
+  const out = { ...win, stars: Math.max(a.stars || 0, b.stars || 0) };
+  const time = Math.min(a.time ?? Infinity, b.time ?? Infinity);
+  if (Number.isFinite(time)) out.time = time;
+  return out;
+}
+
+function syncProgress() {
+  for (const id of load('overdub.solved', [], Array.isArray)) state.solved.add(id);
+  for (const k of load('overdub.tips', [], Array.isArray)) if (!state.tipsSeen.includes(k)) state.tipsSeen.push(k);
+  const stored = load('overdub.best', {}, (v) => v && typeof v === 'object' && !Array.isArray(v));
+  for (const [id, b] of Object.entries(stored)) state.best[id] = betterBest(state.best[id], b);
+}
+syncProgress();
+window.addEventListener('storage', (e) => {
+  if (!e.key?.startsWith('overdub.')) return;
+  syncProgress();
+  if (!$('select').hidden) renderStats();
+});
 
 // ---------- level + take flow ----------
 
@@ -223,6 +245,7 @@ function recordSolve() {
   if (state.custom) return state.custom.onSolve?.(machine);
   const lv = state.level;
   const { n, takes, stars } = score();
+  syncProgress();
   state.solved.add(lv.id);
   save('overdub.solved', [...state.solved]);
   const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
@@ -257,11 +280,14 @@ function finishRun(allowEncore = true) {
     ]);
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
-    const held = state.rec.platesDown[state.rec.ticks - 1];
+    const down = state.rec.platesDown;
+    const held = down[state.rec.ticks - 1];
+    const first = down.findIndex(Boolean);
     const plates = state.level.plates || [];
     const ended = held
       ? ` It ended holding plate ${held.split('').join(' + ')}.`
-      : plates.length ? ` It didn't end on plate ${plates.map((p) => p.id).join(' or ')}, so as a ghost it won't hold ${plates.length > 1 ? 'a' : 'the'} gate open.` : '';
+      : first >= 0 ? ` It pressed plate ${[...new Set(down.join(''))].sort().join(' + ')} at ${(first * DT).toFixed(1)} s, then let go.`
+      : plates.length ? ` It never touched plate ${plates.map((p) => p.id).join(' or ')}${untouched(state.level)}.` : '';
     showCard(
       `<b>Take ${k} recorded.</b>${ended}<br>Keep it and it replays as ghost ${k} next take, or redo it.`,
       [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake], hintOffer()],
@@ -639,7 +665,7 @@ canvas.addEventListener(
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || /^(Arrow|Home|End|Page)/.test(e.key))) return;
-  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.target.closest?.('button, summary, a, select, textarea') && (e.key === 'Enter' || e.key === ' ')) return;
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
@@ -713,7 +739,7 @@ window.addEventListener('keydown', (e) => {
       if (target && state.mode === 'build') {
         state.held = null;
         removePart(target);
-      } else if (e.key === 'Backspace') undoEcho();
+      }
       break;
   }
 });
@@ -886,9 +912,11 @@ function renderChrome() {
     d.title = i < takeIndex() ? `Take ${i + 1}: kept as a ghost` : i === takeIndex() ? `Take ${i + 1}: now` : `Take ${i + 1}`;
     $('takes').append(d);
   }
+  const focused = document.activeElement?.closest?.('#tray button')?.dataset.type;
   $('tray').innerHTML = '';
   for (const [type, n] of Object.entries(lv.tray)) {
     const b = document.createElement('button');
+    b.dataset.type = type;
     const left = n - used(type);
     b.innerHTML = `<span class="part">${partIcon(type)}${PART_TYPES[type].label}</span><span>${left} left</span>`;
     b.disabled = left <= 0;
@@ -900,6 +928,7 @@ function renderChrome() {
     };
     b.onclick = (e) => !e.detail && !state.demo && placeFromKeyboard(type);
     $('tray').append(b);
+    if (type === focused) b.focus({ preventScroll: true });
   }
   const canKeep = state.mode === 'result' && !state.rec.success && takesLeft() > 0;
   $('watch').textContent = state.demo ? '■ Stop watching' : '👀 Watch a solution';
@@ -1864,11 +1893,12 @@ function draw() {
   drawScene();
   drawFx(ctx, W, H);
   ctx.restore();
-  if (k) {
+  const bar = state.encore && calm.matches ? 1 : k;
+  if (bar) {
     ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, W, 34 * k);
-    ctx.fillRect(0, H - 34 * k, W, 34 * k);
-    ctx.globalAlpha = k;
+    ctx.fillRect(0, 0, W, 34 * bar);
+    ctx.fillRect(0, H - 34 * bar, W, 34 * bar);
+    ctx.globalAlpha = bar;
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 13px system-ui';
     ctx.fillText(state.clip ? `OVERDUB  ·  ${state.level.name}  ·  ¼ speed` : '🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
@@ -2005,6 +2035,11 @@ function delayTip(g) {
   return [...mid(g.wall), `This gate hears ${plate} ${d} late: it opens and shuts ${d} after the plate does. Watch each press travel along it.`];
 }
 
+function untouched(lv) {
+  const misses = [(lv.gates || []).some((g) => g.opensWhen.length) && 'open a gate', (lv.fans || []).some((f) => f.when?.length) && 'run a fan'].filter(Boolean);
+  return misses.length ? `, so as a ghost it won't ${misses.join(' or ')}` : '';
+}
+
 function plateTip(lv, id) {
   const drives = [(lv.gates || []).some((g) => g.opensWhen.includes(id)) && 'a gate stays open', (lv.fans || []).some((f) => f.when?.includes(id)) && 'a fan blows'].filter(Boolean);
   return `Plate ${id}: while a marble or a ghost sits on it, ${drives.length ? drives.join(' and ') : 'it counts as pressed'}.`;
@@ -2031,6 +2066,7 @@ function pickTip(lv) {
 
 function dismissTip() {
   if (!state.tip) return;
+  syncProgress();
   state.tipsSeen.push(state.tip.key);
   save('overdub.tips', state.tipsSeen);
   state.tip = null;
@@ -2629,16 +2665,16 @@ function drawPoster(c) {
   c.fillStyle = '#ffd16633';
   c.fillText('★'.repeat(3 - stars), W - 24, H + 34);
   c.textAlign = 'left';
-  c.font = '700 22px system-ui';
-  let x = Math.max(250, 48 + c.measureText(state.level.name).width);
+  c.font = '800 15px system-ui';
+  let x = 56 + c.measureText('O V E R D U B').width;
   paths.forEach((_, i) => {
     const last = i === paths.length - 1;
     const color = last ? LIVE : TAKE_COLORS[i];
     c.fillStyle = color;
-    takeMark(c, x, H + 57, 4.5, i);
+    takeMark(c, x, H + 27, 4.5, i);
     c.font = '600 12px system-ui';
     const text = last ? (paths.length > 1 ? `take ${i + 1} (live)` : 'the marble') : `ghost ${i + 1}`;
-    c.fillText(text, x + 9, H + 61);
+    c.fillText(text, x + 9, H + 31);
     x += c.measureText(text).width + 30;
   });
 }
@@ -2846,6 +2882,7 @@ function scrubTo(t) {
   state.tick = Math.max(0, Math.min(state.rec.ticks - 1, t));
   if (state.mode === 'run' && !state.paused) {
     state.paused = true;
+    audio.bedStop(0.3);
     renderChrome();
   }
 }
@@ -3080,8 +3117,9 @@ function openSelect() {
     const fresh = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">new: ${NEW_PIECES[i].join(', ')}</span>` : '';
     b.innerHTML = `${diff}${fresh}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
+      const same = i === state.levelIndex && !state.custom && !state.attract;
       closeSelect();
-      loadLevel(i);
+      if (!same) loadLevel(i);
     };
     grid.append(b);
   });
@@ -3091,6 +3129,8 @@ function openSelect() {
   renderMine();
   $('select').hidden = false;
   document.body.classList.add('picking');
+  for (const el of document.querySelectorAll('header, main')) el.inert = true;
+  (grid.querySelector('.current') || grid.querySelector('button'))?.focus({ preventScroll: true });
 }
 
 /** A strip of lifetime numbers under the picker header, and a shortcut to the first unsolved board. */
@@ -3156,6 +3196,7 @@ function renderMine() {
 function closeSelect() {
   $('select').hidden = true;
   document.body.classList.remove('picking');
+  for (const el of document.querySelectorAll('header, main')) el.inert = false;
   if (state.attract) {
     const home = state.attract.home;
     state.attract = null;
