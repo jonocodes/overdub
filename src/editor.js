@@ -2,7 +2,7 @@
 // in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
 import { estimateBoard } from './estimate.js';
-import { theme } from './themes/index.js';
+import { theme, onThemeChange } from './themes/index.js';
 import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
 const KEY = 'overdub.boards';
@@ -20,22 +20,22 @@ const withId = (id, d) => ({ id, ...d });
 
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const TOOLS = [
-  { id: 'select', label: 'Move', key: 'v', help: 'Drag anything to move it. Drag a wall end to stretch it, or a box corner to resize it.', icon: svg('<path d="M6 3l12 9.5-5.6 1.1 3.4 6.6-2.6 1.3-3.3-6.7L6 18.6z" fill="#e8ebff"/>') },
-  { id: 'erase', label: 'Erase', key: 'x', help: 'Click something to remove it. Right-click erases with any tool.', icon: svg('<g transform="rotate(-35 12 12)"><rect x="3" y="8" width="18" height="8" rx="2" fill="#ff7a95"/><rect x="3" y="8" width="7" height="8" rx="2" fill="#ffd0da"/></g>') },
-  { id: 'wall', label: 'Wall', key: 'w', help: 'Drag to draw a wall. Ends snap to the grid.', icon: svg('<line x1="4" y1="18" x2="20" y2="6" stroke="#9aa5d6" stroke-width="5" stroke-linecap="round"/><line x1="5" y1="16.5" x2="19" y2="6" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>') },
-  { id: 'scaffold', label: 'Scaffold', key: 'a', help: 'Drag to draw scaffolding: a wall that stands in take 1 only. Later takes fall through it, but ghost 1 still rolls along it.', icon: svg('<line x1="4" y1="18" x2="20" y2="6" stroke="#4fd1ff" stroke-width="5" stroke-linecap="round"/><line x1="5.5" y1="16.9" x2="18.5" y2="7.1" stroke="#fff" stroke-opacity=".85" stroke-width="1.3" stroke-dasharray="2.6 2.4"/>') },
-  { id: 'goal', label: 'Goal', key: 'g', help: 'Drag a box for the goal. There is one goal, so drawing a new one moves it.', icon: svg('<rect x="3.5" y="7.5" width="17" height="11" fill="#7dff9a30" stroke="#7dff9a" stroke-dasharray="3 2"/>') },
-  { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: svg('<circle cx="12" cy="12" r="6.5" fill="#e8ecff"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="#7f8fe0" stroke-width="1.6" fill="none"/>') },
-  { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd166"/>') },
-  { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: svg('<rect x="3" y="9" width="18" height="9" fill="#ffd16633"/><rect x="3" y="15" width="18" height="3" fill="#ffd166"/>') },
-  { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate or add a delay.', icon: svg('<rect x="10" y="3" width="4.5" height="18" rx="2" fill="#ff9f43"/>') },
-  { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: svg('<rect x="9" y="3" width="6" height="18" fill="#9be8ff40" stroke="#9be8ff" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="#fff" stroke-width=".9"/>') },
-  { id: 'fan', label: 'Fan', key: 'f', help: 'Drag a box of moving air. Select it to set which way it blows and which plate switches it on.', icon: svg('<rect x="4.5" y="3.5" width="15" height="17" fill="#8ff0ff14" stroke="#8ff0ff88" stroke-dasharray="2.5 2"/><path d="M9 18V7.5M15 18V7.5M6.6 10L9 7.5l2.4 2.5M12.6 10L15 7.5l2.4 2.5" stroke="#8ff0ff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
-  { id: 'belt', label: 'Belt', key: 'c', help: 'Drag a fixed conveyor belt. It carries marbles from where you start dragging towards where you stop.', icon: svg('<rect x="2.5" y="9" width="19" height="7" rx="3.5" fill="#15182c" stroke="#9aa5d6" stroke-width="2"/><path d="M7.5 11l2 1.5-2 1.5M11.5 11l2 1.5-2 1.5M15.5 11l2 1.5-2 1.5" stroke="#9aa5d6" stroke-width="1.2" fill="none"/>') },
-  { id: 'seesaw', label: 'Seesaw', key: 'e', help: 'Click to place a fixed seesaw pivot. Select it to set its arms and angle; R rotates it.', icon: svg('<path d="M12 12.5l-4.5 7.5h9z" fill="#8e97c4"/><rect x="6" y="19.5" width="12" height="1.6" fill="#3a4068"/><line x1="2.5" y1="15.2" x2="21.5" y2="9.2" stroke="#c9cfee" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12.2" r="1.5" fill="#2a2f50"/>') },
-  { id: 'portal', label: 'Portal', key: 'o', help: 'Click for one ring, then again for its partner. Up to 2 pairs.', icon: svg('<circle cx="12" cy="12" r="7" fill="#0b0a1f" stroke="#b48cff" stroke-width="2.2"/><path d="M12 5a7 7 0 0 1 7 7" stroke="#eadfff" stroke-width="2.2" fill="none"/>') },
-  { id: 'mute', label: 'Mute', key: 'u', help: 'Drag a box for a mute pad. A marble from a later take rolling over it silences a ghost for the rest of the run; select it to pick which.', icon: svg('<rect x="3" y="4.5" width="18" height="15" rx="3" fill="#0b0e1d" stroke="#4fd1ff" stroke-dasharray="2.5 2"/><path d="M6.5 10h2.2l3-2.6v9.2l-3-2.6H6.5z" fill="#4fd1ff"/><path d="M14.2 9.6l4 4.8M18.2 9.6l-4 4.8" stroke="#4fd1ff" stroke-width="1.5" stroke-linecap="round"/>') },
-  { id: 'noBuild', label: 'No parts', key: 'n', help: 'Drag a box where players may not put parts.', icon: svg('<rect x="3.5" y="5.5" width="17" height="13" fill="#ff446618" stroke="#ff4466aa" stroke-dasharray="3 2"/><path d="M6 18l8-12M11 18l8-12" stroke="#ff446666" stroke-width="1.5"/>') },
+  { id: 'select', label: 'Move', key: 'v', help: 'Drag anything to move it. Drag a wall end to stretch it, or a box corner to resize it.', icon: (C) => svg(`<path d="M6 3l12 9.5-5.6 1.1 3.4 6.6-2.6 1.3-3.3-6.7L6 18.6z" fill="${C.live}"/>`) },
+  { id: 'erase', label: 'Erase', key: 'x', help: 'Click something to remove it. Right-click erases with any tool.', icon: (C) => svg(`<g transform="rotate(-35 12 12)"><rect x="3" y="8" width="18" height="8" rx="2" fill="${C.invalid}"/><rect x="3" y="8" width="7" height="8" rx="2" fill="${C.live}" fill-opacity=".75"/></g>`) },
+  { id: 'wall', label: 'Wall', key: 'w', help: 'Drag to draw a wall. Ends snap to the grid.', icon: (C) => svg(`<line x1="4" y1="18" x2="20" y2="6" stroke="${C.wall[1]}" stroke-width="5" stroke-linecap="round"/><line x1="5" y1="16.5" x2="19" y2="6" stroke="${C.live}" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>`) },
+  { id: 'scaffold', label: 'Scaffold', key: 'a', help: 'Drag to draw scaffolding: a wall that stands in take 1 only. Later takes fall through it, but ghost 1 still rolls along it.', icon: (C) => svg(`<line x1="4" y1="18" x2="20" y2="6" stroke="${C.takes[0]}" stroke-width="5" stroke-linecap="round"/><line x1="5.5" y1="16.9" x2="18.5" y2="7.1" stroke="${C.scaffoldDash}" stroke-opacity=".85" stroke-width="1.3" stroke-dasharray="2.6 2.4"/>`) },
+  { id: 'goal', label: 'Goal', key: 'g', help: 'Drag a box for the goal. There is one goal, so drawing a new one moves it.', icon: (C) => svg(`<rect x="3.5" y="7.5" width="17" height="11" fill="${C.goal}" fill-opacity=".19" stroke="${C.goal}" stroke-dasharray="3 2"/>`) },
+  { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: (C) => svg(`<circle cx="12" cy="12" r="6.5" fill="${C.live}"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="${C.spout}" stroke-width="1.6" fill="none"/>`) },
+  { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: (C) => svg(`<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="${C.star}"/>`) },
+  { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: (C) => svg(`<rect x="3" y="9" width="18" height="9" fill="${C.plate}" fill-opacity=".2"/><rect x="3" y="15" width="18" height="3" fill="${C.plate}"/>`) },
+  { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate or add a delay.', icon: (C) => svg(`<rect x="10" y="3" width="4.5" height="18" rx="2" fill="${C.gate}"/>`) },
+  { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: (C) => svg(`<rect x="9" y="3" width="6" height="18" fill="${C.glass}" fill-opacity=".25" stroke="${C.glass}" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="${C.glassShine}" stroke-width=".9"/>`) },
+  { id: 'fan', label: 'Fan', key: 'f', help: 'Drag a box of moving air. Select it to set which way it blows and which plate switches it on.', icon: (C) => svg(`<rect x="4.5" y="3.5" width="15" height="17" fill="${C.fan}" fill-opacity=".08" stroke="${C.fan}" stroke-opacity=".53" stroke-dasharray="2.5 2"/><path d="M9 18V7.5M15 18V7.5M6.6 10L9 7.5l2.4 2.5M12.6 10L15 7.5l2.4 2.5" stroke="${C.fan}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`) },
+  { id: 'belt', label: 'Belt', key: 'c', help: 'Drag a fixed conveyor belt. It carries marbles from where you start dragging towards where you stop.', icon: (C) => svg(`<rect x="2.5" y="9" width="19" height="7" rx="3.5" fill="${C.beltTrack}" stroke="${C.belt}" stroke-width="2"/><path d="M7.5 11l2 1.5-2 1.5M11.5 11l2 1.5-2 1.5M15.5 11l2 1.5-2 1.5" stroke="${C.belt}" stroke-width="1.2" fill="none"/>`) },
+  { id: 'seesaw', label: 'Seesaw', key: 'e', help: 'Click to place a fixed seesaw pivot. Select it to set its arms and angle; R rotates it.', icon: (C) => svg(`<path d="M12 12.5l-4.5 7.5h9z" fill="${C.seesawStand[0]}"/><rect x="6" y="19.5" width="12" height="1.6" fill="${C.seesawBase}"/><line x1="2.5" y1="15.2" x2="21.5" y2="9.2" stroke="${C.boardSeesaw}" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12.2" r="1.5" fill="${C.pivotHole}"/>`) },
+  { id: 'portal', label: 'Portal', key: 'o', help: 'Click for one ring, then again for its partner. Up to 2 pairs.', icon: (C) => svg(`<circle cx="12" cy="12" r="7" fill="${C.portalCore[1]}" stroke="${C.portals[0]}" stroke-width="2.2"/><path d="M12 5a7 7 0 0 1 7 7" stroke="${C.portalSpark}" stroke-width="2.2" fill="none"/>`) },
+  { id: 'mute', label: 'Mute', key: 'u', help: 'Drag a box for a mute pad. A marble from a later take rolling over it silences a ghost for the rest of the run; select it to pick which.', icon: (C) => svg(`<rect x="3" y="4.5" width="18" height="15" rx="3" fill="${C.mutePad}" stroke="${C.takes[0]}" stroke-dasharray="2.5 2"/><path d="M6.5 10h2.2l3-2.6v9.2l-3-2.6H6.5z" fill="${C.takes[0]}"/><path d="M14.2 9.6l4 4.8M18.2 9.6l-4 4.8" stroke="${C.takes[0]}" stroke-width="1.5" stroke-linecap="round"/>`) },
+  { id: 'noBuild', label: 'No parts', key: 'n', help: 'Drag a box where players may not put parts.', icon: (C) => svg(`<rect x="3.5" y="5.5" width="17" height="13" fill="${C.noBuild}" fill-opacity=".1" stroke="${C.noBuild}" stroke-opacity=".67" stroke-dasharray="3 2"/><path d="M6 18l8-12M11 18l8-12" stroke="${C.noBuild}" stroke-opacity=".4" stroke-width="1.5"/>`) },
 ];
 const SINGLE = new Set(['spout', 'star', 'goal']);
 const LISTS = { wall: 'walls', scaffold: 'scaffold', gate: 'gates', glass: 'glass', belt: 'belts', plate: 'plates', noBuild: 'noBuild', fan: 'fans', portal: 'portals', seesaw: 'seesaws', mute: 'mutes' };
@@ -765,10 +765,13 @@ export function createEditor(api) {
     b.className = 'tool';
     b.dataset.tool = t.id;
     b.title = `${t.help} (${t.key.toUpperCase()})`;
-    b.innerHTML = `${t.icon}<span>${t.label}</span>`;
+    b.innerHTML = `${t.icon(theme.colors)}<span>${t.label}</span>`;
     b.onclick = () => pick(t.id);
     $('ed-tools').append(b);
   }
+  onThemeChange(() => {
+    for (const t of TOOLS) $('ed-tools').querySelector(`[data-tool="${t.id}"] svg`).outerHTML = t.icon(theme.colors);
+  });
 
   function stepper(el, onStep, what) {
     const minus = document.createElement('button');

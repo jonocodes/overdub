@@ -2328,6 +2328,19 @@ await test('themes: picking a theme switches it at once and persists across a re
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('themes: the editor tool icons take the active theme colours, and recolour on a switch', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => game.openSelect());
+  await page.click('#make-board');
+  const icon = () => page.evaluate(() => document.querySelector('#ed-tools [data-tool="wall"] svg line').getAttribute('stroke'));
+  const space = await icon();
+  await page.evaluate(() => game.setTheme('steampunk'));
+  const brass = await icon();
+  expect(space && brass && space !== brass, `wall icon stayed ${space} -> ${brass}`);
+  expect(await page.evaluate(() => document.querySelectorAll('#ed-tools svg').length) === 16, 'lost a tool icon on the switch');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('themes: switching redraws the picker thumbnails, your machine and your boards', async (open) => {
   const draft = { name: 'Straight down', takes: 1, tray: { plank: 1 }, spout: { x: 100, y: 60 }, goal: { x: 50, y: 480, w: 100, h: 96 }, walls: [[20, 580, 780, 580]] };
   const { page, errors } = await open(board('first-take'), `localStorage.setItem('overdub.draft', ${JSON.stringify(JSON.stringify(draft))})`);
