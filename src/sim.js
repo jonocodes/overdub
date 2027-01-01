@@ -319,7 +319,8 @@ export function runTake(level, parts, echoes = []) {
   const events = [];
   const armedAt = echoes.map(() => -1);
   const mutedAt = echoes.map(() => -1);
-  const heard = (i) => mutedAt[i] < 0;
+  const home = (i) => echoes[i].reversed && t >= echoes[i].ticks;
+  const heard = (i) => mutedAt[i] < 0 && !home(i);
   const gateOpen = [];
   const fanOn = [];
   const platesDown = [];
@@ -452,7 +453,7 @@ export function runTake(level, parts, echoes = []) {
     if (hit > 80) events.push({ t, kind: 'hit', x: b.x, y: b.y, v: hit });
 
     echoes.forEach((e, i) => {
-      if (armedAt[i] >= 0) return;
+      if (armedAt[i] >= 0 || home(i)) return;
       const [ex, ey] = echoPos(e, t);
       if (hypot(b.x - ex, b.y - ey) > ARM_GAP) armedAt[i] = t;
     });

@@ -445,3 +445,18 @@ test('a reversed ghost that ends by the spout never flings you at tick 0: it sta
   assert.ok(!two.events.some((e) => e.kind === 'echo-hit'));
   assert.deepEqual(two.frames.slice(0, one.frames.length), one.frames, 'you replay take 1 untouched');
 });
+
+test('a reversed ghost that has rolled home into the spout is gone: it no longer plugs it or knocks you', () => {
+  const level = LEVELS.find((l) => l.id === 'rewind');
+  const [one] = runAll(level, [level.solution[0]]);
+  assert.equal(one.platesDown.at(-1), 'A');
+  const parts = level.solution[0].map((p) => ({ ...p, take: 0 })).concat([{ type: 'plank', x: 400, y: 50, angle: 0 }]);
+  const late = (r) => r.events.filter((e) => e.t >= one.ticks && e.kind === 'echo-hit');
+  const two = runTake(level, parts, [one]);
+  assert.ok(two.ticks > one.ticks + 60, 'you are still by the spout after ghost 1 gets home');
+  assert.deepEqual(late(two), []);
+  const { reversed, ...parked } = playback(level, one, 0);
+  assert.ok(reversed);
+  const stuck = runTake({ ...level, reverse: [] }, parts, [parked]);
+  assert.ok(late(stuck).length > 0, 'the same frames left parked in the spout would keep knocking you');
+});

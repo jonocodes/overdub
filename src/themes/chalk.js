@@ -1270,6 +1270,9 @@ function reverseBadge(c, x, y, color, scale = 1) {
     g.beginPath();
     g.roundRect(-1.7 * s, -1.35 * s, 3.4 * s, 2.7 * s, 1.35 * s);
     g.fill();
+    const r = 1.35 * s;
+    const ring = [...circlePts(0.35 * s, 0, r, -Math.PI / 2, Math.PI / 2), ...circlePts(-0.35 * s, 0, r, Math.PI / 2, 1.5 * Math.PI)];
+    stroke(g, [...ring, ring[0]], { color, width: Math.max(1, s * 0.28), n: 1, seed: 70, dust: 0, amp: 0.3, over: 0, alpha: 0.7 });
     for (const tip of [-s, 0]) stroke(g, [[tip + s, -s * 0.8], [tip, 0], [tip + s, s * 0.8]], { color, width: Math.max(1.4, s * 0.5), n: 2, seed: tip ? 71 : 72, dust: 0, amp: 0.3, over: 0 });
   }, { density: 0.15 });
 }

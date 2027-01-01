@@ -233,6 +233,7 @@ details ul { padding-left: 18px; }
 #timeline[hidden] { display: flex; visibility: hidden; }
 #tl-play { width: 34px; padding: 2px 0; }
 #tl-track { position: relative; flex: 1; height: 26px; }
+#tl-gutter { width: 14px; height: 100%; margin-right: -6px; flex: none; }
 #tl-marks { position: absolute; inset: 0 8px; pointer-events: none; }
 #tl-lanes { position: absolute; left: 8px; top: 0; width: calc(100% - 16px); height: 100%; pointer-events: none; }
 #tl-marks i { position: absolute; top: 1px; width: 2px; height: 24px; border-radius: 1px; transform: translateX(-50%); opacity: 0.75; }
