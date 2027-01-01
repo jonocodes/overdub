@@ -2171,14 +2171,26 @@ function editSelected(fn) {
     if (state.selected && state.mode === 'build' && !state.demo) fn(state.selected);
   };
 }
-$('h-left').onclick = editSelected((p) => rotate(p, -1));
-$('h-right').onclick = editSelected((p) => rotate(p, 1));
-$('h-flip').onclick = editSelected((p) => {
+/** Touch acts on lift-off: a tap straight after a drag can lose its click. */
+function onHandle(id, fn) {
+  const el = $(id);
+  const act = editSelected(fn);
+  let tapped = 0;
+  el.onpointerup = (e) => {
+    if (e.pointerType === 'mouse') return;
+    tapped = e.timeStamp;
+    act(e);
+  };
+  el.onclick = (e) => (e.timeStamp - tapped < 800 ? e.stopPropagation() : act(e));
+}
+onHandle('h-left', (p) => rotate(p, -1));
+onHandle('h-right', (p) => rotate(p, 1));
+onHandle('h-flip', (p) => {
   const before = p.angle;
   p.angle = (p.angle + 180) % 360;
   if (!placeable(p)) p.angle = before;
 });
-$('h-delete').onclick = editSelected((p) => removePart(p));
+onHandle('h-delete', (p) => removePart(p));
 
 let lastFrame = performance.now();
 function frame() {

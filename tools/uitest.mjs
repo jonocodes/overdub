@@ -1667,7 +1667,7 @@ await test('phone: drag a part from the tray onto the board by touch (it rides a
   await touchDrag(page, await centre(page, '#tray button'), await onBoard(page, 160, 190));
   const placed = await page.evaluate(() => game.state.current.map((p) => `${p.type}@${p.x},${p.y}`));
   expect(placed.join() === 'plank@160,120', `placed ${placed}`);
-  await page.waitForTimeout(800);
+  await page.locator('#h-right').waitFor({ timeout: 3000 }).catch(() => {});
   const size = await page.locator('#h-right').boundingBox();
   expect(size, `no handles: ${JSON.stringify(await page.evaluate(() => ({ sel: game.state.selected?.id, held: !!game.state.held, mode: game.state.mode })))}`);
   expect(size.width >= 40 && size.height >= 40, `handle is ${size.width}x${size.height}`);
