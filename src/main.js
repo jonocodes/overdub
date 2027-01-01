@@ -87,6 +87,8 @@ function startLevel(level, i, custom, attract = false) {
   state.current = [];
   state.held = null;
   state.lastRec = null;
+  state.misses = 0;
+  state.hint = null;
   toBuild();
 }
 
@@ -205,12 +207,13 @@ function finishRun(allowEncore = true) {
       : plates.length ? ` It didn't end on plate ${plates.map((p) => p.id).join(' or ')}, so as a ghost it won't hold ${plates.length > 1 ? 'a' : 'the'} gate open.` : '';
     showCard(
       `<b>Take ${k} recorded.</b>${ended}<br>Keep it and it replays as ghost ${k} next take, or redo it.`,
-      [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake]],
+      [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake], hintOffer()],
     );
   } else {
+    if (!state.rec.scripted) state.misses++;
     showCard(
       `<b>${state.level.takes > 1 ? 'Out of takes.' : 'Missed.'}</b> ${missReason()}<br>${state.level.takes > 1 ? 'Redo this take, or undo a ghost to change an earlier take.' : 'Move your parts and try again.'}`,
-      [['↺ Redo take', redoTake, true], state.committed.length ? ['⤺ Undo last ghost', undoEcho] : null],
+      [['↺ Redo take', redoTake, true], state.committed.length ? ['⤺ Undo last ghost', undoEcho] : null, hintOffer()],
     );
   }
   renderChrome();
@@ -319,10 +322,73 @@ function dropHeld(cancel = false) {
   renderChrome();
 }
 
-function notify(text) {
-  state.notice = { text, until: performance.now() + 2500 };
+function notify(text, ms = 2500) {
+  state.notice = { text, until: performance.now() + ms };
   renderChrome();
-  setTimeout(renderChrome, 2600);
+  setTimeout(renderChrome, ms + 100);
+}
+
+const HINT_AFTER = 3;
+
+function sameTake(parts, golden) {
+  return parts.length === golden.length && golden.every((g) => parts.some((p) => p.type === g.type && Math.hypot(p.x - g.x, p.y - g.y) < 40));
+}
+
+function hintOffer() {
+  const sol = state.level.solution;
+  if (state.misses < HINT_AFTER || !sol?.length || state.demo) return null;
+  if (state.hint?.level === 2) return null;
+  return [state.hint ? '💡 Show the part' : '💡 Nudge', giveHint];
+}
+
+/** Points at the maker's part for the first take where the player's route leaves the golden one. */
+function giveHint() {
+  const sol = state.level.solution;
+  let j = state.committed.findIndex((t, i) => !sameTake(t.parts, sol[i] || []));
+  if (j < 0) j = Math.min(takeIndex(), sol.length - 1);
+  const n = sol[j].length;
+  const level = state.hint?.take === j || !n ? 2 : 1;
+  state.hint = { take: j, level };
+  redoTake();
+  const away = j < takeIndex() ? ` Your ghost ${j + 1} went another way, so ⤺ undo back to take ${j + 1} to follow it.` : '';
+  if (!n) notify(`💡 The maker's take ${j + 1} uses no parts at all: run it empty and keep it as ghost ${j + 1}.${away}`, 9000);
+  else if (level === 1) notify(`💡 The maker's take ${j + 1} part${n > 1 ? 's go' : ' goes'} somewhere in the glow.${away}`, 9000);
+  else notify(`💡 The dashed outline is exactly where the maker put ${n > 1 ? 'them' : 'it'}.${away}`, 9000);
+}
+
+function drawHint(c) {
+  const h = state.hint;
+  const golden = state.level.solution?.[h.take] || [];
+  const color = TAKE_COLORS[h.take];
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 400);
+  for (const p of golden) {
+    if (h.level === 1) {
+      const x = p.x + (((p.x * 7 + p.y * 13) % 61) - 30);
+      const y = p.y + (((p.x * 11 + p.y * 5) % 41) - 20);
+      const g = c.createRadialGradient(x, y, 0, x, y, 85);
+      g.addColorStop(0, `${color}${Math.round(70 + 40 * pulse).toString(16)}`);
+      g.addColorStop(1, `${color}00`);
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, 85, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      const sg = partSegment(p);
+      const a = Math.atan2(sg.by - sg.ay, sg.bx - sg.ax);
+      const r = PLANK_H + 4;
+      c.save();
+      c.strokeStyle = color;
+      c.globalAlpha = 0.55 + 0.45 * pulse;
+      c.lineWidth = 2;
+      c.setLineDash([7, 5]);
+      c.beginPath();
+      c.arc(sg.ax, sg.ay, r, a + Math.PI / 2, a + (3 * Math.PI) / 2);
+      c.arc(sg.bx, sg.by, r, a - Math.PI / 2, a + Math.PI / 2);
+      c.closePath();
+      c.stroke();
+      c.restore();
+    }
+  }
 }
 
 function problemFor(part) {
@@ -1465,6 +1531,8 @@ function drawScene() {
     const held = state.held?.part === p;
     drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
   }
+
+  if (state.mode === 'build' && state.hint?.take === takeIndex()) drawHint(ctx);
 
   if (coachStep() === 'place' && !state.held) {
     const p = state.level.solution[0][0];

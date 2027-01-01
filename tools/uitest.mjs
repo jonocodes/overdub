@@ -776,6 +776,47 @@ await test('my boards: no section until you build something', async (open) => {
   expect(errors.length === 0, errors.join('; '));
 });
 
+const missOnce = (page) => page.evaluate(() => { game.run(); game.finish(); });
+
+await test('hint ladder: after 3 misses a Nudge glows, then Show the part outlines it, then no more', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  for (let i = 0; i < 2; i++) {
+    await missOnce(page);
+    expect(!(await cardText(page)).includes('Nudge'), `Nudge offered after ${i + 1} misses`);
+    await page.locator('#card-buttons button', { hasText: 'Redo' }).click();
+  }
+  await missOnce(page);
+  await page.locator('#card-buttons button', { hasText: 'Nudge' }).click();
+  let st = await page.evaluate(() => ({ mode: game.state.mode, hint: game.state.hint }));
+  expect(st.mode === 'build' && st.hint.take === 0 && st.hint.level === 1, JSON.stringify(st));
+  expect((await status(page)).includes('glow'), await status(page));
+  await missOnce(page);
+  await page.locator('#card-buttons button', { hasText: 'Show the part' }).click();
+  st = await page.evaluate(() => game.state.hint);
+  expect(st.level === 2, JSON.stringify(st));
+  expect((await status(page)).includes('dashed outline'), await status(page));
+  await missOnce(page);
+  expect(!(await cardText(page)).includes('💡'), 'a hint was offered after the outline');
+  await page.evaluate(() => game.loadLevel(1));
+  expect(await page.evaluate(() => game.state.hint === null && game.state.misses === 0), 'hint carried to the next board');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('hint ladder: a ghost off the maker route points back at its take', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await missOnce(page);
+  await page.locator('#card-buttons button', { hasText: 'Keep' }).click();
+  for (let i = 0; i < 3; i++) {
+    await missOnce(page);
+    if (i < 2) await page.locator('#card-buttons button', { hasText: 'Redo' }).click();
+  }
+  await page.locator('#card-buttons button', { hasText: 'Nudge' }).click();
+  const st = await page.evaluate(() => game.state.hint);
+  expect(st.take === 0, JSON.stringify(st));
+  expect((await status(page)).includes('undo back to take 1'), await status(page));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
