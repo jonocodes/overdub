@@ -14,9 +14,15 @@ just check   # tests, golden solutions in Chromium, and cross-browser recording 
 
 The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden solutions of the showpiece boards play on a loop, and each hit lights up the letter of the OVERDUB title above it in that take's colour. `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`. Once you've solved a board, a strip under the header counts boards at par, maker times beaten and ghosts in your winning machines, with a button to the first unsolved board. A solved board's card shows your last winning machine: its parts in their take colours and every take's path, re-simulated from the takes saved in `overdub.best` (it falls back to the plain board if they no longer solve). Hover it and the machine plays in the thumbnail, every take's marble at once.
 
-**🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one. If the rebuilt machine reaches the goal, the board offers **▶ Watch it run**. It replays their takes with captions, doesn't count as your solve, and then lets you build your own or start from theirs.
+## Playing
 
 Beside the take dots, a small **looper** draws one ring per take around a playhead that sweeps through the run, like a loop pedal. A kept take's ring lights from the moment its ghost arms until the run ends or the ghost is muted, and it flashes as the ghost arms. Rings for takes still to come are dotted. Keeping a take "prints" it: its path sweeps across the board in its colour with three rising notes in its voice. Undoing a ghost rewinds it: the marble runs back along its path to the spout as the trail retracts, with the notes falling.
+
+The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. A muted ghost's lane goes quiet from the mute. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
+
+After three misses on a board, the miss card offers **💡 Nudge**: a glow near where the board's golden solution puts a part, for the first take where your ghosts leave the golden route. Asking again gives **💡 Show the part**, a dashed outline of the exact spot.
+
+Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
 **🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
 
@@ -24,11 +30,7 @@ Beside the take dots, a small **looper** draws one ring per take around a playhe
 
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
-The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. A muted ghost's lane goes quiet from the mute. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
-
-After three misses on a board, the miss card offers **💡 Nudge**: a glow near where the board's golden solution puts a part, for the first take where your ghosts leave the golden route. Asking again gives **💡 Show the part**, a dashed outline of the exact spot.
-
-Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
+**🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one. If the rebuilt machine reaches the goal, the board offers **▶ Watch it run**. It replays their takes with captions, doesn't count as your solve, and then lets you build your own or start from theirs.
 
 ## Making boards
 
