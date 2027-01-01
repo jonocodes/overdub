@@ -1,0 +1,45 @@
+# OVERDUB (prototype)
+
+A throwaway browser prototype of the contraption-puzzle idea picked in [BRAINSTORM.md](BRAINSTORM.md). You build a machine in **takes**, the way a loop pedal builds a song in layers. When you keep a take, it replays as a **ghost** in later takes. The code calls ghosts *echoes*.
+
+This is a hobby project for the browser only, with no build step and no dependencies.
+
+## Run it
+
+```sh
+just serve   # http://127.0.0.1:8123
+just test    # node --test
+just check   # tests, then play every board's golden solution in Chromium (needs `just serve`)
+```
+
+Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
+
+## The ghost rules
+
+- A ghost replays its take's marble exactly and acts with infinite mass. It can push you and slam seesaws, but nothing pushes it.
+- A ghost is harmless while it still overlaps your live marble. It becomes solid once your paths split. This is why a take with no new parts replays identically.
+- A ghost only touches things that existed in its own take. It passes through parts you added later.
+- Ghosts press plates, and plates open gates.
+
+## Parts
+
+- **Plank / long plank:** fixed segments. Rotate them in 15° steps.
+- **Trampoline:** a short pad that returns 80% of the marble's impact speed.
+- **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `src/sim.js` | A deterministic fixed-step physics sim (marble vs. segments and seesaws, ghost replay). It has no DOM, so the browser and the tests both import it. |
+| `src/levels.js` | Board data: walls, seesaws, plates, gates, goal, tray, take limit, and a golden `solution` with demo `notes` per board. |
+| `src/main.js` | Canvas rendering, input, the take workflow and sound. |
+| `test/` | Golden solutions, determinism and the ghost-rule invariants. |
+| `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
+| `tools/shots.mjs` | Plays every board's golden solution in Chromium, takes screenshots and reports page errors. It uses the Nix-store Chromium. |
+
+## Designing a board
+
+1. Sketch the walls in `src/levels.js`, then run `just solve <id> <part> '<prior takes>'`. It prints how many single-part placements solve the board. Zero means the board is impossible. Thousands means it's trivial. Adding `catapult` as the goal argument counts only solutions where a ghost slams a seesaw.
+2. To check for cheese, run the same command with fewer takes. For example, `billiards` and `catapult` must have no solution in a single take.
+3. Add a `solution` and `just test` keeps it working.

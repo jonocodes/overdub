@@ -1,0 +1,24 @@
+port := "8123"
+
+# Serve the game at http://127.0.0.1:8123
+serve:
+    python3 -m http.server {{port}} --bind 127.0.0.1
+
+# Serve on this machine's Tailscale address only, e.g. http://lute:8123
+serve-tailnet:
+    python3 -m http.server {{port}} --bind "$(tailscale ip -4)" & python3 -m http.server {{port}} --bind "$(tailscale ip -6)"; wait
+
+test:
+    node --test
+
+# Brute-force one part for the next take, e.g. `just solve billiards plank '[[]]'`
+solve level type prior="[]" goal="success":
+    node tools/solve.mjs {{level}} {{type}} '{{prior}}' {{goal}}
+
+# Screenshot every board (needs `just serve` running)
+shots out="shots":
+    node tools/shots.mjs http://127.0.0.1:{{port}}/ {{out}}
+
+# Unit tests, then play every board's golden solution in Chromium (needs `just serve`)
+check: test
+    node tools/shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-shots

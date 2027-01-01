@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Overdub — prototype</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+  <header>
+    <h1>OVERDUB <small>prototype</small></h1>
+    <nav id="levels"></nav>
+  </header>
+  <main>
+    <section id="stage">
+      <div id="hud">
+        <div>
+          <div id="title"></div>
+          <div id="status"></div>
+        </div>
+        <div id="takes"></div>
+      </div>
+      <canvas id="board" width="800" height="600"></canvas>
+      <div id="card" hidden>
+        <div id="card-text"></div>
+        <div id="card-buttons"></div>
+      </div>
+    </section>
+    <aside>
+      <p id="hint"></p>
+      <h2>Parts <small>(shared by all takes)</small></h2>
+      <div id="tray"></div>
+      <h2>Take</h2>
+      <div id="controls">
+        <button id="run" title="Space">▶ Run take</button>
+        <button id="keep" title="Enter">⟳ Keep as ghost</button>
+        <button id="redo" title="R">↺ Redo take</button>
+        <button id="undo" title="Backspace with nothing hovered">⤺ Undo last ghost</button>
+        <button id="reset">Reset board</button>
+        <button id="watch">👀 Watch a solution</button>
+      </div>
+      <details id="how" open>
+        <summary>How it works</summary>
+        <ol>
+          <li>Get your marble into the <b class="goal">GOAL</b>.</li>
+          <li>Some boards give you several <b>takes</b>. If a take misses, you can <b>keep</b> it. It then replays as a <b>ghost</b> in your next take, doing exactly what it did before.</li>
+          <li>Ghosts press plates, slam seesaws and bump into you, but only after your path has split from theirs. They pass straight through parts you added after their take.</li>
+        </ol>
+        <div class="legend">
+          <span><i class="m live"></i>you</span>
+          <span><i class="m ghost-off"></i>ghost, still overlapping you (harmless)</span>
+          <span><i class="m ghost-on"></i>ghost, split off from you (solid, colour = its take)</span>
+        </div>
+      </details>
+      <details>
+        <summary>Controls</summary>
+        <ul>
+          <li>Drag a part from the tray onto the board, or click it then click the board</li>
+          <li>Drag parts you placed this take</li>
+          <li>Scroll / Q / E rotates by 15°</li>
+          <li>Right-click or Delete removes a part</li>
+          <li>Space runs, Enter keeps the take, R redoes it</li>
+          <li>Hold F while running to fast-forward</li>
+          <li>M mutes</li>
+        </ul>
+      </details>
+    </aside>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

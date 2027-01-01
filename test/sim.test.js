@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LEVELS } from '../src/levels.js';
+import { runAll, runTake, hashRecording, validPlacement } from '../src/sim.js';
+
+for (const level of LEVELS) {
+  test(`${level.id}: golden solution solves on its last take only`, () => {
+    assert.ok(level.solution.length <= level.takes);
+    const recs = runAll(level, level.solution);
+    recs.slice(0, -1).forEach((r, i) => assert.equal(r.success, false, `take ${i + 1} should not solve`));
+    assert.equal(recs.at(-1).success, true);
+  });
+
+  test(`${level.id}: golden parts fit the tray and the board`, () => {
+    const parts = level.solution.flat();
+    for (const p of parts) assert.ok(validPlacement(level, p), JSON.stringify(p));
+    for (const [type, n] of Object.entries(level.tray)) assert.ok(parts.filter((p) => p.type === type).length <= n);
+    assert.ok(parts.every((p) => p.type in level.tray));
+  });
+
+  test(`${level.id}: simulation is deterministic`, () => {
+    const a = runAll(level, level.solution).map(hashRecording);
+    const b = runAll(level, level.solution).map(hashRecording);
+    assert.deepEqual(a, b);
+  });
+}
+
+test('take invariance: a take with no new parts replays the previous take exactly', () => {
+  for (const level of LEVELS) {
+    const first = runTake(level, level.solution[0], []);
+    const second = runTake(level, level.solution[0], [first]);
+    assert.equal(second.armedAt[0], -1, `${level.id}: echo should never arm`);
+    assert.deepEqual(second.frames.slice(0, first.frames.length), first.frames, level.id);
+  }
+});
+
+test('an echo arms once the live marble diverges from it', () => {
+  const level = LEVELS.find((l) => l.id === 'billiards');
+  const [, take2] = runAll(level, level.solution);
+  assert.ok(take2.armedAt[0] > 0);
+  assert.ok(take2.events.some((e) => e.kind === 'echo-hit'), 'billiards is solved by the echo hitting the live marble');
+});
+
+test('hold-the-door: the gate is open exactly while plate A is pressed', () => {
+  const level = LEVELS.find((l) => l.id === 'hold-the-door');
+  const recs = runAll(level, level.solution);
+  recs.forEach((r) => r.gateOpen.forEach((open, t) => assert.equal(!!open, r.platesDown[t] === 'A')));
+  assert.ok(recs[1].gateOpen.some(Boolean));
+});
+
+test('a seesaw may not be placed where it would swing into a wall', () => {
+  const level = LEVELS.find((l) => l.id === 'playground');
+  assert.equal(validPlacement(level, { type: 'seesaw', x: 600, y: 400, angle: 210 }), false);
+  assert.equal(validPlacement(level, { type: 'seesaw', x: 250, y: 250, angle: 0 }), true);
+});
+
+test('parts may not cover the spout', () => {
+  const level = LEVELS.find((l) => l.id === 'playground');
+  assert.equal(validPlacement(level, { type: 'seesaw', x: 423, y: 70, angle: 270 }), false);
+});
+
+test('a ghost resting on a pivot cannot jam the seesaw or produce NaN', () => {
+  const level = { walls: [], spout: { x: 400, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 } };
+  const seesaw = { type: 'seesaw', id: 's', x: 400, y: 200, angle: 0, take: 0 };
+  const [ghost] = runAll(level, [[seesaw]]);
+  const live = runTake(level, [seesaw, { type: 'long', x: 400, y: 100, angle: 160, take: 1 }], [ghost]);
+  assert.ok(live.frames.every(Number.isFinite));
+  assert.ok(live.seesaws[0].angles.every(Number.isFinite));
+});
+
+test('catapult: the ghost slams the seesaw and launches the waiting marble', () => {
+  const level = LEVELS.find((l) => l.id === 'catapult');
+  const [, take2] = runAll(level, level.solution);
+  assert.ok(take2.events.some((e) => e.kind === 'ghost-seesaw'));
+  assert.ok(!take2.events.some((e) => e.kind === 'echo-hit'));
+  assert.ok(take2.success);
+});
+
+test('ghosts pass through seesaws added after their take, but slam ones from their own take', () => {
+  const level = { walls: [], spout: { x: 400, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 } };
+  const seesaw = { type: 'seesaw', id: 's', x: 380, y: 400, angle: 0 };
+  const deflect = { type: 'long', x: 400, y: 100, angle: 30, take: 1 };
+  const [ghost] = runAll(level, [[]]);
+  const later = runTake(level, [deflect, { ...seesaw, take: 1 }], [ghost]);
+  assert.ok(later.armedAt[0] > 0);
+  assert.ok(later.seesaws[0].angles.every((a) => a === 0), 'a seesaw added after the ghost must not move');
+  const own = runTake(level, [deflect, { ...seesaw, take: 0 }], [ghost]);
+  assert.ok(own.seesaws[0].angles.some((a) => a !== 0), 'a seesaw from the ghost take is slammed');
+});
+
+test('a fast seesaw never tunnels through the marble resting on it', () => {
+  const level = LEVELS.find((l) => l.id === 'catapult');
+  const [, take2] = runAll(level, level.solution);
+  const hit = take2.events.find((e) => e.kind === 'ghost-seesaw').t;
+  const yAfter = take2.frames[(hit + 30) * 2 + 1];
+  const yBefore = take2.frames[hit * 2 + 1];
+  assert.ok(yAfter < yBefore - 50, `marble should fly up (before ${yBefore}, after ${yAfter})`);
+});
+
+test('a trampoline bounces far higher than a plank', () => {
+  const level = { walls: [], spout: { x: 400, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 } };
+  const apexAfterFirstHit = (type) => {
+    const r = runTake(level, [{ type, x: 400, y: 400, angle: 0 }]);
+    const ys = r.frames.filter((_, i) => i % 2);
+    const hit = ys.findIndex((y, i) => i > 0 && y < ys[i - 1]);
+    return Math.min(...ys.slice(hit));
+  };
+  assert.ok(apexAfterFirstHit('trampoline') < 200);
+  assert.ok(apexAfterFirstHit('plank') > 340);
+});
+
+test('placements off the board are rejected', () => {
+  const level = LEVELS[0];
+  assert.equal(validPlacement(level, { type: 'long', x: 10, y: 300, angle: 0 }), false);
+  assert.equal(validPlacement(level, { type: 'plank', x: 400, y: 300, angle: 0 }), true);
+});

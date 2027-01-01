@@ -1,0 +1,760 @@
+import { LEVELS } from './levels.js';
+import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, PLANK_H, WALL_H } from './sim.js';
+
+const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
+const LIVE = '#ffffff';
+const GRID = 10;
+const TICKS_PER_FRAME = 2;
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  levelIndex: 0,
+  level: null,
+  committed: [],
+  current: [],
+  mode: 'build',
+  rec: null,
+  tick: 0,
+  held: null,
+  hover: null,
+  mouse: { x: 0, y: 0 },
+  fast: false,
+  solved: new Set(JSON.parse(localStorage.getItem('overdub.solved') || '[]')),
+  nextId: 1,
+  lastRec: null,
+  trayDrag: false,
+  demo: null,
+};
+
+// ---------- level + take flow ----------
+
+function loadLevel(i) {
+  state.demo = null;
+  state.levelIndex = i;
+  state.level = LEVELS[i];
+  state.committed = [];
+  state.current = [];
+  state.held = null;
+  state.lastRec = null;
+  toBuild();
+}
+
+function takeIndex() {
+  return state.committed.length;
+}
+
+function allParts() {
+  return state.committed
+    .flatMap((t, take) => t.parts.map((p) => ({ ...p, take })))
+    .concat(state.current.map((p) => ({ ...p, take: takeIndex() })));
+}
+
+function used(type) {
+  return allParts().filter((p) => p.type === type).length;
+}
+
+function takesLeft() {
+  return state.level.takes - takeIndex() - 1;
+}
+
+function toBuild() {
+  state.mode = 'build';
+  state.rec = null;
+  state.tick = 0;
+  hideCard();
+  renderChrome();
+}
+
+function runCurrent() {
+  if (state.mode === 'run') return;
+  dropHeld();
+  state.rec = runTake(state.level, allParts(), state.committed.map((t) => t.rec));
+  state.tick = 0;
+  state.mode = 'run';
+  hideCard();
+  renderChrome();
+}
+
+function finishRun() {
+  state.mode = 'result';
+  const n = allParts().length;
+  if (state.rec.success) {
+    state.solved.add(state.level.id);
+    localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
+    const last = state.levelIndex >= LEVELS.length - 1;
+    showCard(`<b>Solved!</b><br>${takeIndex() + 1} take${takeIndex() ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}`, [
+      ['↺ Replay', () => { state.tick = 0; state.mode = 'run'; hideCard(); }],
+      last ? null : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
+    ]);
+  } else if (takesLeft() > 0) {
+    const k = takeIndex() + 1;
+    const held = state.rec.platesDown[state.rec.ticks - 1];
+    const ended = held ? ` It ended holding plate ${held.split('').join(' + ')}.` : '';
+    showCard(
+      `<b>Take ${k} recorded.</b>${ended}<br>Keep it and it replays as ghost ${k} next take, or redo it.`,
+      [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake]],
+    );
+  } else {
+    showCard(
+      state.level.takes > 1 ? '<b>Out of takes.</b><br>Redo this take, or undo a ghost to change an earlier take.' : '<b>Missed.</b><br>Move your parts and try again.',
+      [['↺ Redo take', redoTake, true], state.committed.length ? ['⤺ Undo last ghost', undoEcho] : null],
+    );
+  }
+  renderChrome();
+}
+
+function keepTake() {
+  if (state.mode !== 'result' || state.rec.success || takesLeft() <= 0) return;
+  state.committed.push({ parts: state.current, rec: state.rec });
+  state.current = [];
+  state.lastRec = null;
+  toBuild();
+}
+
+function redoTake() {
+  if (state.mode === 'build') return;
+  state.lastRec = state.rec;
+  toBuild();
+}
+
+function undoEcho() {
+  if (!state.committed.length) return;
+  const last = state.committed.pop();
+  state.current = last.parts.concat(state.current);
+  state.lastRec = last.rec;
+  toBuild();
+}
+
+// ---------- parts ----------
+
+function snap(v) {
+  return Math.round(v / GRID) * GRID;
+}
+
+function partAt(x, y) {
+  let best = null;
+  let bestD = 14;
+  for (const p of state.current) {
+    const s = partSegment(p);
+    const dx = s.bx - s.ax;
+    const dy = s.by - s.ay;
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy)));
+    const d = Math.hypot(x - (s.ax + t * dx), y - (s.ay + t * dy));
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function pickFromTray(type) {
+  if (state.mode !== 'build') toBuild();
+  if (used(type) >= (state.level.tray[type] || 0)) return;
+  dropHeld();
+  const part = { id: state.nextId++, type, x: snap(state.mouse.x || W / 2), y: snap(state.mouse.y || H / 2), angle: 0 };
+  state.current.push(part);
+  state.held = { part, isNew: true, from: null, dx: 0, dy: 0 };
+  renderChrome();
+}
+
+function dropHeld(cancel = false) {
+  const h = state.held;
+  if (!h) return;
+  state.held = null;
+  const ok = placeable(h.part);
+  if (h.isNew && (!ok || cancel)) removePart(h.part);
+  else if (!ok && h.from) Object.assign(h.part, h.from);
+  state.hover = partAt(state.mouse.x, state.mouse.y);
+  renderChrome();
+}
+
+function placeable(part) {
+  return validPlacement(state.level, part, allParts().filter((p) => p.id !== part.id));
+}
+
+function removePart(part) {
+  state.current = state.current.filter((p) => p !== part);
+  renderChrome();
+}
+
+function rotate(part, dir) {
+  part.angle = (((part.angle + dir * 15) % 360) + 360) % 360;
+}
+
+// ---------- input ----------
+
+function mousePos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+}
+
+window.addEventListener('pointermove', (e) => {
+  state.mouse = mousePos(e);
+  if (!state.held && e.target !== canvas) return;
+  if (state.held) {
+    state.held.part.x = snap(state.mouse.x - state.held.dx);
+    state.held.part.y = snap(state.mouse.y - state.held.dy);
+  } else if (state.mode === 'build') {
+    state.hover = partAt(state.mouse.x, state.mouse.y);
+  }
+  canvas.style.cursor = state.held ? 'grabbing' : state.hover ? 'grab' : 'default';
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  audio.unlock();
+  if (e.button !== 0 || state.demo) return;
+  if (state.held) {
+    if (placeable(state.held.part)) dropHeld();
+    return;
+  }
+  if (state.mode !== 'build') toBuild();
+  const p = partAt(state.mouse.x, state.mouse.y);
+  if (p) state.held = { part: p, isNew: false, from: { x: p.x, y: p.y, angle: p.angle }, dx: state.mouse.x - p.x, dy: state.mouse.y - p.y };
+});
+
+window.addEventListener('pointerup', (e) => {
+  const overBoard = e.target === canvas || document.elementFromPoint(e.clientX, e.clientY) === canvas;
+  if (state.held && !state.held.isNew) dropHeld();
+  else if (state.held && state.trayDrag && overBoard) dropHeld();
+  state.trayDrag = false;
+});
+
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (state.demo) return;
+  if (state.held) return dropHeld(true);
+  const p = partAt(state.mouse.x, state.mouse.y);
+  if (p && state.mode === 'build') removePart(p);
+});
+
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    const p = state.held?.part || state.hover;
+    if (!p || state.mode !== 'build' || state.demo) return;
+    e.preventDefault();
+    rotate(p, e.deltaY > 0 ? 1 : -1);
+  },
+  { passive: false },
+);
+
+window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
+  if (e.key === 'Escape' && state.demo) return stopDemo();
+  const target = state.held?.part || state.hover;
+  switch (e.key) {
+    case ' ':
+      e.preventDefault();
+      if (state.mode === 'build') runCurrent();
+      else if (state.mode === 'result') redoTake();
+      break;
+    case 'Enter':
+      keepTake();
+      break;
+    case 'r':
+    case 'R':
+      redoTake();
+      break;
+    case 'q':
+    case 'Q':
+      if (target && state.mode === 'build') rotate(target, -1);
+      break;
+    case 'e':
+    case 'E':
+      if (target && state.mode === 'build') rotate(target, 1);
+      break;
+    case 'f':
+    case 'F':
+      state.fast = true;
+      break;
+    case 'm':
+    case 'M':
+      audio.muted = !audio.muted;
+      break;
+    case 'Escape':
+      dropHeld(true);
+      break;
+    case 'Delete':
+    case 'Backspace':
+      if (target && state.mode === 'build') {
+        state.held = null;
+        removePart(target);
+      } else if (e.key === 'Backspace') undoEcho();
+      break;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'f' || e.key === 'F') state.fast = false;
+});
+
+const guard = (fn) => () => state.demo || fn();
+$('run').onclick = guard(runCurrent);
+$('keep').onclick = guard(keepTake);
+$('redo').onclick = guard(redoTake);
+$('undo').onclick = guard(undoEcho);
+$('reset').onclick = () => loadLevel(state.levelIndex);
+$('watch').onclick = () => (state.demo ? stopDemo() : watchSolution());
+
+function stopDemo() {
+  const saved = state.demo?.saved;
+  state.demo = null;
+  if (saved) restore(saved);
+}
+
+function snapshot() {
+  return { committed: state.committed.slice(), current: state.current.map((p) => ({ ...p })) };
+}
+
+function restore(saved) {
+  state.committed = saved.committed;
+  state.current = saved.current;
+  state.lastRec = null;
+  toBuild();
+}
+
+async function watchSolution() {
+  const saved = snapshot();
+  loadLevel(state.levelIndex);
+  const demo = { saved };
+  state.demo = demo;
+  const alive = () => state.demo === demo;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = (cond) => new Promise((res) => (function poll() { cond() || !alive() ? res() : requestAnimationFrame(poll); })());
+  const { solution, notes = [] } = state.level;
+  renderChrome();
+  for (const [i, take] of solution.entries()) {
+    if (!alive()) return;
+    state.current = take.map((p) => ({ id: state.nextId++, ...p }));
+    demo.caption = `Take ${i + 1}: ${notes[i] || (take.length ? 'place these parts and run.' : 'no parts, just run it.')}`;
+    renderChrome();
+    await wait(1600);
+    if (!alive()) return;
+    runCurrent();
+    await until(() => state.mode !== 'run');
+    if (!alive()) return;
+    if (i < solution.length - 1) {
+      demo.caption = `Kept as ghost ${i + 1}. It will replay exactly this in the next take.`;
+      hideCard();
+      renderChrome();
+      await wait(1600);
+      if (!alive()) return;
+      state.mode = 'result';
+      keepTake();
+    }
+  }
+  if (!alive()) return;
+  state.demo = null;
+  showCard('<b>That\'s one solution.</b><br>Your turn.', [
+    ['Back to my attempt', () => restore(saved), true],
+    ['Start fresh', () => loadLevel(state.levelIndex)],
+  ]);
+  renderChrome();
+}
+
+// ---------- chrome ----------
+
+function statusText() {
+  if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'} (Esc to stop)`;
+  const lv = state.level;
+  const k = takeIndex();
+  const of = lv.takes > 1 ? `Take ${k + 1} of ${lv.takes}. ` : '';
+  if (state.mode === 'run') return `${of}Running… hold F to fast-forward.`;
+  if (state.mode === 'result') return state.rec.success ? 'Solved!' : `${of}Take recorded.`;
+  const again = state.lastRec ? ' The faint line is your last try.' : '';
+  if (k === 0) return `${of}Place parts from the tray, then press ▶ Run (Space).${again}`;
+  const ghosts = k === 1 ? 'Ghost 1 will replay take 1' : `Ghosts 1–${k} will replay takes 1–${k}`;
+  return `${of}${ghosts} exactly. Earlier parts are locked, so add new ones and run.${again}`;
+}
+
+function renderChrome() {
+  const lv = state.level;
+  $('levels').innerHTML = '';
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1}. ${l.name}`;
+    if (i === state.levelIndex) b.classList.add('active');
+    if (state.solved.has(l.id)) b.classList.add('solved');
+    b.onclick = () => loadLevel(i);
+    $('levels').append(b);
+  });
+  $('title').textContent = lv.name;
+  $('status').textContent = statusText();
+  $('hint').textContent = lv.hint;
+  $('takes').innerHTML = '';
+  for (let i = 0; i < lv.takes; i++) {
+    const d = document.createElement('div');
+    d.className = 'take-dot' + (i < takeIndex() ? ' done' : i === takeIndex() ? ' now' : '');
+    d.style.setProperty('--c', TAKE_COLORS[i]);
+    d.textContent = i + 1;
+    d.title = i < takeIndex() ? `Take ${i + 1}: kept as a ghost` : i === takeIndex() ? `Take ${i + 1}: now` : `Take ${i + 1}`;
+    $('takes').append(d);
+  }
+  $('tray').innerHTML = '';
+  for (const [type, n] of Object.entries(lv.tray)) {
+    const b = document.createElement('button');
+    const left = n - used(type);
+    b.innerHTML = `<span class="part">${partIcon(type)}${PART_TYPES[type].label}</span><span>${left} left</span>`;
+    b.disabled = left <= 0;
+    b.onpointerdown = (e) => {
+      if (state.demo || e.button !== 0) return;
+      b.releasePointerCapture?.(e.pointerId);
+      pickFromTray(type);
+      state.trayDrag = true;
+    };
+    $('tray').append(b);
+  }
+  const canKeep = state.mode === 'result' && !state.rec.success && takesLeft() > 0;
+  $('watch').textContent = state.demo ? '■ Stop watching' : '👀 Watch a solution';
+  $('run').disabled = state.mode === 'run';
+  $('keep').disabled = !canKeep;
+  $('keep').hidden = lv.takes === 1;
+  $('undo').hidden = lv.takes === 1;
+  $('redo').disabled = state.mode === 'build';
+  $('undo').disabled = !state.committed.length;
+}
+
+const iconCache = {};
+function partIcon(type) {
+  if (!iconCache[type]) {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 48;
+    const g = c.getContext('2d');
+    g.translate(80, 18);
+    g.scale(1, 1);
+    const len = PART_TYPES[type].len;
+    g.scale(Math.min(1, 140 / len), Math.min(1, 140 / len));
+    drawPart(g, { type, id: 'icon', x: PART_TYPES[type].seesaw ? (PART_TYPES[type].left - PART_TYPES[type].right) / 2 : 0, y: 0, angle: 0 }, TAKE_COLORS[0], null);
+    iconCache[type] = c.toDataURL();
+  }
+  return `<img class="icon" src="${iconCache[type]}" alt="" draggable="false">`;
+}
+
+function showCard(html, buttons) {
+  if (state.demo) return;
+  $('card-text').innerHTML = html;
+  $('card-buttons').innerHTML = '';
+  for (const btn of buttons.filter(Boolean)) {
+    const [label, fn, primary] = btn;
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (primary) b.className = 'primary';
+    b.onclick = fn;
+    $('card-buttons').append(b);
+  }
+  $('card').hidden = false;
+}
+
+function hideCard() {
+  $('card').hidden = true;
+}
+
+// ---------- drawing ----------
+
+function line(c, ax, ay, bx, by, width, color) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(ax, ay);
+  c.lineTo(bx, by);
+  c.stroke();
+}
+
+function recAt(t) {
+  return Math.min(t, state.rec.ticks - 1);
+}
+
+function seesawAngle(id, restDeg, t) {
+  if (t == null) return (restDeg * Math.PI) / 180;
+  const s = state.rec.seesaws.find((x) => x.id === id);
+  return s.angles[recAt(t)];
+}
+
+function drawSeesaw(c, p, a, color, { glow = false } = {}) {
+  const [left, right] = seesawArms(p);
+  const cs = Math.cos(a);
+  const sn = Math.sin(a);
+  c.fillStyle = '#6b7299';
+  c.beginPath();
+  c.moveTo(p.x, p.y);
+  c.lineTo(p.x - 9, p.y + 18);
+  c.lineTo(p.x + 9, p.y + 18);
+  c.closePath();
+  c.fill();
+  if (glow) line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 8, color + '44');
+  line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2, color);
+  c.fillStyle = '#0a0d1c';
+  c.beginPath();
+  c.arc(p.x, p.y, 3, 0, Math.PI * 2);
+  c.fill();
+}
+
+function drawBase(c, t) {
+  const lv = state.level;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = '#1b2040';
+  for (let x = 20; x < W; x += 40) for (let y = 20; y < H; y += 40) c.fillRect(x - 1, y - 1, 2, 2);
+  for (const z of lv.noBuild || []) {
+    c.fillStyle = '#ff446611';
+    c.fillRect(z.x, z.y, z.w, z.h);
+  }
+  const g = lv.goal;
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+  c.fillStyle = `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
+  c.fillRect(g.x, g.y, g.w, g.h);
+  c.fillStyle = '#7dff9a';
+  c.font = '600 11px system-ui';
+  c.fillText('GOAL', g.x + 4, g.y + 13);
+
+  const down = t == null ? '' : state.rec.platesDown[recAt(t)];
+  for (const p of lv.plates || []) {
+    const on = down.includes(p.id);
+    c.fillStyle = on ? '#ffd16666' : '#ffd16618';
+    c.fillRect(p.x, p.y, p.w, p.h);
+    c.fillStyle = on ? '#ffd166' : '#ffd16699';
+    c.fillRect(p.x, p.y + p.h - 5, p.w, 5);
+    c.font = '700 13px system-ui';
+    c.fillText(p.id, p.x + p.w / 2 - 4, p.y - 4);
+  }
+  (lv.gates || []).forEach((gt, i) => {
+    const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
+    const [ax, ay, bx, by] = gt.wall;
+    if (open) {
+      c.setLineDash([4, 6]);
+      line(c, ax, ay, bx, by, 2, '#ff9f4355');
+      c.setLineDash([]);
+    } else line(c, ax, ay, bx, by, WALL_H * 2, '#ff9f43');
+    c.fillStyle = '#ff9f43';
+    c.font = '600 10px system-ui';
+    c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
+  });
+  for (const w of lv.walls) line(c, w[0], w[1], w[2], w[3], WALL_H * 2, '#c9cfee');
+  (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
+
+  const s = lv.spout;
+  c.fillStyle = '#c9cfee44';
+  c.beginPath();
+  c.arc(s.x, s.y, R + 2, 0, Math.PI * 2);
+  c.fill();
+}
+
+function drawTrampoline(c, s, col) {
+  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
+  const flip = s.bx - s.ax < 0 ? -1 : 1;
+  const nx = (-(s.by - s.ay) / L) * flip;
+  const ny = ((s.bx - s.ax) / L) * flip;
+  for (const f of [0.15, 0.85]) {
+    const x = s.ax + (s.bx - s.ax) * f;
+    const y = s.ay + (s.by - s.ay) * f;
+    line(c, x, y, x + nx * 10, y + ny * 10, 3, '#6b7299');
+  }
+  c.strokeStyle = col;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let i = 0; i <= 8; i++) {
+    const f = 0.15 + (0.7 * i) / 8;
+    const k = i % 2 ? 7 : 3;
+    c.lineTo(s.ax + (s.bx - s.ax) * f + nx * k, s.ay + (s.by - s.ay) * f + ny * k);
+  }
+  c.stroke();
+  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
+  line(c, s.ax, s.ay, s.bx, s.by, 2, '#ffffffaa');
+}
+
+function drawPart(c, p, color, t, { locked = false, held = false, hover = false, invalid = false } = {}) {
+  const col = invalid ? '#ff4466' : locked ? color + 'aa' : color;
+  if (PART_TYPES[p.type].seesaw) return drawSeesaw(c, p, seesawAngle(p.id, p.angle, t), col, { glow: held || hover });
+  const s = partSegment(p);
+  if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
+  if (p.type === 'trampoline') return drawTrampoline(c, s, col);
+  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
+  c.fillStyle = '#0a0d1c';
+  c.beginPath();
+  c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+  c.fill();
+}
+
+function drawTrail(c, rec, upto, color, alpha = 1, dashed = false) {
+  const n = Math.min(upto, rec.ticks);
+  if (n < 2) return;
+  c.strokeStyle = color;
+  c.globalAlpha = alpha;
+  c.lineWidth = 2;
+  if (dashed) c.setLineDash([3, 5]);
+  c.beginPath();
+  c.moveTo(rec.frames[0], rec.frames[1]);
+  for (let i = 1; i < n; i++) c.lineTo(rec.frames[i * 2], rec.frames[i * 2 + 1]);
+  c.stroke();
+  c.setLineDash([]);
+  c.globalAlpha = 1;
+}
+
+function drawMarble(c, x, y, color, kind) {
+  c.beginPath();
+  c.arc(x, y, R, 0, Math.PI * 2);
+  if (kind === 'live') {
+    const g = c.createRadialGradient(x - 3, y - 3, 1, x, y, R);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#b8c4ff');
+    c.shadowColor = '#ffffff';
+    c.shadowBlur = 10;
+    c.fillStyle = g;
+    c.fill();
+    c.shadowBlur = 0;
+  } else if (kind === 'armed') {
+    c.fillStyle = color + '66';
+    c.fill();
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = '#ffffffaa';
+    c.beginPath();
+    c.arc(x - 3.5, y - 3.5, 2.5, 0, Math.PI * 2);
+    c.fill();
+  } else {
+    c.strokeStyle = color + 'aa';
+    c.lineWidth = 1.5;
+    c.setLineDash([3, 3]);
+    c.stroke();
+    c.setLineDash([]);
+  }
+}
+
+function recPos(rec, t) {
+  const i = Math.min(t, rec.ticks - 1) * 2;
+  return [rec.frames[i], rec.frames[i + 1]];
+}
+
+function label(c, x, y, text, color) {
+  c.font = '600 11px system-ui';
+  c.fillStyle = color;
+  c.fillText(text, x + 13, y - 10);
+}
+
+function draw() {
+  const lv = state.level;
+  const t = state.mode === 'build' ? null : state.tick;
+  drawBase(ctx, t);
+  const k = takeIndex();
+
+  state.committed.forEach((take, i) => {
+    for (const p of take.parts) drawPart(ctx, p, TAKE_COLORS[i], t, { locked: true });
+  });
+
+  if (state.mode === 'build') {
+    state.committed.forEach((take, i) => {
+      drawTrail(ctx, take.rec, take.rec.ticks, TAKE_COLORS[i], 0.6, true);
+      const [x, y] = recPos(take.rec, take.rec.ticks);
+      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed');
+      label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
+    });
+  }
+
+  for (const p of state.current) {
+    const held = state.held?.part === p;
+    drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p, invalid: held && !placeable(p) });
+  }
+
+  if (state.mode === 'build') {
+    if (state.lastRec) drawTrail(ctx, state.lastRec, state.lastRec.ticks, LIVE, 0.3, true);
+    drawMarble(ctx, lv.spout.x, lv.spout.y, LIVE, 'live');
+    return;
+  }
+
+  const rec = state.rec;
+  state.committed.forEach((take, i) => {
+    drawTrail(ctx, take.rec, t, TAKE_COLORS[i], 0.35);
+    const [x, y] = recPos(take.rec, t);
+    const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
+    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed');
+    if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
+  });
+  drawTrail(ctx, rec, t, LIVE, 0.7);
+  const [x, y] = recPos(rec, t);
+  drawMarble(ctx, x, y, LIVE, 'live');
+}
+
+function frame() {
+  if (state.mode === 'run') {
+    const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
+    for (let s = 0; s < steps && state.tick < state.rec.ticks; s++) {
+      playEvents(state.tick);
+      state.tick++;
+    }
+    if (state.tick >= state.rec.ticks) finishRun();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- audio ----------
+
+const PENTA = [0, 2, 4, 7, 9];
+const audio = {
+  ctx: null,
+  muted: false,
+  unlock() {
+    if (!this.ctx) this.ctx = new AudioContext();
+  },
+  note(x, velocity, { bright = false, gain = 1, octave = 0 } = {}) {
+    if (!this.ctx || this.muted) return;
+    const step = Math.floor((1 - x / W) * 10);
+    const semis = PENTA[step % 5] + 12 * (Math.floor(step / 5) + octave);
+    const f = 220 * Math.pow(2, semis / 12) * (bright ? 2 : 1);
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = bright ? 'triangle' : 'sine';
+    o.frequency.value = f;
+    const v = Math.min(0.25, velocity / 2000) * gain;
+    g.gain.setValueAtTime(v, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 0.8 : 0.35));
+    o.connect(g).connect(this.ctx.destination);
+    o.start(now);
+    o.stop(now + 0.9);
+  },
+};
+
+function playEvents(t) {
+  const emit = (ev, gain) => {
+    if (ev.kind === 'hit') audio.note(ev.x, ev.v, { gain });
+    else if (ev.kind === 'echo-hit') audio.note(ev.x, 900, { bright: true, gain });
+    else if (ev.kind === 'ghost-seesaw') audio.note(ev.x, 1200, { octave: -1, gain });
+    else if (ev.kind === 'bounce') audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
+    else if (ev.kind === 'goal') [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
+  };
+  for (const ev of state.rec.events) if (ev.t === t) emit(ev, 1);
+  state.committed.forEach((take, i) => {
+    const armed = state.rec.armedAt[i] >= 0 && t >= state.rec.armedAt[i];
+    if (!armed) return;
+    for (const ev of take.rec.events) if (ev.t === t && ev.kind === 'hit') emit(ev, 0.4);
+  });
+}
+
+// ---------- boot ----------
+
+window.game = {
+  state,
+  LEVELS,
+  loadLevel,
+  place(parts) {
+    for (const p of parts) state.current.push({ id: state.nextId++, ...p });
+    renderChrome();
+  },
+  run: runCurrent,
+  keep: keepTake,
+  finish() {
+    while (state.mode === 'run' && state.tick < state.rec.ticks) state.tick++;
+    if (state.mode === 'run') finishRun();
+  },
+};
+
+const params = new URLSearchParams(location.search);
+loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
+requestAnimationFrame(frame);

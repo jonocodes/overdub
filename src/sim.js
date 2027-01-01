@@ -1,0 +1,413 @@
+export const W = 800;
+export const H = 600;
+export const DT = 1 / 120;
+export const GRAVITY = 900;
+export const R = 10;
+export const WALL_H = 4;
+export const PLANK_H = 4;
+export const MAX_TICKS = 120 * 14;
+
+const E_WALL = 0.3;
+const E_ECHO = 0.75;
+const SLIDE_KEEP = 0.9995;
+const ROLL_DECEL = 30;
+const MAX_SPEED = 1400;
+const REST_TICKS = 40;
+const REST_DRIFT = 2;
+const GOAL_LINGER = 50;
+const ARM_GAP = 2 * R + 0.5;
+const TOUCH_SLOP = 1.5;
+const SEESAW_TILT = (25 * Math.PI) / 180;
+const SEESAW_INERTIA = 3000;
+const SEESAW_DAMP = 0.996;
+const E_SEESAW = 0.2;
+const SEESAW_TIP_SPEED = 1100;
+
+export const PART_TYPES = {
+  plank: { len: 90, label: 'Plank' },
+  long: { len: 150, label: 'Long plank' },
+  seesaw: { len: 135, left: 90, right: 45, label: 'Seesaw', seesaw: true },
+  trampoline: { len: 70, label: 'Trampoline', bounce: 0.8 },
+};
+
+export function partSegment(p) {
+  const a = (p.angle * Math.PI) / 180;
+  const [left, right] = PART_TYPES[p.type].seesaw ? seesawArms(p) : [PART_TYPES[p.type].len / 2, PART_TYPES[p.type].len / 2];
+  const c = Math.cos(a);
+  const n = Math.sin(a);
+  return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: PLANK_H, bounce: PART_TYPES[p.type].bounce };
+}
+
+export function wallSegment(w) {
+  return { ax: w[0], ay: w[1], bx: w[2], by: w[3], h: WALL_H };
+}
+
+function closestOnSeg(px, py, s) {
+  const dx = s.bx - s.ax;
+  const dy = s.by - s.ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 === 0 ? 0 : ((px - s.ax) * dx + (py - s.ay) * dy) / len2;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return [s.ax + t * dx, s.ay + t * dy];
+}
+
+export function segDistance(px, py, s) {
+  const [cx, cy] = closestOnSeg(px, py, s);
+  return Math.hypot(px - cx, py - cy);
+}
+
+function collideSeg(b, s) {
+  const [cx, cy] = closestOnSeg(b.x, b.y, s);
+  let nx = b.x - cx;
+  let ny = b.y - cy;
+  const d = Math.hypot(nx, ny);
+  const min = R + s.h;
+  if (d >= min || d === 0) return 0;
+  nx /= d;
+  ny /= d;
+  b.x = cx + nx * min;
+  b.y = cy + ny * min;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn >= 0) return 0;
+  const e = s.bounce ? (-vn < 60 ? 0 : s.bounce) : -vn < 40 ? 0 : E_WALL;
+  b.vx -= (1 + e) * vn * nx;
+  b.vy -= (1 + e) * vn * ny;
+  b.vx *= SLIDE_KEEP;
+  b.vy *= SLIDE_KEEP;
+  const sp = Math.hypot(b.vx, b.vy);
+  const k = sp > 0 ? Math.max(0, 1 - (ROLL_DECEL * DT) / sp) : 0;
+  b.vx *= k;
+  b.vy *= k;
+  return -vn;
+}
+
+function collideEcho(b, ex, ey, evx, evy) {
+  let nx = b.x - ex;
+  let ny = b.y - ey;
+  const d = Math.hypot(nx, ny);
+  if (d >= 2 * R || d === 0) return 0;
+  nx /= d;
+  ny /= d;
+  b.x = ex + nx * 2 * R;
+  b.y = ey + ny * 2 * R;
+  const rel = (b.vx - evx) * nx + (b.vy - evy) * ny;
+  if (rel >= 0) return 0;
+  b.vx -= (1 + E_ECHO) * rel * nx;
+  b.vy -= (1 + E_ECHO) * rel * ny;
+  return -rel;
+}
+
+/** Arm lengths either side of the pivot; level seesaws may be lopsided. */
+export function seesawArms(p) {
+  return [p.left ?? PART_TYPES.seesaw.left, p.right ?? PART_TYPES.seesaw.right];
+}
+
+function makeSeesaw(p, take, id) {
+  const a = (p.angle * Math.PI) / 180;
+  const [left, right] = seesawArms(p);
+  return { id, take, px: p.x, py: p.y, left, right, a, a0: a, w: 0, side: 0, angles: [] };
+}
+
+export function seesawSegment(s, a = s.a) {
+  const c = Math.cos(a);
+  const n = Math.sin(a);
+  return { ax: s.px - c * s.left, ay: s.py - n * s.left, bx: s.px + c * s.right, by: s.py + n * s.right, h: PLANK_H };
+}
+
+function stepSeesaw(s) {
+  s.w *= SEESAW_DAMP;
+  const wMax = SEESAW_TIP_SPEED / Math.max(s.left, s.right);
+  s.w = Math.max(-wMax, Math.min(wMax, s.w));
+  s.a += s.w * DT;
+  if (s.a > s.a0 + SEESAW_TILT) {
+    s.a = s.a0 + SEESAW_TILT;
+    if (s.w > 0) s.w *= -E_SEESAW;
+  } else if (s.a < s.a0 - SEESAW_TILT) {
+    s.a = s.a0 - SEESAW_TILT;
+    if (s.w < 0) s.w *= -E_SEESAW;
+  }
+}
+
+/** Which side of the plank (+1/-1) a point is on, or 0 if it is beyond the ends. */
+function seesawSide(s, x, y) {
+  const seg = seesawSegment(s);
+  const L = s.left + s.right;
+  const ux = (seg.bx - seg.ax) / L;
+  const uy = (seg.by - seg.ay) / L;
+  const along = ux * (x - seg.ax) + uy * (y - seg.ay);
+  if (along < 0 || along > L) return 0;
+  return ux * (y - seg.ay) - uy * (x - seg.ax) >= 0 ? 1 : -1;
+}
+
+/**
+ * Marble vs seesaw. invMass 0 means the marble is a ghost: it moves the seesaw but is never moved.
+ * A fast-swinging plank can jump past the live marble in one tick, so a live marble is always
+ * resolved back to the side it was on last tick.
+ */
+function collideSeesaw(b, s, vx, vy, invMass) {
+  const seg = seesawSegment(s);
+  let [cx, cy] = closestOnSeg(b.x, b.y, seg);
+  let nx = b.x - cx;
+  let ny = b.y - cy;
+  let d = Math.hypot(nx, ny);
+  const min = R + PLANK_H;
+  const side = invMass > 0 ? seesawSide(s, b.x, b.y) : 0;
+  if (side && s.side && side !== s.side && d < 2 * min) {
+    const L = s.left + s.right;
+    nx = (-(seg.by - seg.ay) / L) * s.side;
+    ny = ((seg.bx - seg.ax) / L) * s.side;
+    d = 0.001;
+  } else {
+    if (d >= min || d === 0) return 0;
+    nx /= d;
+    ny /= d;
+  }
+  const rx = cx - s.px;
+  const ry = cy - s.py;
+  const rn = rx * ny - ry * nx;
+  if (invMass === 0 && (Math.abs(rn) < 1 || Math.hypot(rx, ry) < R)) return 0;
+  if (invMass > 0) {
+    b.x = cx + nx * min;
+    b.y = cy + ny * min;
+  } else if (Math.abs(rn) > 1) {
+    s.a += Math.max(-0.05, Math.min(0.05, -(min - d) / rn));
+  }
+  const rel = (vx + s.w * ry) * nx + (vy - s.w * rx) * ny;
+  if (rel >= 0) return 0;
+  const e = -rel < 40 ? 0 : E_SEESAW;
+  const j = (-(1 + e) * rel) / (invMass + (rn * rn) / SEESAW_INERTIA);
+  s.w -= (j * rn) / SEESAW_INERTIA;
+  if (invMass > 0) {
+    b.vx += j * nx * invMass;
+    b.vy += j * ny * invMass;
+    b.vx *= SLIDE_KEEP;
+    b.vy *= SLIDE_KEEP;
+    const sp = Math.hypot(b.vx, b.vy);
+    const k = sp > 0 ? Math.max(0, 1 - (ROLL_DECEL * DT) / sp) : 0;
+    b.vx *= k;
+    b.vy *= k;
+  }
+  return -rel;
+}
+
+function inRect(x, y, r) {
+  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+function echoPos(rec, t) {
+  const i = Math.min(t, rec.ticks - 1) * 2;
+  return [rec.frames[i], rec.frames[i + 1]];
+}
+
+function echoVel(rec, t) {
+  if (t <= 0 || t >= rec.ticks) return [0, 0];
+  const i = t * 2;
+  return [(rec.frames[i] - rec.frames[i - 2]) / DT, (rec.frames[i + 1] - rec.frames[i - 1]) / DT];
+}
+
+/**
+ * Simulates one take. `parts` are all parts on the board (every take so far),
+ * each tagged with the `take` it was added in (untagged means this take);
+ * `echoes` are the recordings of earlier takes, oldest first.
+ */
+export function runTake(level, parts, echoes = []) {
+  const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
+  const statics = level.walls.map(wallSegment).concat(parts.filter((p) => !isSeesaw(p)).map(partSegment));
+  const seesaws = (level.seesaws || [])
+    .map((p, i) => makeSeesaw(p, -1, `L${i}`))
+    .concat(parts.filter(isSeesaw).map((p, i) => makeSeesaw(p, p.take ?? echoes.length, p.id ?? `P${i}`)));
+  const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen }));
+  const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), brokenAt: -1 }));
+  const plates = level.plates || [];
+
+  const b = { x: level.spout.x, y: level.spout.y, vx: level.spout.vx || 0, vy: level.spout.vy || 0 };
+  const frames = [];
+  const events = [];
+  const armedAt = echoes.map(() => -1);
+  const gateOpen = [];
+  const platesDown = [];
+  let successTick = -1;
+  let t = 0;
+  const echoLen = echoes.reduce((m, e) => Math.max(m, e.ticks), 0);
+
+  for (; t < MAX_TICKS; t++) {
+    const pressed = new Set();
+    for (const p of plates) {
+      if (inRect(b.x, b.y, p)) pressed.add(p.id);
+      for (const e of echoes) {
+        const [ex, ey] = echoPos(e, t);
+        if (inRect(ex, ey, p)) pressed.add(p.id);
+      }
+    }
+    platesDown.push([...pressed].sort().join(''));
+    let openMask = 0;
+    gates.forEach((g, i) => {
+      g.open = g.needs.every((id) => pressed.has(id));
+      if (g.open) openMask |= 1 << i;
+    });
+    gateOpen.push(openMask);
+
+    b.vy += GRAVITY * DT;
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > MAX_SPEED) {
+      b.vx *= MAX_SPEED / sp;
+      b.vy *= MAX_SPEED / sp;
+    }
+    b.x += b.vx * DT;
+    b.y += b.vy * DT;
+    for (const s of seesaws) stepSeesaw(s);
+
+    tallies.forEach((ta) => {
+      if (ta.brokenAt >= 0) return;
+      if (segDistance(b.x, b.y, ta.seg) <= R + ta.seg.h + TOUCH_SLOP) ta.touched.add('live');
+      echoes.forEach((e, i) => {
+        if (armedAt[i] < 0) return;
+        const [ex, ey] = echoPos(e, t);
+        if (segDistance(ex, ey, ta.seg) <= R + ta.seg.h + TOUCH_SLOP) ta.touched.add(i);
+      });
+      if (ta.touched.size >= ta.need) {
+        ta.brokenAt = t;
+        events.push({ t, kind: 'break', x: b.x, y: b.y });
+      }
+    });
+
+    let hit = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const s of statics) {
+        const h = collideSeg(b, s);
+        if (s.bounce && h > 60) events.push({ t, kind: 'bounce', x: b.x, y: b.y, v: h });
+        else hit = Math.max(hit, h);
+      }
+      for (const g of gates) if (!g.open) hit = Math.max(hit, collideSeg(b, g.seg));
+      for (const ta of tallies) if (ta.brokenAt < 0) hit = Math.max(hit, collideSeg(b, ta.seg));
+      for (const s of seesaws) hit = Math.max(hit, collideSeesaw(b, s, b.vx, b.vy, 1));
+    }
+    for (const s of seesaws) {
+      const side = seesawSide(s, b.x, b.y);
+      s.side = side && segDistance(b.x, b.y, seesawSegment(s)) < 2 * (R + PLANK_H) ? side : 0;
+    }
+    echoes.forEach((e, i) => {
+      if (armedAt[i] < 0) return;
+      const [ex, ey] = echoPos(e, t);
+      const [evx, evy] = echoVel(e, t);
+      const ghost = { x: ex, y: ey };
+      for (const s of seesaws) {
+        if (s.take > i) continue;
+        const h = collideSeesaw(ghost, s, evx, evy, 0);
+        if (h > 80) events.push({ t, kind: 'ghost-seesaw', x: ex, y: ey, v: h, echo: i });
+      }
+    });
+    for (const s of seesaws) s.angles.push(s.a);
+    echoes.forEach((e, i) => {
+      if (armedAt[i] < 0) return;
+      const [ex, ey] = echoPos(e, t);
+      const [evx, evy] = echoVel(e, t);
+      const h = collideEcho(b, ex, ey, evx, evy);
+      if (h > 0) events.push({ t, kind: 'echo-hit', x: b.x, y: b.y, v: h, echo: i });
+    });
+    if (hit > 80) events.push({ t, kind: 'hit', x: b.x, y: b.y, v: hit });
+
+    echoes.forEach((e, i) => {
+      if (armedAt[i] >= 0) return;
+      const [ex, ey] = echoPos(e, t);
+      if (Math.hypot(b.x - ex, b.y - ey) > ARM_GAP) armedAt[i] = t;
+    });
+
+    frames.push(b.x, b.y);
+
+    if (successTick < 0 && inRect(b.x, b.y, level.goal)) {
+      successTick = t;
+      events.push({ t, kind: 'goal', x: b.x, y: b.y });
+    }
+    if (successTick >= 0 && t - successTick >= GOAL_LINGER && t >= echoLen) {
+      t++;
+      break;
+    }
+    const out = b.y > H + 60 || b.x < -60 || b.x > W + 60;
+    const n = frames.length;
+    let resting = n >= 2 * REST_TICKS;
+    for (let k = n - 2 * REST_TICKS; resting && k < n; k += 2) {
+      resting = Math.hypot(frames[n - 2] - frames[k], frames[n - 1] - frames[k + 1]) < REST_DRIFT;
+    }
+    if ((out || resting) && t >= echoLen) {
+      t++;
+      break;
+    }
+  }
+
+  return {
+    ticks: t,
+    frames,
+    events,
+    armedAt,
+    gateOpen,
+    platesDown,
+    tallyBrokenAt: tallies.map((ta) => ta.brokenAt),
+    seesaws: seesaws.map((s) => ({ id: s.id, angles: s.angles })),
+    success: successTick >= 0,
+    successTick,
+  };
+}
+
+/** Runs every take in order; `takes` is an array of part lists, one per take. */
+export function runAll(level, takes) {
+  const parts = [];
+  const recordings = [];
+  for (const takeParts of takes) {
+    parts.push(...takeParts.map((p) => ({ ...p, take: recordings.length })));
+    recordings.push(runTake(level, parts, recordings.slice()));
+  }
+  return recordings;
+}
+
+export function hashRecording(rec) {
+  let h = 2166136261;
+  const f = new Float64Array(rec.frames);
+  const u = new Uint32Array(f.buffer);
+  for (let i = 0; i < u.length; i++) {
+    h ^= u[i];
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(16);
+}
+
+function segsNear(a, b, gap) {
+  for (let i = 0; i <= 10; i++) {
+    const f = i / 10;
+    if (segDistance(a.ax + (a.bx - a.ax) * f, a.ay + (a.by - a.ay) * f, b) < gap) return true;
+    if (segDistance(b.ax + (b.bx - b.ax) * f, b.ay + (b.by - b.ay) * f, a) < gap) return true;
+  }
+  return false;
+}
+
+/** Every pose a seesaw can swing through, sampled. */
+function seesawSweep(p) {
+  const s = makeSeesaw(p, 0, '');
+  return [-1, -0.5, 0, 0.5, 1].map((f) => seesawSegment(s, s.a0 + f * SEESAW_TILT));
+}
+
+/**
+ * Whether `part` may go on the board: on screen, out of no-build zones, clear of the
+ * spout, and no seesaw may swing into a wall or another part (it would carry the marble through).
+ */
+export function validPlacement(level, part, others = []) {
+  const s = partSegment(part);
+  const pts = [[s.ax, s.ay], [s.bx, s.by], [part.x, part.y]];
+  if (pts.some(([x, y]) => x < 0 || x > W || y < 0 || y > H)) return false;
+  for (const z of level.noBuild || []) {
+    for (let i = 0; i <= 8; i++) {
+      const x = s.ax + ((s.bx - s.ax) * i) / 8;
+      const y = s.ay + ((s.by - s.ay) * i) / 8;
+      if (inRect(x, y, z)) return false;
+    }
+  }
+  if (segDistance(level.spout.x, level.spout.y, s) < R + PLANK_H + 2) return false;
+  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)));
+  const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
+  const mine = isSeesaw(part) ? seesawSweep(part) : [s];
+  const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));
+  if (isSeesaw(part) && mine.some((m) => blockers.some((b) => segsNear(m, b, PLANK_H + WALL_H)))) return false;
+  const swings = others.filter(isSeesaw).flatMap(seesawSweep).concat((level.seesaws || []).flatMap(seesawSweep));
+  if (mine.some((m) => swings.some((w) => segsNear(m, w, 2 * PLANK_H)))) return false;
+  return true;
+}
