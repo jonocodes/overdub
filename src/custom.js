@@ -155,7 +155,7 @@ export function sanitizeDraft(v) {
     walls: list(v.walls, LIMITS.walls).map(seg).filter(Boolean),
     plates,
     gates: list(v.gates, LIMITS.gates)
-      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, ALL, plates.length - 1) ?? ALL, delay: delayStep(g.delay) })
+      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, ALL, plates.length - 1) ?? ALL, delay: plates.length ? delayStep(g.delay) : 0 })
       .filter((g) => g && g.wall),
     glass: list(v.glass, LIMITS.glass)
       .map((g) => g && { wall: seg(g.wall), need: num(g.need, 2, LIMITS.need) ?? 2 })
@@ -205,7 +205,7 @@ export function toLevel(d, { hint = '' } = {}) {
     mutes: reachableMutes(d).map((m) => ({ ...m })),
     fans: d.fans.map(({ x, y, w, h, push, plate }) => ({ x, y, w, h, push: [...push], when: needs(plate) })),
     plates: d.plates.map((p, i) => ({ id: ids[i], ...p })),
-    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate), ...(g.delay ? { delay: g.delay } : {}) })),
+    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate), ...(g.delay && ids.length ? { delay: g.delay } : {}) })),
     tallies: d.glass.map((g) => ({ wall: [...g.wall], need: g.need })),
     portals: d.portals.map((p) => ({ a: [...p.a], b: [...p.b] })),
     noBuild: d.noBuild.map((z) => ({ ...z })),

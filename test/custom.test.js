@@ -63,8 +63,14 @@ test('a gate delay survives the link, snaps to a step, and is clamped', () => {
   assert.deepEqual(toLevel(d).gates.slice(0, 3), [{ wall: [300, 400, 300, 580], opensWhen: ['A'], delay: 60 }, { wall: [300, 400, 300, 580], opensWhen: ['A'] }, { wall: [300, 400, 300, 580], opensWhen: ['A'], delay: 120 }]);
   const plain = sanitizeDraft({ plates: [{ x: 100, y: 500, w: 80, h: 30 }], gates: [gate(0)] });
   assert.ok(!JSON.parse(Buffer.from(encodeBoard(plain), 'base64url').toString()).gd, 'a board without delays keeps its old link');
-  const hostile = Buffer.from(JSON.stringify({ v: 1, k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580], ga: [300, 400, 300, 580, -1, 300, 400, 300, 580, -1], gd: [9e9, 'x', 5] })).toString('base64url');
+  const hostile = Buffer.from(JSON.stringify({ v: 1, k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580], pl: [100, 500, 80, 30], ga: [300, 400, 300, 580, -1, 300, 400, 300, 580, -1], gd: [9e9, 'x', 5] })).toString('base64url');
   assert.deepEqual(decodeBoard(hostile).gates.map((g) => g.delay), [GATE_DELAYS.at(-1), 0]);
+});
+
+test('a gate with no plates to hear has no delay, so it is open from the first tick', () => {
+  const d = sanitizeDraft({ gates: [{ wall: [300, 400, 300, 580], plate: ALL, delay: 120 }] });
+  assert.equal(d.gates[0].delay, 0);
+  assert.deepEqual(toLevel({ ...d, gates: [{ ...d.gates[0], delay: 120 }] }).gates, [{ wall: [300, 400, 300, 580], opensWhen: [] }]);
 });
 
 test('a fan follows its plate: none is always on, all needs every plate', () => {

@@ -853,7 +853,7 @@ await test('editor: places scaffolding, a fan, a belt and a seesaw, and sets eac
   const m = await boardMouse(page);
   const insp = page.locator('#ed-inspect');
   const chip = (name) => insp.getByRole('button', { name, exact: true }).click();
-  const step = (row, sign) => insp.locator('.ed-row', { hasText: row }).getByRole('button', { name: sign, exact: true }).click();
+  const step = (row, sign) => insp.getByRole('button', { name: `${sign === '+' ? 'Increase' : 'Decrease'} ${row.toLowerCase()}`, exact: true }).click();
   await page.keyboard.press('p');
   await m.drag([60, 540], [180, 570]);
   await page.keyboard.press('p');
@@ -1223,7 +1223,9 @@ await test('editor: a gate delay steps through its settings, and survives the li
   const m = await boardMouse(page);
   const row = page.locator('#ed-inspect .ed-row', { hasText: 'Delay' });
   const shown = () => row.locator('output').textContent();
-  const button = (sign) => row.getByRole('button', { name: sign, exact: true });
+  const button = (sign) => row.getByRole('button', { name: `${sign === '+' ? 'Increase' : 'Decrease'} delay`, exact: true });
+  await page.keyboard.press('p');
+  await m.drag([60, 540], [180, 570]);
   await page.keyboard.press('d');
   await m.drag([400, 300], [400, 450]);
   expect((await shown()) === 'none' && (await button('−').isDisabled()), `a new gate has no delay: ${await shown()}`);
@@ -1640,6 +1642,101 @@ await test('editor: Estimate difficulty sweeps the solved board in workers and r
   expect(/About \d+ ways to finish take 1 with one plank/.test(await out()), await out());
   await page.locator('[data-step="takes"] button').last().click();
   expect((await out()) === '', `a stale estimate stayed after an edit: ${await out()}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Estimate difficulty says so when a worker fails instead of sticking on Stop', async (open) => {
+  const failing = `window.Worker = class { postMessage() { setTimeout(() => this.onerror?.(Object.assign(new Event('error'), { message: 'worker crashed' }))); } terminate() {} };`;
+  const { page, errors } = await open('?level=1', `${withDraft(FIRST_TAKE)}; ${failing}`);
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-est');
+  await page.waitForFunction(() => document.getElementById('ed-est-out').textContent.includes('failed'));
+  const st = await page.evaluate(() => ({ button: document.getElementById('ed-est').textContent, out: document.getElementById('ed-est-out').textContent, live: document.getElementById('ed-est-out').getAttribute('aria-live') }));
+  expect(st.button === '📊 Estimate difficulty' && st.out.includes('worker crashed') && st.live === 'polite', JSON.stringify(st));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: after a solve in Test the hint and Watch catch up, and a solved draft tests that way', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  const chrome = () => page.evaluate(() => ({ hint: document.getElementById('hint').textContent, watch: !document.getElementById('watch').hidden }));
+  await page.click('#ed-test');
+  let c = await chrome();
+  expect(c.hint.includes('Solve it to unlock') && !c.watch, JSON.stringify(c));
+  await page.evaluate(() => { game.place([]); game.run(); game.finish(); });
+  expect((await cardText(page)).includes('Solved'), await cardText(page));
+  c = await chrome();
+  expect(c.hint.includes('solved') && c.watch, `stale after the solve: ${JSON.stringify(c)}`);
+  await page.click('#edit-board');
+  await page.click('#ed-test');
+  c = await chrome();
+  expect(c.hint.includes('solved') && c.watch, `a solved draft tested as unsolved: ${JSON.stringify(c)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: ＋ New goes back to an empty board instead of piling up another', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  await page.click('#ed-new');
+  await page.selectOption('#ed-board', '0');
+  await page.click('#ed-new');
+  const b = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')));
+  expect(b.list.length === 2 && b.current === 1, `${b.list.length} boards, open ${b.current}`);
+  await page.selectOption('#ed-board', '0');
+  await page.evaluate(() => game.editor.openNew());
+  const again = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')));
+  expect(again.list.length === 2 && again.current === 1, `the picker's new board piled up: ${again.list.length} boards`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: steppers and tools are labelled for assistive tech, and arrow keys nudge the selection undoably', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  const names = await page.evaluate(() => [...document.querySelectorAll('#editor .stepper button')].map((b) => b.getAttribute('aria-label')));
+  expect(names.includes('Increase takes') && names.includes('Decrease par') && names.includes('Increase plank count') && names.every(Boolean), JSON.stringify(names));
+  const pressed = () => page.evaluate(() => [...document.querySelectorAll('#ed-tools .tool')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.tool));
+  expect(JSON.stringify(await pressed()) === '["select"]', JSON.stringify(await pressed()));
+  await page.keyboard.press('w');
+  expect(JSON.stringify(await pressed()) === '["wall"]', JSON.stringify(await pressed()));
+  await page.keyboard.press('v');
+  const m = await boardMouse(page);
+  await m.click(100, 60);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  expect(JSON.stringify((await draft(page)).spout) === '{"x":120,"y":70}', JSON.stringify((await draft(page)).spout));
+  await page.keyboard.press('Control+z');
+  expect(JSON.stringify((await draft(page)).spout) === '{"x":120,"y":60}', `undo did not take back one nudge: ${JSON.stringify((await draft(page)).spout)}`);
+  await page.keyboard.press('o');
+  await m.click(300, 200);
+  await m.click(500, 200);
+  await page.keyboard.press('v');
+  await m.click(300, 200);
+  await page.keyboard.press('ArrowUp');
+  expect(JSON.stringify((await draft(page)).portals) === '[{"a":[300,190],"b":[500,190]}]', JSON.stringify((await draft(page)).portals));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: a gate with no plates has no delay to set, and losing its last plate clears the delay', async (open) => {
+  const { page, errors } = await open('');
+  await page.click('#make-board');
+  const m = await boardMouse(page);
+  const delayRow = () => page.locator('#ed-inspect .ed-row', { hasText: 'Delay' }).count();
+  await page.keyboard.press('d');
+  await m.drag([400, 300], [400, 450]);
+  expect((await delayRow()) === 0, 'a gate with no plates offers a delay');
+  await page.keyboard.press('p');
+  await m.drag([60, 540], [180, 570]);
+  await page.keyboard.press('v');
+  await m.click(400, 380);
+  expect((await delayRow()) === 1, 'a gate with a plate offers no delay');
+  await page.getByRole('button', { name: 'Increase delay', exact: true }).click();
+  expect((await draft(page)).gates[0].delay === 30, JSON.stringify((await draft(page)).gates));
+  await page.keyboard.press('x');
+  await m.click(120, 555);
+  expect((await draft(page)).gates[0].delay === 0, `the delay outlived the last plate: ${JSON.stringify((await draft(page)).gates)}`);
+  await page.click('#ed-test');
+  expect((await page.evaluate(() => game.state.level.gates[0].delay)) === undefined, 'Test kept a delay with no plates');
   expect(errors.length === 0, errors.join('; '));
 });
 

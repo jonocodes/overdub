@@ -55,9 +55,11 @@ const CAPS = {
 };
 const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100], fan: [80, 200], mute: [90, 80] };
 const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', scaffold: 'Scaffolding', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone', fan: 'Fan', belt: 'Belt', seesaw: 'Seesaw', mute: 'Mute pad' };
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const FAN_DIRS = [['↑', 'up', 0, -1], ['↓', 'down', 0, 1], ['←', 'left', -1, 0], ['→', 'right', 1, 0]];
 const FAN_NAMES = ['Light', 'Strong', 'Gale'];
 const BELT_NAMES = ['Slow', 'Medium', 'Fast'];
+const SOLVED_HINT = 'Testing your draft. It is solved, so 🔗 Share is unlocked.';
 const WARN = '#ffd166';
 const HI = '#4fd1ff';
 const DANGER = '#ff4466';
@@ -193,13 +195,15 @@ export function createEditor(api) {
   }
 
   function newBoard(d = starterDraft()) {
-    if (shelf.list.length >= MAX_BOARDS) {
+    if (shelf.list.length >= MAX_BOARDS && !shelf.list.some(isBlank)) {
       api.notify(`You have ${MAX_BOARDS} boards. Delete one to make room.`);
       return false;
     }
     shelf.list[shelf.current] = draft;
-    shelf.list.push(withId(newId(), d));
-    switchTo(shelf.list.length - 1);
+    const blank = shelf.list.findIndex(isBlank);
+    if (blank >= 0) shelf.list[blank] = withId(shelf.list[blank].id, d);
+    else shelf.list.push(withId(newId(), d));
+    switchTo(blank >= 0 ? blank : shelf.list.length - 1);
     return true;
   }
 
@@ -380,7 +384,10 @@ export function createEditor(api) {
         const rewired = [gates && (last ? `${now(gates, 'gate', 'stay')} open` : `${now(gates, 'gate', 'open')} only when every plate is pressed`), fans && now(fans, 'fan', 'always blow')].filter(Boolean);
         if (rewired.length) api.notify(`Plate erased: ${rewired.join(', and ')}.`);
         draft.plates.splice(ref.i, 1);
-        for (const g of draft.gates) g.plate = g.plate === ref.i ? ALL : g.plate > ref.i ? g.plate - 1 : g.plate;
+        for (const g of draft.gates) {
+          g.plate = g.plate === ref.i ? ALL : g.plate > ref.i ? g.plate - 1 : g.plate;
+          if (!draft.plates.length) g.delay = 0;
+        }
         for (const f of draft.fans) f.plate = f.plate === ref.i ? NONE : f.plate > ref.i ? f.plate - 1 : f.plate;
       } else draft[LISTS[ref.kind]].splice(ref.i, 1);
     });
@@ -539,12 +546,28 @@ export function createEditor(api) {
       return erase(selected);
     }
     if (k === 'b') return api.openSelect();
+    const arrow = ARROWS[e.key];
+    if (arrow && selected && !e.target.closest?.('select')) {
+      e.preventDefault();
+      settleDrag();
+      return nudge(selected, arrow[0] * GRID, arrow[1] * GRID);
+    }
     if (k === 'r' && selected?.kind === 'seesaw') {
       settleDrag();
       return change(() => rotate(draft.seesaws[selected.i], e.shiftKey ? -15 : 15));
     }
     const t = TOOLS.find((x) => x.key === k);
     if (t) pick(t.id);
+  }
+
+  function nudge(ref, dx, dy) {
+    const handles = ref.kind === 'portal' ? ['a', 'b'] : [undefined];
+    change(() => {
+      for (const handle of handles) {
+        const r = { ...ref, handle };
+        set(r, moved(r, clone(get(r)), dx, dy));
+      }
+    });
   }
 
   function pick(id) {
@@ -717,7 +740,7 @@ export function createEditor(api) {
       <span class="ed-pair">Takes <span class="stepper" data-step="takes"></span></span>
       <span class="ed-pair"><span>Par <small id="ed-par-auto"></small></span><span class="stepper" data-step="par"></span></span>
     </div>
-    <div id="ed-estimate"><button id="ed-est">📊 Estimate difficulty</button><p id="ed-est-out"></p></div>
+    <div id="ed-estimate"><button id="ed-est">📊 Estimate difficulty</button><p id="ed-est-out" aria-live="polite"></p></div>
     <h2>Parts tray</h2>
     <div id="ed-tray"></div>`;
   document.querySelector('aside').append(panel);
@@ -746,26 +769,28 @@ export function createEditor(api) {
     $('ed-tools').append(b);
   }
 
-  function stepper(el, onStep) {
+  function stepper(el, onStep, what) {
     const minus = document.createElement('button');
     const out = document.createElement('output');
     const plus = document.createElement('button');
     minus.textContent = '−';
     plus.textContent = '+';
+    minus.setAttribute('aria-label', `Decrease ${what}`);
+    plus.setAttribute('aria-label', `Increase ${what}`);
     minus.onclick = () => onStep(-1);
     plus.onclick = () => onStep(1);
     el.append(minus, out, plus);
     return { out, minus, plus };
   }
 
-  const takes = stepper(panel.querySelector('[data-step="takes"]'), (d) => change(() => (draft.takes = clamp(draft.takes + d, 1, LIMITS.takes))));
-  const par = stepper(panel.querySelector('[data-step="par"]'), (d) => change(() => (draft.par = clamp((draft.par ?? autoPar(draft)) + d, 0, LIMITS.par)), { keepSolution: true }));
+  const takes = stepper(panel.querySelector('[data-step="takes"]'), (d) => change(() => (draft.takes = clamp(draft.takes + d, 1, LIMITS.takes))), 'takes');
+  const par = stepper(panel.querySelector('[data-step="par"]'), (d) => change(() => (draft.par = clamp((draft.par ?? autoPar(draft)) + d, 0, LIMITS.par)), { keepSolution: true }), 'par');
   const trays = {};
   for (const type of TYPE_ORDER) {
     const row = document.createElement('div');
     row.className = 'ed-row ed-part';
     row.innerHTML = `<span class="part">${api.partIcon(type)}${PART_TYPES[type].label}</span><span class="stepper"></span>`;
-    trays[type] = stepper(row.querySelector('.stepper'), (d) => change(() => (draft.tray[type] = clamp((draft.tray[type] || 0) + d, 0, LIMITS.tray))));
+    trays[type] = stepper(row.querySelector('.stepper'), (d) => change(() => (draft.tray[type] = clamp((draft.tray[type] || 0) + d, 0, LIMITS.tray))), `${PART_TYPES[type].label.toLowerCase()} count`);
     $('ed-tray').append(row);
   }
 
@@ -838,7 +863,7 @@ export function createEditor(api) {
     row.className = 'ed-row';
     const s = span('', 'stepper');
     row.append(span(label), s);
-    const st = stepper(s, onStep);
+    const st = stepper(s, onStep, label.toLowerCase());
     st.out.textContent = text;
     st.minus.disabled = value <= lo;
     st.plus.disabled = value >= hi;
@@ -879,9 +904,11 @@ export function createEditor(api) {
       const gate = draft.gates[ref.i];
       if (draft.plates.length < 2) el.append(chips('Opens while', [], draft.plates.length ? 'plate A is pressed.' : 'a plate is pressed. Add one, or it stays open.'));
       else el.append(plateChips(gate, 'Opens while', 'pressed'));
-      const at = GATE_DELAYS.indexOf(gate.delay);
-      const last = GATE_DELAYS.length - 1;
-      el.append(stepRow('Delay', at, (d) => change(() => (gate.delay = GATE_DELAYS[clamp(at + d, 0, last)])), 0, last, '', gate.delay ? delayText(gate.delay) : 'none'));
+      if (draft.plates.length) {
+        const at = GATE_DELAYS.indexOf(gate.delay);
+        const last = GATE_DELAYS.length - 1;
+        el.append(stepRow('Delay', at, (d) => change(() => (gate.delay = GATE_DELAYS[clamp(at + d, 0, last)])), 0, last, '', gate.delay ? delayText(gate.delay) : 'none'));
+      }
       if (gate.delay && draft.plates.length) el.append(span(`Opens ${delayText(gate.delay)} after its plates are pressed, and shuts ${delayText(gate.delay)} after they're let go.`, 'ed-note'));
     } else if (ref.kind === 'glass') {
       const pane = draft.glass[ref.i];
@@ -935,7 +962,10 @@ export function createEditor(api) {
     $('takes').replaceChildren();
     if (document.activeElement !== name) name.value = draft.name;
     renderBoards();
-    for (const b of panel.querySelectorAll('.tool')) b.classList.toggle('active', b.dataset.tool === tool);
+    for (const b of panel.querySelectorAll('.tool')) {
+      b.classList.toggle('active', b.dataset.tool === tool);
+      b.setAttribute('aria-pressed', b.dataset.tool === tool);
+    }
     inspector();
     takes.out.textContent = draft.takes;
     takes.minus.disabled = draft.takes <= 1;
@@ -973,7 +1003,7 @@ export function createEditor(api) {
 
   const boardKey = () => JSON.stringify({ ...draft, name: '', par: null, solution: null });
 
-  /** The solver estimate for the open board: running (with an abort) or done (with a result), for this exact board and solution. */
+  /** The solver estimate for the open board: running (with an abort), done (with a result) or failed (with an error), for this exact board and solution. */
   let est = null;
   const estKey = () => JSON.stringify({ ...draft, name: '', par: null });
   $('ed-est').onclick = () => {
@@ -986,9 +1016,14 @@ export function createEditor(api) {
     const key = estKey();
     est = { key, abort, progress: 0 };
     const mine = () => est?.abort === abort;
-    estimateBoard(toLevel(draft), draft.solution, { signal: abort.signal, onProgress: (p) => mine() && ((est.progress = p), renderEstimate()) }).then(
+    const run = new Promise((resolve) => resolve(estimateBoard(toLevel(draft), draft.solution, { signal: abort.signal, onProgress: (p) => mine() && ((est.progress = p), renderEstimate()) })));
+    run.then(
       (result) => mine() && ((est = { key, result }), renderEstimate()),
-      () => {},
+      (err) => {
+        if (!mine() || err?.name === 'AbortError') return;
+        est = { key, error: `⚠ The estimate failed (${err?.message || err}). Try again.` };
+        render();
+      },
     );
     renderEstimate();
   };
@@ -1005,8 +1040,8 @@ export function createEditor(api) {
     btn.textContent = est?.abort ? `■ Stop (${Math.round(est.progress * 100)}%)` : '📊 Estimate difficulty';
     const out = $('ed-est-out');
     const r = est?.result;
-    out.className = r ? (r.cheese ? 'warn' : 'ok') : '';
-    if (!r) return (out.textContent = '');
+    out.className = est?.error ? 'warn' : r ? (r.cheese ? 'warn' : 'ok') : '';
+    if (!r) return (out.textContent = est?.error ?? '');
     const k = draft.solution.length;
     const part = PART_TYPES[r.type].label.toLowerCase();
     const cheese = r.cheese == null ? '' : r.cheese ? ` ⚠ About ${r.cheese} finish it a take early.` : ' No single-part finish a take early.';
@@ -1028,7 +1063,7 @@ export function createEditor(api) {
       return render();
     }
     const key = boardKey();
-    const lv = toLevel(draft, { hint: 'Testing your draft. Solve it to unlock sharing.' });
+    const lv = toLevel(draft, { hint: draft.solution ? SOLVED_HINT : 'Testing your draft. Solve it to unlock sharing.' });
     close();
     api.playCustom(lv, {
       label: 'Test',
@@ -1042,7 +1077,10 @@ export function createEditor(api) {
         draft.solution = solution;
         store();
         cached = null;
-        lv.par = toLevel(draft).par;
+        const now = toLevel(draft);
+        lv.par = now.par;
+        lv.solution = now.solution;
+        lv.hint = SOLVED_HINT;
       },
       buttons: () => [shareUrl() && ['🔗 Share board', share, true], ['✎ Edit board', open, !shareUrl()]],
     });
