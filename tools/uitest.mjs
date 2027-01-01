@@ -992,6 +992,13 @@ await test('the solved card tells what each ghost did', async (open) => {
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('living title: the attract run lights up the OVERDUB letters', async (open) => {
+  const { page, errors } = await open('');
+  await page.waitForFunction(() => [...document.querySelectorAll('.big-title span')].some((s) => s.getAnimations().length), null, { timeout: 20000 });
+  expect(await page.getAttribute('.big-title', 'aria-label') === 'OVERDUB', 'title lost its accessible name');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

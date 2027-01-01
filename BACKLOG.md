@@ -150,7 +150,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Editor: mute pad tool** (4,4,3,4 = 15): the draft format already carries `mutes`; add the palette tool (box, pick which ghost it mutes) so player boards can use it.
 - [x] **Machine story** (3,5,3,4 = 15): the solved card tells what the ghosts did, from the run's events: "ghost 1 held plate A for 2.3 s · ghost 2 knocked you at 4.1 s · glass broke at 5.0 s".
 - [ ] **Harder mute board** (5,5,3,2 = 15): a second mute board where the pad is off the path or a trap, or ghost 2 replays a mute of ghost 1. Next board workflow.
-- [ ] **Living title** (1,3,4,4 = 12): the OVERDUB title on the picker pulses with the ambient bed / attract run's hits, like a level meter.
+- [x] **Living title** (1,3,4,4 = 12): the OVERDUB title on the picker pulses with the ambient bed / attract run's hits, like a level meter.
 
 ## Idea pool (unscored)
 
@@ -164,7 +164,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
 - Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract to /tmp/bs, integrate.py with the full order (25 boards + new), add STEPS, move extracted files to /tmp/bs/old.
-- Queue 10 next: Living title.
+- Queue 11: generate.
 
 ## Next (in priority order)
 
@@ -294,3 +294,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Editor mute tool (U): drag a box; the inspector picks which ghost it mutes (ghost 1 … takes−1) and warns if no later take can reach it. uitest covers placing, choosing ghost 2 and the link round-trip.
   - Combo boards (3-agent workflow): Brittle (16; glass + scaffolding: ghost 1 rides the vanished bridge and breaks the pane from behind while you wait in front; key 154, diff 2), Jet Stream (19; follow ghost 1 through the portal later, once it's on A and the jet blows; key 128, diff 3), Relay Race (22; 3 takes: ghost 1 powers the chimney fan, ghost 2 slams the seesaw that launches you into it; key 126, diff 4). All cheese lines 0; 25 boards, 50 recordings match. Integrate tip: integrate.py overwrites by id, so extracted files go to /tmp/bs/old after use.
   - Machine story: `machineStory()` on the solved card lists per ghost, in time order (up to 3 facts): longest plate hold ≥0.3 s (from its recording vs plate rects, cut at the mute), first seesaw slam, first knock, first glass touch, mute; plus when the glass broke. Only on boards with ghosts.
+  - Living title: the picker's OVERDUB letters are spans; each attract-run hit (`pulseTitle`) flashes the letter above its x in that take's colour with a glow and small lift (no lift under reduced motion).
