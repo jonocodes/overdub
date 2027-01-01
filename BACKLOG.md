@@ -14,10 +14,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## Working agreements with Jono
 
 - This is a hobby project, browser only, and not for sale. Boards should be "not too hard, not too easy".
-- For now, focus on the core mechanics and the UI, in small iterations, with **few levels**. Don't add boards unless asked.
 - 3D isn't doing much for us. The diorama was removed, and the game stays flat 2D.
-- He has a limited weekly Claude budget, so prefer focused inline work over large multi-agent runs.
 - Committing and branching are fine without asking.
+- **From 2026-12-31 night: keep building until tokens run out.** Jono wants it to *look cool*. New levels (after the first 5), new mechanics and UI work are all welcome. When the queue runs dry, generate new ideas, score them, and build the best one. Mobile stays in **Later** until he asks.
 
 ## Implemented
 
@@ -40,13 +39,47 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - `tools/shots.mjs`: a Chromium run of every board.
   - 26 node tests, including the ghost-rule invariants and regression tests for the seesaw bugs.
 
+## Overnight loop: one iteration per wake-up
+
+1. `cd /home/jono/src/agame && git status`. If an `iter/*` branch has uncommitted work, finish it or stash it, and note that in the log.
+2. Make sure both servers are up:
+   - `curl -s 127.0.0.1:8123` and `curl -s 100.98.199.48:8123`.
+   - If either is down, restart it with `python3 -m http.server 8123 --bind <addr> --directory /home/jono/src/agame`, backgrounded.
+3. Take the top unchecked item from the **Overnight queue**. Branch `iter/<topic>`, and keep the item small enough for about 20–40 minutes.
+4. Build it. Add or extend tests for sim changes. New boards need a golden `solution` with `notes`, one-take cheese of 0 (where the board has more than one take), and key-step solutions between about 40 and 600 from `just audit` (add the board's key step to `STEPS` in `tools/audit.mjs`).
+5. Run `just check` until it passes. Screenshot the change (`tools/shots.mjs`, or a small Playwright script), **look at the PNG**, and fix anything ugly or confusing.
+6. Commit, then merge into `main` with `--ff-only`. Tick the item, add one line to the **Session log**, and update **Implemented**.
+7. If the queue is empty, brainstorm 5 ideas under **Idea pool** and score each 1–5 for fun, fit with ghosts, looks cool, and cost. Queue the top 2.
+
+## Overnight queue (top first)
+
+- [ ] **Juice pass 1.** Impact sparks (small particles at hits, coloured by what was hit). A brighter glowing trail behind the live marble. A short screen shake and flash when a ghost slams a seesaw or hits you. Confetti burst and chime when the goal is reached.
+- [ ] **Level select screen.** A grid of board cards with a mini-render thumbnail of each board, a solved tick, and the best parts count. It opens on first load and from a header button.
+- [ ] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
+- [ ] **Stars and par.** Each board gets a par parts count, with ★ solve, ★★ at par, ★★★ using fewer takes. Show stars on the result card and in level select.
+- [ ] **Art pass 1.** Warm "workshop" look: wood-grain planks, a coiled trampoline spring, a metal seesaw with bolts, and a subtle blueprint-grid background. Keep the ghost colours readable.
+- [ ] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
+- [ ] **Two new boards** mixing trampoline and seesaw with ghosts, for example: a trampoline relay where the ghost bounces off a trampoline and into you mid-air.
+- [ ] **Portal pair** (new mechanic). Enter A, exit B with the same speed, rotated. Ghosts use portals from their own take. Add a board.
+- [ ] **Timeline scrubber.** A slider under the board during and after a run to scrub ticks, with markers where a ghost arms and where ghosts hit things.
+- [ ] **Sound pass.** Softer tones, a pitch-snapped scale per board, subtle reverb, a mute toggle in the UI.
+- [ ] **Share link.** Encode the board plus the parts of each take into the URL hash, and load from it.
+- [ ] **Firefox determinism check.** Run `tools/shots.mjs` in Firefox if Playwright has it in the nix store, and compare recording hashes.
+
+## Idea pool (unscored)
+
+- Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
+- "Ghost glass": passes the live marble but blocks ghosts, or the reverse.
+- A daily remix board: a deterministic seed picks the board and the parts.
+- Slow-mo camera zoom on the decisive ghost collision.
+
 ## In progress
 
 - Nothing. Pick from **Next**.
 
 ## Next (in priority order)
 
-1. **Jono's playtest feedback.** He hasn't played since the clarity pass, so ask him, then act on it before anything below.
+1. **Jono's playtest feedback.** When he's around, ask him, and act on it before the overnight queue.
 2. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
 
 ## Later
