@@ -221,6 +221,31 @@ await test('each take plays in its own voice, and ghosts are heard', async (open
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('ambient bed: a drone under each run, a layer per armed ghost, gone at the result', async (open) => {
+  const { page, errors } = await open(board('relay'));
+  const seen = await page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const sol = g.state.level.solution;
+    const layers = [];
+    for (const [k, take] of sol.entries()) {
+      g.place(take);
+      g.state.fast = true;
+      g.run();
+      let most = -1;
+      await new Promise((res) => (function poll() {
+        if (g.audio.bed) most = Math.max(most, g.audio.bed.layers);
+        g.state.mode === 'run' ? requestAnimationFrame(poll) : res();
+      })());
+      layers.push(most);
+      if (k < sol.length - 1) g.keep();
+    }
+    return { layers, after: !!g.audio.bed };
+  });
+  expect(JSON.stringify(seen.layers) === '[0,1,2]' && !seen.after, JSON.stringify(seen));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 // ---------- editor and #custom/ links ----------
 
 const FIRST_TAKE = {

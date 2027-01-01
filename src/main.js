@@ -114,6 +114,7 @@ function takesLeft() {
 
 function toBuild() {
   cancelClip();
+  audio.bedStop();
   state.encore = null;
   state.mode = 'build';
   state.rec = null;
@@ -183,6 +184,7 @@ function recordSolve() {
 
 function finishRun(allowEncore = true) {
   state.mode = 'result';
+  audio.bedStop(state.rec.success ? 2.5 : 0.8);
   recordSolve();
   if (state.clip && clipNext()) return;
   if (state.rec.success && allowEncore && !state.rec.scripted && !state.rec.encored && startEncore()) return;
@@ -1692,6 +1694,7 @@ const SCALES = [
   [0, 2, 4, 7, 11],
 ];
 const ROOTS = [196, 220, 174.6, 233.1, 207.7, 246.9];
+const BED_GAIN = 0.022;
 
 /** One instrument per take, so kept takes layer up like a loop pedal. */
 const VOICES = [
@@ -1734,6 +1737,59 @@ const audio = {
     this.muted = m;
     localStorage.setItem('overdub.muted', m ? '1' : '0');
     $('mute').textContent = m ? '🔇' : '🔊';
+    if (m) this.bedStop(0.2);
+  },
+  /** A low drone in the board's key under a run; each ghost that arms adds a tone and opens it up. */
+  bedStart() {
+    if (!this.ctx || this.muted || state.attract || this.bed) return;
+    const c = this.ctx;
+    const now = c.currentTime;
+    const k = Math.max(0, state.levelIndex);
+    const root = ROOTS[k % ROOTS.length] / 2;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(BED_GAIN, now + 1.2);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+    lp.connect(gain).connect(this.out);
+    this.bed = { gain, lp, oscs: [], root, scale: SCALES[k % SCALES.length], layers: 0 };
+    this.bedTone(root, 'sine', 1);
+    this.bedTone(root * 1.003, 'triangle', 0.4);
+    this.bedTone(root * 1.5, 'sine', 0.35);
+  },
+  bedTone(f, type, amp, attack = 0) {
+    const c = this.ctx;
+    const now = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = f;
+    if (attack) {
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(amp, now + attack);
+    } else g.gain.value = amp;
+    o.connect(g).connect(this.bed.lp);
+    o.start(now);
+    this.bed.oscs.push(o);
+  },
+  bedArm(i) {
+    const b = this.bed;
+    if (!b) return;
+    const now = this.ctx.currentTime;
+    b.layers++;
+    this.bedTone(b.root * Math.pow(2, (b.scale[(2 + 2 * i) % 5] + 12) / 12), 'sine', 0.5, 0.8);
+    b.lp.frequency.setTargetAtTime(380 + 320 * b.layers, now, 0.4);
+    b.gain.gain.setTargetAtTime(BED_GAIN * (1 + 0.3 * b.layers), now, 0.5);
+  },
+  bedStop(fade = 0.8) {
+    const b = this.bed;
+    if (!b) return;
+    this.bed = null;
+    const now = this.ctx.currentTime;
+    b.gain.gain.cancelScheduledValues(now);
+    b.gain.gain.setTargetAtTime(0.0001, now, fade / 4);
+    for (const o of b.oscs) o.stop(now + fade + 0.2);
   },
   note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
     if (!this.ctx || this.muted || state.attract) return;
@@ -1839,6 +1895,7 @@ function playEvents(t) {
       kick(6, '#7dff9a', 0.6);
     }
   };
+  if (t === 0 && !state.encore) audio.bedStart();
   for (const ev of state.rec.events) if (ev.t === t) emit(ev, 1);
   state.committed.forEach((take, i) => {
     const armedAt = state.rec.armedAt[i];
@@ -1846,6 +1903,7 @@ function playEvents(t) {
     if (t === armedAt) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, TAKE_COLORS[i], 28);
+      audio.bedArm(i);
     }
     for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal' || ev.kind === 'bounce' || ev.kind === 'bump')) emit(ev, 0.7, TAKE_COLORS[i], i);
   });

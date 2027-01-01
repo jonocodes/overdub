@@ -74,6 +74,8 @@ Takes never rely on colour alone. Every locked part has a badge with its take nu
 
 Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop.
 
+Under each run an ambient bed drones on the board's root and fifth. Each ghost that arms adds a scale tone and opens the filter, so a 3-take run swells as the layers join; it rings out after a solve.
+
 ## Layout
 
 | Path | What it is |

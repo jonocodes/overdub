@@ -135,7 +135,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Hint ladder** (4,3,3,4 = 14): after 3 misses on a take, the miss card offers 💡 Nudge: a soft glow over the area where the golden solution puts this take's part (not the exact spot). A second ask shows the part's outline. Keeps boards from being too hard without spoiling them.
 - [x] **New-piece tips** (3,3,4,4 = 14): the first board with scaffolding, fans, belts, portals, glass or plates shows a one-time tip card about that piece, pointing at it on the board.
-- [ ] **Ambient bed** (3,3,4,3 = 13): a quiet drone pad per board that swells in the take's key when ghosts arm, so the loop-pedal sound has a floor.
+- [x] **Ambient bed** (3,3,4,3 = 13): a quiet drone pad per board that swells in the take's key when ghosts arm, so the loop-pedal sound has a floor.
 - [ ] **Chapters in the picker** (2,2,3,4 = 11): group boards under headers (Basics, Ghosts, Plates & gates, Air & belts, Finale).
 
 ## Idea pool (unscored)
@@ -268,3 +268,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - My boards in the picker: "Your boards" section after the built-ins, a card per non-blank board (thumbnail via `thumbnailOf(level, key)`, takes · par, ✓ ready to share / draft) that opens it in the editor, plus a dashed ＋ New board card. Hidden until you've built something.
   - Hint ladder: after 3 unscripted misses on a board (`state.misses`, reset per board), miss and take-recorded cards offer 💡 Nudge (a jittered glow near the golden part, drawn only while building that take), then 💡 Show the part (dashed capsule outline). Targets the first take whose kept parts leave the golden route (type match within 40px) and says to undo back to it; empty golden takes say "run it empty and keep it". `notify(text, ms)` takes a duration.
   - New-piece tips: one-time DOM callout (`#tip`, arrow at the piece) for scaffolding, fans, portals, glass, belts, fixed seesaws, plates (that priority, one per board load); Got it or a run marks it seen (`overdub.tips`). Hidden while a card is up, in demos and attract. uitest: every test's contexts now close (leaked pages were starving the real-time golden tests), and the reduced-motion case counts spawned particles.
+  - Ambient bed: `audio.bedStart/bedArm/bedStop`: root + detuned root + fifth an octave down through a 380 Hz lowpass at 0.022; each arming ghost adds a scale tone (attack 0.8 s), opens the filter +320 Hz and lifts the gain; stops on result (2.5 s ring-out after a solve) or build, and on mute. Starts at tick 0 of a run or replay, not in encores or attract. Relay clip: mean −32 dB, peak −11.7 dB (no clipping).
