@@ -96,7 +96,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Result card**: it sits bottom-centre over the goal on 8 boards and its 5 buttons wrap to 2–3 lines. Move it off the action, stop wrapping, drop Share from it (the sidebar has it).
 - [x] **Say why**: a miss card gives no reason (no parts placed / fell off / stopped at a shut gate / glass n of N); "Take recorded." on 1-take boards; keeping a take that ended off plate A gives no warning; rejected drops silently go back to the tray; no-build zones are unlabeled.
 - [ ] **Parts crossing fixed walls** are accepted (validPlacement only checks seesaws). Block it, then re-run `just audit` and the tests, since goldens and counts may move.
-- [ ] **Text diet**: hints of 4–5 lines; HOW IT WORKS always open and repeating the hint; Catapult/Wormhole don't say "take 1 needs no parts".
+- [x] **Text diet**: hints of 4–5 lines; HOW IT WORKS always open and repeating the hint; Catapult/Wormhole don't say "take 1 needs no parts".
 - [ ] **Picker**: the attract loop is invisible under the dim and blur; the second row is cut off at 720px; unsolved boards' dim ★★★ read as earned.
 - [ ] **Board set**: Playground repeats Hold the Door; Third Time Lucky reuses Knock Twice's geometry; Relay reuses Billiards; Pinball's par star is free (par 2, golden uses 1). The level reviewer is proposing replacements.
 
@@ -196,3 +196,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Review bug pass: 9 main.js fixes plus `tools/uitest.mjs` (16 browser regression cases, in `just check`).
   - Result card sits in the canvas corner away from where the marble ended; 4 short buttons on one row.
   - Say why: miss reasons (no parts / left the board / hit the shut gate / glass n of N / time / rest), keep warning, drop reasons via `placementProblem`, hatched no-build zones. uitest now 20 cases.
+  - Text diet: every hint ≤ ~110 chars; Catapult/Wormhole say take 1 needs no parts; HOW IT WORKS starts closed once Hold the Door is solved.
