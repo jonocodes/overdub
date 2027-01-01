@@ -415,3 +415,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - Each theme is then about one session. It must cover ~25 piece renderers, their states, the tray icons, the looper/lanes and a CSS skin. The mockups cover ~40% (Quartet's pieces: walls, plank, seesaw, plate, gate, glass, goal, star, spout, marbles, trails, looper, chrome). Still missing: fans, portals, belts, trampoline, bumper, long plank, scaffold, mute, noBuild, delay, the part states and the editor.
       - All five comes to ~6–8 sessions.
       - Ongoing cost: every new piece must be drawn once per theme.
+  - `just contact [theme]` (`tools/contact.mjs`) puts all 30 boards mid-run on one 6×5 sheet for reviewing a look across every board at a glance. It's the review tool for the incoming themes. Tool only, so it stays clear of the seam agent's main.js/style.css refactor.

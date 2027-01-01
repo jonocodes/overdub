@@ -23,6 +23,10 @@ shots out="shots":
 mobile-shots out="shots-mobile":
     node tools/mobile-shots.mjs http://127.0.0.1:{{port}}/ {{out}}
 
+# One image of every board mid-run, for reviewing a look across all boards (needs `just serve`; theme is optional)
+contact theme="":
+    node tools/contact.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-contact{{ if theme != "" { "-" + theme } else { "" } }}.png {{theme}}
+
 # Unit tests, UI regression tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
 check: test
     node tools/uitest.mjs http://127.0.0.1:{{port}}/
