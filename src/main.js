@@ -9,6 +9,9 @@ const TICKS_PER_FRAME = 2;
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = W * DPR;
+canvas.height = H * DPR;
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -515,6 +518,64 @@ function line(c, ax, ay, bx, by, width, color) {
   c.stroke();
 }
 
+const SHADOW = 'rgba(0,0,0,0.38)';
+
+function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, shine = 0.35 } = {}) {
+  if (shadow) line(c, ax + 3, ay + 5, bx + 3, by + 5, width, SHADOW);
+  line(c, ax, ay, bx, by, width, color);
+  const L = Math.hypot(bx - ax, by - ay) || 1;
+  let nx = -(by - ay) / L;
+  let ny = (bx - ax) / L;
+  if (ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const o = width * 0.22;
+  if (grain) {
+    c.save();
+    c.globalAlpha = 0.28;
+    for (const [k, a, b] of [[0.18, 0.08, 0.6], [-0.2, 0.35, 0.95], [0.02, 0.55, 0.85]]) {
+      const ox = -nx * width * k;
+      const oy = -ny * width * k;
+      line(c, ax + (bx - ax) * a + ox, ay + (by - ay) * a + oy, ax + (bx - ax) * b + ox, ay + (by - ay) * b + oy, 1, '#000');
+    }
+    c.restore();
+  }
+  if (shine) line(c, ax + nx * o, ay + ny * o, bx + nx * o, by + ny * o, Math.max(1, width * 0.28), `rgba(255,255,255,${shine})`);
+}
+
+let blueprint = null;
+function drawBackground(c) {
+  if (!blueprint) {
+    blueprint = document.createElement('canvas');
+    blueprint.width = W * DPR;
+    blueprint.height = H * DPR;
+    const g = blueprint.getContext('2d');
+    g.scale(DPR, DPR);
+    const bg = g.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H / 2, W * 0.75);
+    bg.addColorStop(0, '#13204a');
+    bg.addColorStop(1, '#070b1c');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    g.lineWidth = 1;
+    for (let x = 0; x <= W; x += 20) {
+      g.strokeStyle = x % 100 ? '#5a7fd414' : '#6a8fe42c';
+      g.beginPath();
+      g.moveTo(x + 0.5, 0);
+      g.lineTo(x + 0.5, H);
+      g.stroke();
+    }
+    for (let y = 0; y <= H; y += 20) {
+      g.strokeStyle = y % 100 ? '#5a7fd414' : '#6a8fe42c';
+      g.beginPath();
+      g.moveTo(0, y + 0.5);
+      g.lineTo(W, y + 0.5);
+      g.stroke();
+    }
+  }
+  c.drawImage(blueprint, 0, 0, W, H);
+}
+
 function recAt(t) {
   return Math.min(t, state.rec.ticks - 1);
 }
@@ -529,15 +590,26 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
   const [left, right] = seesawArms(p);
   const cs = Math.cos(a);
   const sn = Math.sin(a);
-  c.fillStyle = '#6b7299';
+  const fg = c.createLinearGradient(p.x - 10, 0, p.x + 10, 0);
+  fg.addColorStop(0, '#8e97c4');
+  fg.addColorStop(1, '#4b5280');
+  c.fillStyle = SHADOW;
+  c.beginPath();
+  c.moveTo(p.x + 3, p.y + 5);
+  c.lineTo(p.x - 7, p.y + 23);
+  c.lineTo(p.x + 13, p.y + 23);
+  c.fill();
+  c.fillStyle = fg;
   c.beginPath();
   c.moveTo(p.x, p.y);
-  c.lineTo(p.x - 9, p.y + 18);
-  c.lineTo(p.x + 9, p.y + 18);
+  c.lineTo(p.x - 10, p.y + 18);
+  c.lineTo(p.x + 10, p.y + 18);
   c.closePath();
   c.fill();
+  c.fillStyle = '#3a4068';
+  c.fillRect(p.x - 13, p.y + 17, 26, 3);
   if (glow) line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 8, color + '44');
-  line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2, color);
+  beam(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 1, color, { grain: true });
   if (left !== right) {
     const k = (left > right ? right : -left) * 0.7;
     c.save();
@@ -547,16 +619,19 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
     c.fillRect(-8, PLANK_H, 16, 7);
     c.restore();
   }
-  c.fillStyle = '#0a0d1c';
+  c.fillStyle = '#d8ddf5';
   c.beginPath();
-  c.arc(p.x, p.y, 3, 0, Math.PI * 2);
+  c.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#2a2f50';
+  c.beginPath();
+  c.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
   c.fill();
 }
 
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
-  c.fillStyle = '#1b2040';
-  for (let x = 20; x < W; x += 40) for (let y = 20; y < H; y += 40) c.fillRect(x - 1, y - 1, 2, 2);
+  drawBackground(c);
   for (const z of lv.noBuild || []) {
     c.fillStyle = '#ff446611';
     c.fillRect(z.x, z.y, z.w, z.h);
@@ -566,6 +641,27 @@ function drawBase(c, t, thumb = false) {
   const reached = t != null && state.rec.success && t >= state.rec.successTick;
   c.fillStyle = thumb ? 'rgba(125,255,154,0.55)' : reached ? `rgba(125,255,154,${0.35 + 0.15 * pulse})` : `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
   c.fillRect(g.x, g.y, g.w, g.h);
+  if (!thumb) {
+    c.save();
+    c.beginPath();
+    c.rect(g.x, g.y, g.w, g.h);
+    c.clip();
+    c.strokeStyle = reached ? '#7dff9a55' : '#7dff9a1c';
+    c.lineWidth = 6;
+    const off = (performance.now() / 60) % 24;
+    for (let x = g.x - g.h - 24 + off; x < g.x + g.w; x += 24) {
+      c.beginPath();
+      c.moveTo(x, g.y + g.h);
+      c.lineTo(x + g.h, g.y);
+      c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = '#7dff9a88';
+    c.lineWidth = 1.5;
+    c.setLineDash([6, 4]);
+    c.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1);
+    c.setLineDash([]);
+  }
   c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
   c.fillText('GOAL', g.x + 4, g.y + 13);
@@ -588,12 +684,13 @@ function drawBase(c, t, thumb = false) {
       c.setLineDash([4, 6]);
       line(c, ax, ay, bx, by, 2, '#ff9f4355');
       c.setLineDash([]);
-    } else line(c, ax, ay, bx, by, WALL_H * 2, '#ff9f43');
+    } else beam(c, ax, ay, bx, by, WALL_H * 2 + 2, '#ff9f43');
     c.fillStyle = '#ff9f43';
     c.font = '600 10px system-ui';
     c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
-  for (const w of lv.walls) line(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2), '#c9cfee');
+  for (const w of lv.walls) line(c, w[0] + 3, w[1] + 5, w[2] + 3, w[3] + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
+  for (const w of lv.walls) beam(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2) + 2, '#9aa5d6', { shadow: false, shine: 0.55 });
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
@@ -701,11 +798,10 @@ function drawTrampoline(c, s, col) {
   const flip = s.bx - s.ax < 0 ? -1 : 1;
   const nx = (-(s.by - s.ay) / L) * flip;
   const ny = ((s.bx - s.ax) / L) * flip;
-  for (const f of [0.15, 0.85]) {
-    const x = s.ax + (s.bx - s.ax) * f;
-    const y = s.ay + (s.by - s.ay) * f;
-    line(c, x, y, x + nx * 10, y + ny * 10, 3, '#6b7299');
-  }
+  const fx = (f, k) => [s.ax + (s.bx - s.ax) * f + nx * k, s.ay + (s.by - s.ay) * f + ny * k];
+  line(c, ...fx(0.1, 11).map((v, i) => v + (i ? 5 : 3)), ...fx(0.9, 11).map((v, i) => v + (i ? 5 : 3)), 4, SHADOW);
+  for (const f of [0.12, 0.88]) line(c, ...fx(f, 0), ...fx(f, 11), 3, '#6b7299');
+  line(c, ...fx(0.08, 11), ...fx(0.92, 11), 3, '#555c8a');
   c.strokeStyle = col;
   c.lineWidth = 1.5;
   c.beginPath();
@@ -725,7 +821,7 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   const s = partSegment(p);
   if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
   if (p.type === 'trampoline') return drawTrampoline(c, s, col);
-  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
+  beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held });
   c.fillStyle = '#0a0d1c';
   c.beginPath();
   c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
@@ -766,6 +862,12 @@ function drawComet(c, rec, t) {
 }
 
 function drawMarble(c, x, y, color, kind) {
+  if (kind !== 'unarmed') {
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.beginPath();
+    c.ellipse(x + 3, y + 6, R * 0.9, R * 0.6, 0, 0, Math.PI * 2);
+    c.fill();
+  }
   c.beginPath();
   c.arc(x, y, R, 0, Math.PI * 2);
   if (kind === 'live') {
@@ -809,6 +911,7 @@ function label(c, x, y, text, color) {
 
 function draw() {
   const [sx, sy] = shakeOffset();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   ctx.save();
   ctx.translate(sx, sy);
