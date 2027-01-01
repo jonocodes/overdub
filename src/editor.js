@@ -139,6 +139,17 @@ export function createEditor(api) {
     return null;
   }
 
+  /** A grabbed segment end plus every other segment end on the same point, so joined walls stay joined. */
+  function joined(hit) {
+    if (!SEGS[hit.kind] || !hit.handle) return [hit];
+    const s = get(hit);
+    const [x, y] = hit.handle === 'a' ? [s[0], s[1]] : [s[2], s[3]];
+    return segments().flatMap(({ kind, i, s: o }) => [
+      ...(o[0] === x && o[1] === y ? [{ kind, i, handle: 'a' }] : []),
+      ...(o[2] === x && o[3] === y ? [{ kind, i, handle: 'b' }] : []),
+    ]);
+  }
+
   const same = (a, b) => !!a && !!b && a.kind === b.kind && a.i === b.i;
 
   function moved(ref, orig, dx, dy) {
@@ -221,7 +232,7 @@ export function createEditor(api) {
     if (tool === 'select') {
       const hit = itemAt(mouse);
       selected = hit && { kind: hit.kind, i: hit.i };
-      if (hit) drag = { type: 'move', ref: hit, start: p, orig: clone(get(hit)), before: JSON.stringify(draft) };
+      if (hit) drag = { type: 'move', refs: joined(hit).map((ref) => ({ ref, orig: clone(get(ref)) })), start: p, before: JSON.stringify(draft) };
     } else if (tool === 'erase') {
       const hit = itemAt(mouse);
       if (hit) erase(hit);
@@ -230,7 +241,7 @@ export function createEditor(api) {
       const at = { x: clamp(p.x, R, W - R), y: clamp(p.y, R, H - R) };
       draft[tool] = at;
       cached = null;
-      drag = { type: 'move', ref: { kind: tool }, start: p, orig: at, before };
+      drag = { type: 'move', refs: [{ ref: { kind: tool }, orig: at }], start: p, before };
     } else if (tool === 'portal') {
       const at = [clamp(p.x, R, W - R), clamp(p.y, R, H - R)];
       if (!pendingPortal) {
@@ -249,7 +260,7 @@ export function createEditor(api) {
     mouse = pos(e);
     const p = snapped();
     if (drag?.type === 'move') {
-      set(drag.ref, moved(drag.ref, drag.orig, p.x - drag.start.x, p.y - drag.start.y));
+      for (const { ref, orig } of drag.refs) set(ref, moved(ref, orig, p.x - drag.start.x, p.y - drag.start.y));
       cached = null;
     } else if (drag?.type === 'draw') drag.b = p;
     else hover = e.target === canvas && (tool === 'select' || tool === 'erase') ? itemAt(mouse) : null;

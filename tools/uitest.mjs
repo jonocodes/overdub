@@ -244,6 +244,7 @@ const draft = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('ove
 const picking = (page) => page.evaluate(() => !document.getElementById('select').hidden);
 
 async function boardMouse(page) {
+  await page.waitForFunction(() => document.getElementById('board').getAnimations().length === 0);
   const box = await page.locator('#board').boundingBox();
   const at = (x, y) => [box.x + (x / 800) * box.width, box.y + (y / 600) * box.height];
   return {
@@ -275,6 +276,10 @@ await test('editor: opens from the picker and draws a wall, goal and spout', asy
   expect(d.spout.x === 200 && d.spout.y === 80, JSON.stringify(d.spout));
   await page.keyboard.press('Control+z');
   expect((await draft(page)).spout.x !== 200, 'undo did not move the spout back');
+  await page.keyboard.press('v');
+  await m.drag([780, 580], [700, 500]);
+  const corner = await draft(page);
+  expect(JSON.stringify(corner.walls[1]) === '[20,580,700,500]' && JSON.stringify(corner.walls[2]) === '[700,500,780,20]', `joined walls came apart: ${JSON.stringify(corner.walls)}`);
   await page.keyboard.press('b');
   expect(await picking(page), 'B did not open the picker');
   await page.keyboard.press('Escape');
