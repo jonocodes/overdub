@@ -3,6 +3,7 @@ import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawF
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes } from './custom.js';
 import { createEditor } from './editor.js';
+import { GALLERY } from './gallery.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -248,6 +249,7 @@ function finishRun(allowEncore = true) {
       clipSupported() ? ['🎞 Clip', recordClip] : null,
       ['🖼 Poster', savePoster],
       stars < 3 ? ['↺ Retry', redoTake] : null,
+      !state.custom && GALLERY[lv.id] ? ['🔍 Other ways', () => showGallery(0)] : null,
       ...(state.custom ? state.custom.buttons() : [last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true]]),
     ]);
   } else if (takesLeft() > 0) {
@@ -772,6 +774,26 @@ async function watchSolution({ takes = state.level.solution, notes = state.level
       ['Start fresh', restartLevel],
     ]);
   renderChrome();
+}
+
+/** Plays one of the solver-found finishes for this board, then offers the next or a way back. */
+function showGallery(k) {
+  const list = GALLERY[state.level.id];
+  const n = list.length;
+  const way = `Another way${n > 1 ? ` (${k + 1} of ${n})` : ''}`;
+  watchSolution({
+    takes: list[k],
+    notes: [],
+    whose: `${way}. `,
+    outro: () =>
+      showCard(`<b>${way}.</b><br>Same board, a different finish, found by the solver.`, [
+        n > 1 ? ['Next way ▶', () => {
+          stopDemo();
+          showGallery((k + 1) % n);
+        }, true] : null,
+        ['Back to mine', stopDemo, n === 1],
+      ]),
+  });
 }
 
 /** A link's machine that reaches the goal is offered as something to watch before you try it. */

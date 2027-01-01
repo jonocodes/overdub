@@ -18,6 +18,8 @@ The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden
 
 **🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
 
+**🔍 Other ways** on a built-in board's solved card plays up to four other finishes the solver found (`src/gallery.js`), one after another, then **Back to mine** returns to your machine. Watching them doesn't touch your saved best.
+
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
 The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. A muted ghost's lane goes quiet from the mute. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
@@ -98,6 +100,7 @@ Under each run an ambient bed drones on the board's root and fifth. Each ghost t
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
+| `tools/gallery.mjs` | Writes `src/gallery.js`: for boards whose golden last take is one part, it sweeps that part over the golden earlier takes and keeps up to 4 solutions far from the golden and from each other. Rerun it (`just gallery`, or `just gallery <id>`) after changing a board; a unit test fails if a stored finish stops solving. |
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating and malicious `#custom/` links. `just check` runs it. |
 

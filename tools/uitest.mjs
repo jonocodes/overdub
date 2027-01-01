@@ -1261,6 +1261,25 @@ await test('stats strip: lifetime numbers and a jump to the first unsolved board
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('solution gallery: Other ways plays solver finishes, steps through them, and returns to your machine', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => { game.place(game.state.level.solution[0]); game.run(); game.finish(); });
+  await page.waitForFunction(() => document.getElementById('card-text').textContent.includes('Solved'), null, { timeout: 30000 });
+  const mine = await storage(page);
+  await page.locator('#card-buttons button', { hasText: 'Other ways' }).click();
+  expect((await status(page)).includes('Another way (1 of'), await status(page));
+  await page.waitForFunction(() => game.state.demo?.done, null, { timeout: 30000 });
+  expect((await cardText(page)).includes('Another way (1 of'), await cardText(page));
+  await page.locator('#card-buttons button', { hasText: 'Next way' }).click();
+  expect((await status(page)).includes('(2 of'), await status(page));
+  await page.waitForFunction(() => game.state.demo?.done, null, { timeout: 30000 });
+  await page.locator('#card-buttons button', { hasText: 'Back to mine' }).click();
+  const st = await page.evaluate(() => ({ mode: game.state.mode, demo: !!game.state.demo, parts: game.state.current.map((p) => `${p.x},${p.y}`) }));
+  expect(st.mode === 'build' && !st.demo && st.parts.join() === '160,120', JSON.stringify(st));
+  expect(JSON.stringify(await storage(page)) === JSON.stringify(mine), 'watching other ways changed your saved best');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

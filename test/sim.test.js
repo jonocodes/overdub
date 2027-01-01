@@ -310,3 +310,18 @@ test('step-aside: ghost 1 holds the gate until it is muted, and without the pad 
   assert.equal(blocked.success, false);
   assert.ok(blocked.events.some((e) => e.kind === 'echo-hit'), 'ghost 1 is in the way');
 });
+
+test('every gallery machine solves its board with legal parts, and differs from the golden', async () => {
+  const { GALLERY } = await import('../src/gallery.js');
+  for (const [id, machines] of Object.entries(GALLERY)) {
+    const level = LEVELS.find((l) => l.id === id);
+    assert.ok(level, `gallery has unknown board ${id}`);
+    for (const takes of machines) {
+      assert.ok(takes.length <= level.takes, `${id}: too many takes`);
+      assert.ok(runAll(level, takes).at(-1).success, `${id}: ${JSON.stringify(takes.at(-1))} does not solve`);
+      const parts = takes.flatMap((ps, take) => ps.map((p) => ({ ...p, take })));
+      for (const [type, n] of Object.entries(Object.groupBy(parts, (p) => p.type))) assert.ok(n.length <= (level.tray[type] || 0), `${id}: over the tray on ${type}`);
+      assert.notDeepEqual(takes.at(-1), level.solution.at(-1), `${id}: same as the golden`);
+    }
+  }
+});

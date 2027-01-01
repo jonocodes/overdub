@@ -37,6 +37,10 @@ determinism:
 audit level="all" tuning="{}":
     node tools/audit.mjs {{level}} '{{tuning}}'
 
+# Regenerate src/gallery.js (other finishes per board for the solved card), or just one board's
+gallery level="":
+    node tools/gallery.mjs {{level}}
+
 # Add a designed board and its audit steps after an existing board, e.g. `just addboard /tmp/x.level.js /tmp/x.steps.js wormhole`
 addboard level steps after:
     node tools/addboard.mjs {{level}} {{steps}} {{after}}
