@@ -333,7 +333,8 @@ button { -webkit-tap-highlight-color: transparent; }
   main { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 10px calc(16px + env(safe-area-inset-bottom)); }
   #hud { gap: 8px; padding: 4px 2px 8px; }
   #title { font-size: 15px; }
-  #status { font-size: 12.5px; line-height: 1.35; height: 3lh; -webkit-line-clamp: 3; }
+  #status { font-size: 12.5px; line-height: 1.35; height: 2lh; -webkit-line-clamp: 2; }
+  body.watching #status { height: 3lh; -webkit-line-clamp: 3; }
   #hud-right { gap: 6px; flex: none; }
   .takes-label { display: none; }
   .take-dot { width: 24px; height: 24px; }
@@ -407,7 +408,7 @@ button { -webkit-tap-highlight-color: transparent; }
   .board-card { padding: 6px; font-size: 12px; }
   .board-card .diff { top: 10px; right: 10px; }
   .board-card .new-piece { left: 10px; top: calc(6px + (100cqw - 12px) * 0.75 - 21px); font-size: 9px; }
-  #status { height: 4lh; -webkit-line-clamp: 4; }
+  body.watching #status { height: 4lh; -webkit-line-clamp: 4; }
 }
 
 /* Phones, landscape: the board fills the height and the sidebar sits beside it. */

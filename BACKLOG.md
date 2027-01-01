@@ -174,7 +174,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 14 (2027-01-01 08:00)
 
-- [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first. Play and visual high/medium findings are fixed. Editor mediums are on an agent branch. The lows are still open (list in /tmp/review3.json).
+- [x] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first. Play and visual high/medium findings are fixed. Editor mediums are on an agent branch. The lows are still open (list in /tmp/review3.json).
 - [ ] **Mobile pass** (Jono asked 2027-01-01): layout under 900px with the sidebar stacked under the board, a sticky take bar, a scrolling tray, tap-sized handles, and phone-viewport uitests. Agent branch in progress.
 - [ ] ~~**Counterweight board**~~ (cancelled 2027-01-01: no new levels) (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
 
@@ -395,3 +395,16 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Landscape phone picker: nearly opaque backdrop (the attract run no longer clashes with the header), a compact title, and 5 columns of smaller cards.
   - Picker thumbnails are JPEG at 0.6 scale (`thumbCanvas`), one machine thumbnail per board, and `recCache` is capped at 60. That takes the picker's data URLs from 28 MB to ~1 MB, which matters on phones. Handles sit above the one-time tip, and the looper hides in the editor.
   - Theme mockups (workflow wf_731e9386-249, five agents): workshop, steampunk, studio, papercraft and chalk, under `prototypes/themes/`, compared at `/prototypes/themes/`. Each redraws the real Quartet mid-run in its own material language, with a desktop and a phone-landscape layout. Waiting for Jono to pick a direction (or a mix) before anything goes into the game.
+  - Review 3 remaining lows (workflow wf_b2766fc8-b98, two agents):
+    - Editor:
+      - Test refreshes after a solve.
+      - ＋New reuses an empty board.
+      - Stepper aria-labels, aria-pressed on tools, and undoable arrow-key nudges.
+      - Estimate recovers from a worker failure.
+      - Plateless gates drop their delay.
+    - Game:
+      - The status line has a fixed height with a clamp, and its title holds the full text. On phones the extra lines are reserved only while watching (`body.watching`).
+      - Board labels are drawn in one haloed pass after the walls (Muffle's MUTE labels read now).
+      - uitest asserts the board id after load.
+      - The picker ✓ sits outside the ellipsis, and the difficulty dots sit above the hover run.
+    - Fresh-eyes review 3 is done.

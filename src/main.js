@@ -940,6 +940,7 @@ function renderChrome() {
   $('next-btn').disabled = !!custom || state.levelIndex === LEVELS.length - 1;
   $('title').textContent = lv.name;
   $('status').textContent = statusText();
+  document.body.classList.toggle('watching', !!state.demo);
   $('hint').textContent = lv.hint;
   $('par').textContent = lv.star ? `par ${lv.par} · grab the ★ for a bonus` : `par ${lv.par}`;
   $('takes').innerHTML = lv.takes > 1 ? '<span class="takes-label">takes</span>' : '';
