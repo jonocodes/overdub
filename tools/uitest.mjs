@@ -750,6 +750,28 @@ await test('custom link: scaffolding, fans, belts and seesaws survive the link a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('editor: a mute pad picks its ghost, and survives the link', async (open) => {
+  const { page, errors } = await open('');
+  await page.click('#make-board');
+  const m = await boardMouse(page);
+  const insp = page.locator('#ed-inspect');
+  await page.keyboard.press('u');
+  await m.drag([300, 300], [400, 380]);
+  expect((await insp.textContent()).includes('Mutes'), await insp.textContent());
+  await page.locator('.ed-rules [data-step="takes"] button', { hasText: '+' }).click();
+  await page.keyboard.press('v');
+  await m.click(350, 340);
+  await insp.getByRole('button', { name: 'ghost 2', exact: true }).click();
+  const d = await draft(page);
+  expect(JSON.stringify(d.mutes) === '[{"x":300,"y":300,"w":100,"h":80,"take":1}]', JSON.stringify(d.mutes));
+  const round = await page.evaluate(async (d) => {
+    const c = await import('./src/custom.js');
+    return c.decodeBoard(c.encodeBoard(c.sanitizeDraft(d))).mutes;
+  }, d);
+  expect(JSON.stringify(round) === JSON.stringify(d.mutes), JSON.stringify(round));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('editor: a seesaw that cuts through a wall blocks Test and says why', async (open) => {
   const { page, errors } = await open('?level=1', withDraft({ ...DROP, walls: [...DROP.walls, [450, 300, 450, 500]], seesaws: [{ x: 400, y: 400, angle: 0, left: 100, right: 100 }] }));
   await page.evaluate(() => game.editor.open());
