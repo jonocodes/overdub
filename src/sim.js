@@ -399,7 +399,6 @@ export function runTake(level, parts, echoes = []) {
       }
     });
     for (const s of seesaws) s.angles.push(s.a);
-    let pushed = false;
     const preX = b.x;
     const preY = b.y;
     echoes.forEach((e, i) => {
@@ -409,10 +408,9 @@ export function runTake(level, parts, echoes = []) {
       const h = collideEcho(b, ex, ey, evx, evy);
       if (h > 0) {
         events.push({ t, kind: 'echo-hit', x: b.x, y: b.y, v: h, echo: i });
-        pushed = true;
       }
     });
-    if (pushed) {
+    if (b.x !== preX || b.y !== preY) {
       const solid = statics.concat(gates.filter((g) => !g.open).map((g) => g.seg), tallies.filter((ta) => ta.brokenAt < 0).map((ta) => ta.seg));
       for (const s of solid) collideSeg(b, s);
       if (solid.some((s) => crosses(preX, preY, b.x, b.y, s))) {

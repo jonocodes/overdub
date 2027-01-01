@@ -152,6 +152,13 @@ test('knock-twice: glass holds for one marble and breaks for two different ones'
   assert.ok(two.tallyBrokenAt[0] > 0);
 });
 
+test('a ghost separating from you still cannot squeeze you through a shut gate', () => {
+  const level = LEVELS.find((l) => l.id === 'wormhole');
+  const [, take2] = runAll(level, [[{ type: 'plank', x: 320, y: 130, angle: 165 }], [{ type: 'plank', x: 360, y: 110, angle: 165 }]]);
+  assert.ok(!take2.platesDown.some((p) => p.includes('A')), 'plate A is never pressed');
+  assert.equal(take2.success, false);
+});
+
 test('a ghost can never push the live marble through a wall', () => {
   const level = LEVELS.find((l) => l.id === 'knock-twice');
   const rec = runAll(level, [[{ type: 'plank', x: 350, y: 300, angle: 15 }], [{ type: 'plank', x: 400, y: 80, angle: 60 }]])[1];
