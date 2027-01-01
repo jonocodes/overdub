@@ -1227,9 +1227,7 @@ function draw() {
     ctx.fillRect(0, 0, W, 34 * bar);
     ctx.fillRect(0, H - 34 * bar, W, 34 * bar);
     ctx.globalAlpha = bar;
-    ctx.fillStyle = theme.colors.encoreText;
-    ctx.font = '700 13px system-ui';
-    ctx.fillText('🎬 ENCORE  ·  ¼ speed  ·  click to skip', 16, 22);
+    theme.draw.labels(ctx, [{ text: '🎬 ENCORE  ·  ¼ speed  ·  click to skip', x: 16, y: 22, color: theme.colors.encoreText, font: '700 13px system-ui' }]);
     ctx.globalAlpha = 1;
   }
 }
@@ -1331,16 +1329,12 @@ function drawScene() {
     ctx.setLineDash([6, 6]);
     line(ctx, sg.ax, sg.ay, sg.bx, sg.by, PLANK_H * 2 + 2, rgba(theme.colors.takes[0], 0.25 + 0.35 * pulse));
     ctx.setLineDash([]);
-    ctx.font = '600 13px system-ui';
-    ctx.fillStyle = theme.colors.takes[0];
-    ctx.fillText('drag a plank here ↓', sg.ax - 10, Math.min(sg.ay, sg.by) - 14);
+    theme.draw.labels(ctx, [{ text: 'drag a plank here ↓', x: sg.ax - 10, y: Math.min(sg.ay, sg.by) - 14, color: theme.colors.takes[0], font: '600 13px system-ui' }]);
   }
 
   if (state.mode === 'build' && state.lockedHover) {
     const { part, take } = state.lockedHover;
-    ctx.font = '600 12px system-ui';
-    ctx.fillStyle = theme.colors.takes[take];
-    ctx.fillText(`🔒 locked (take ${take + 1})`, part.x + 10, part.y - 14);
+    theme.draw.labels(ctx, [{ text: `🔒 locked (take ${take + 1})`, x: part.x + 10, y: part.y - 14, color: theme.colors.takes[take], font: '600 12px system-ui' }]);
   }
 
   if (state.mode === 'build') {
