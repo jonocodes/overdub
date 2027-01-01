@@ -440,3 +440,10 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Perf: static layers cached through atmosphere.js's now-exported `layer()`; noBuild zones are pre-painted per size because clipping the stripes every frame cost ~5 ms on Bellows. Finding for Space: its own noBuild clip is also what makes Bellows the heaviest board (p95 8.4 ms, 6.0 ms with noBuild stubbed out), not the fans.
     - uitest: every board in steampunk (built, mid-run, solved, no blank board, no page errors), every part in every state plus picker, editor and phone, and picking it from the 🎨 menu. The theme-menu tests now expect Space and Steampunk.
     - Not yet: the editor's own overlays (selection handles, swing warnings, SVG tool icons) keep the Space colours; board hints still say "the blue bridge" (Vanishing Bridge) though take 1 is verdigris here; the timeline lanes and the encore bar use the default drawing in steampunk colours.
+  - Steampunk merged to main. Pick it from the 🎨 menu, or use `?theme=steampunk`.
+    - Reviewed on the all-boards contact sheet (`just contact steampunk`), the Quartet result, and phone portrait.
+    - Desktop p95 is 6.8–8.9 ms (Space: 4.3–6.8). `just check` is green, and recordings are unchanged.
+    - Open items:
+      - Editor overlays and timeline lanes still use the default drawing.
+      - The Vanishing Bridge hint says "blue bridge", but take 1 is verdigris in Steampunk. Hints shouldn't name colours.
+      - The 🔊 button overflows at 360px in both themes.
