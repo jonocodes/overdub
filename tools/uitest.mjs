@@ -917,6 +917,36 @@ await test('ghost scrub: in build mode the timeline previews where kept ghosts a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('build undo: Ctrl+Z steps back through placing, moving and removing, Ctrl+Shift+Z redoes', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const parts = () => page.evaluate(() => JSON.stringify(game.state.current.map(({ x, y, angle }) => [x, y, angle])));
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => game.place([{ type: 'plank', x: 300, y: 120, angle: 15 }]));
+  await settle();
+  await page.evaluate(() => { game.state.current[0].x = 340; game.state.current[0].angle = 30; });
+  await settle();
+  await page.evaluate(() => { game.state.current = []; });
+  await settle();
+  expect((await parts()) === '[]', await parts());
+  await page.keyboard.press('Control+z');
+  expect((await parts()) === '[[340,120,30]]', await parts());
+  await page.keyboard.press('Control+z');
+  expect((await parts()) === '[[300,120,15]]', await parts());
+  await page.keyboard.press('Control+z');
+  expect((await parts()) === '[]', await parts());
+  await page.keyboard.press('Control+z');
+  expect((await parts()) === '[]', 'undo past the start did something');
+  await page.keyboard.press('Control+Shift+Z');
+  await page.keyboard.press('Control+Shift+Z');
+  expect((await parts()) === '[[340,120,30]]', await parts());
+  await page.evaluate(() => { game.run(); game.finish(); });
+  await page.locator('#card-buttons button', { hasText: 'Keep' }).click();
+  await settle();
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => game.state.committed.length === 1 && game.state.current.length === 0), 'undo reached into a kept take');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

@@ -58,6 +58,8 @@ The first board you open with scaffolding, a fan, portals, glass, a belt, a fixe
 
 ## Parts
 
+Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo placing, moving, turning and removing parts in the take you're building. A whole drag is one step, and kept takes are out of reach.
+
 - **Plank / long plank:** fixed segments. Rotate them in 15° steps. No part may cut through a board wall, though it may touch one.
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
 - **Conveyor:** a belt that drags whatever touches it towards its arrow end. Rotating it 180° (or ⇄) reverses it. It's the only part that can lift a marble above where it started. Boards can also have fixed belts (`belts` in board data).

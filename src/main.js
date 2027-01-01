@@ -422,6 +422,40 @@ function removePart(part) {
   renderChrome();
 }
 
+/** Undo history for the take being built, recorded by noticing settled changes to its parts. */
+const partsHistory = { key: null, last: null, undo: [], redo: [] };
+
+function trackParts() {
+  if (state.mode !== 'build' || state.held || state.demo || state.attract) return;
+  const key = `${state.level.id}:${state.custom ? 'custom' : state.levelIndex}:${takeIndex()}`;
+  const now = JSON.stringify(state.current);
+  const h = partsHistory;
+  if (h.key !== key) Object.assign(h, { key, last: now, undo: [], redo: [] });
+  else if (now !== h.last) {
+    h.undo.push(h.last);
+    if (h.undo.length > 100) h.undo.shift();
+    h.redo.length = 0;
+    h.last = now;
+  }
+}
+
+function restoreParts(from, to) {
+  if (state.mode !== 'build' || state.demo) return;
+  dropHeld(true);
+  trackParts();
+  const h = partsHistory;
+  if (!from.length) return;
+  to.push(h.last);
+  h.last = from.pop();
+  state.current = JSON.parse(h.last);
+  state.selected = null;
+  state.hover = null;
+  renderChrome();
+}
+
+const undoParts = () => restoreParts(partsHistory.undo, partsHistory.redo);
+const redoParts = () => restoreParts(partsHistory.redo, partsHistory.undo);
+
 /** Turns a part by `dir` steps of 15°, skipping angles where it may not be placed. */
 function rotate(part, dir) {
   const start = part.angle;
@@ -514,6 +548,10 @@ window.addEventListener('keydown', (e) => {
   if ((e.key === 'b' || e.key === 'B') && !state.demo) return openSelect();
   if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
   if (e.key === 'Escape' && state.demo) return stopDemo();
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+    e.preventDefault();
+    return e.shiftKey || e.key === 'y' ? redoParts() : undoParts();
+  }
   const target = state.held?.part || state.selected || state.hover;
   switch (e.key) {
     case ' ':
@@ -1780,6 +1818,7 @@ function frame() {
     state.peek = Math.min(planSpan() - 1, state.peek + TICKS_PER_FRAME);
     if (state.peek >= planSpan() - 1) state.peekPlaying = false;
   }
+  trackParts();
   draw();
   placeHandles();
   placeTip();
