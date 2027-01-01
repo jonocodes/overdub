@@ -60,6 +60,10 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. The solved card also shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.
 
+## Accessibility
+
+Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, confetti and sparks are thinned, and CSS animations are cut short.
+
 ## Sound
 
 Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop.

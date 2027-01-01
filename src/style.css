@@ -244,3 +244,7 @@ body.picking.editing aside { display: none; }
 #ed-verify.warn { color: #ffd166; }
 .ed-rules { flex-wrap: wrap; row-gap: 4px; }
 #card .times { margin-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

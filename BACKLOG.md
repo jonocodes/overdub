@@ -121,7 +121,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
 - [x] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
 - [x] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
-- [ ] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
+- [x] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
 
 ## Idea pool (unscored)
 
@@ -244,3 +244,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - 🎞 Clip: records replay + encore (with game audio via a MediaStreamDestination tap) to `overdub-<board>.webm`; checked with ffprobe (vp9+opus, 800×600, ~9.5 s on Catapult) and frame grabs.
   - Take lanes: canvas behind the timeline scrubber, one lane per take in its colour, a dot per hit/bounce/bump/portal/glass touch sized by impact, faint until that ghost arms; dots <4px apart skipped so rolling reads as a dotted line. Scrub track thinned to 2px so the middle lane shows.
   - Editor new pieces (agent, `iter/editor-pieces`): scaffolding (A), fans (F: direction, Light/Strong/Gale, always or while a plate), belts (C: speed, reverse) and fixed seesaws (E: arms, angle) in the palette, sanitizer and `#custom/` codec. All 18 built-ins now round-trip draft → link → level with bit-identical recordings. Seesaw rule split: red (blocks Test) if it leaves the board, reaches the spout, cuts a wall at rest or overlaps another swing; amber warning if only the swing passes through a wall (Catapult and Echo of an Echo do that on purpose). 121 unit, 52 uitest.
+  - Accessibility: take-number badge on locked parts, ghost marbles get one spin notch per take number, lane dots are circle/square/triangle/diamond per take; `prefers-reduced-motion` skips shake/flash, quarters confetti, halves sparks, cuts CSS animations. uitest compares peak fx with and without reduced motion (`game.fx`).

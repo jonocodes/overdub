@@ -2,8 +2,10 @@ const particles = [];
 let shake = 0;
 let flash = 0;
 let flashColor = '#ffffff';
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 export function sparks(x, y, color, n = 8, speed = 160) {
+  if (calm.matches) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.4 + Math.random() * 0.8);
@@ -12,6 +14,7 @@ export function sparks(x, y, color, n = 8, speed = 160) {
 }
 
 export function confetti(x, y, colors, n = 70) {
+  if (calm.matches) n = Math.round(n / 4);
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
     const v = 250 + Math.random() * 350;
@@ -24,6 +27,7 @@ export function ring(x, y, color, radius = 40) {
 }
 
 export function kick(amount, color = '#ffffff', flashAmount = 0) {
+  if (calm.matches) return;
   shake = Math.max(shake, amount);
   if (flashAmount > flash) {
     flash = flashAmount;
@@ -58,6 +62,10 @@ export function stepFx(dt) {
   flash *= Math.pow(0.01, dt);
   if (shake < 0.2) shake = 0;
   if (flash < 0.01) flash = 0;
+}
+
+export function fxState() {
+  return { shake, flash, particles: particles.length };
 }
 
 export function shakeOffset() {

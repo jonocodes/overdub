@@ -703,6 +703,32 @@ await test('editor: a seesaw that cuts through a wall blocks Test and says why',
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
+  const peak = async (reduce) => {
+    const { page, errors } = await open(board('catapult'));
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.evaluate(() => {
+      window.peak = { shake: 0, flash: 0, particles: 0 };
+      const watch = () => {
+        const f = game.fx();
+        for (const k in f) window.peak[k] = Math.max(window.peak[k], f[k]);
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    await playGolden(page);
+    await page.waitForFunction(() => game.state.mode === 'result', null, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    expect(errors.length === 0, errors.join('; '));
+    return page.evaluate(() => window.peak);
+  };
+  const calm = await peak(true);
+  const full = await peak(false);
+  expect(full.shake > 0 && full.flash > 0, `no effects without reduced motion: ${JSON.stringify(full)}`);
+  expect(calm.shake === 0 && calm.flash === 0, JSON.stringify(calm));
+  expect(calm.particles < full.particles / 2, `${calm.particles} vs ${full.particles}`);
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);

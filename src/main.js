@@ -1,5 +1,5 @@
 import { LEVELS } from './levels.js';
-import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
+import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx, fxState } from './fx.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes } from './custom.js';
 import { createEditor } from './editor.js';
@@ -1283,7 +1283,7 @@ function spinAt(rec, t) {
   return rec.spin[Math.min(t, rec.ticks - 1)];
 }
 
-function drawMarble(c, x, y, color, kind, spin = 0) {
+function drawMarble(c, x, y, color, kind, spin = 0, notches = 1) {
   if (kind !== 'unarmed') {
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.beginPath();
@@ -1327,8 +1327,11 @@ function drawMarble(c, x, y, color, kind, spin = 0) {
     c.strokeStyle = color;
     c.lineWidth = 1.5;
     c.beginPath();
-    c.moveTo(x + Math.cos(spin) * R * 0.2, y + Math.sin(spin) * R * 0.2);
-    c.lineTo(x + Math.cos(spin) * R * 0.75, y + Math.sin(spin) * R * 0.75);
+    for (let n = 0; n < notches; n++) {
+      const a = spin + (n * Math.PI * 2) / notches;
+      c.moveTo(x + Math.cos(a) * R * 0.2, y + Math.sin(a) * R * 0.2);
+      c.lineTo(x + Math.cos(a) * R * 0.75, y + Math.sin(a) * R * 0.75);
+    }
     c.stroke();
   } else {
     c.strokeStyle = color + 'aa';
@@ -1337,6 +1340,37 @@ function drawMarble(c, x, y, color, kind, spin = 0) {
     c.stroke();
     c.setLineDash([]);
   }
+}
+
+function takeBadge(c, x, y, k) {
+  c.fillStyle = '#0a0d1c';
+  c.beginPath();
+  c.arc(x, y, 5.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = TAKE_COLORS[k];
+  c.font = '700 8px system-ui';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(String(k + 1), x, y + 0.5);
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+}
+
+function takeMark(c, x, y, r, k) {
+  c.beginPath();
+  if (k % 4 === 0) c.arc(x, y, r, 0, Math.PI * 2);
+  else if (k % 4 === 1) c.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+  else if (k % 4 === 2) {
+    c.moveTo(x, y - r * 1.1);
+    c.lineTo(x + r, y + r * 0.75);
+    c.lineTo(x - r, y + r * 0.75);
+  } else {
+    c.moveTo(x, y - r * 1.15);
+    c.lineTo(x + r, y);
+    c.lineTo(x, y + r * 1.15);
+    c.lineTo(x - r, y);
+  }
+  c.fill();
 }
 
 function recPos(rec, t) {
@@ -1411,14 +1445,17 @@ function drawScene() {
   const k = takeIndex();
 
   state.committed.forEach((take, i) => {
-    for (const p of take.parts) drawPart(ctx, p, TAKE_COLORS[i], t, { locked: true });
+    for (const p of take.parts) {
+      drawPart(ctx, p, TAKE_COLORS[i], t, { locked: true });
+      takeBadge(ctx, p.x, p.y, i);
+    }
   });
 
   if (state.mode === 'build') {
     state.committed.forEach((take, i) => {
       drawTrail(ctx, take.rec, take.rec.ticks, TAKE_COLORS[i], 0.6, true);
       const [x, y] = recPos(take.rec, take.rec.ticks);
-      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed');
+      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', 0, i + 1);
       label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
     });
   }
@@ -1459,7 +1496,7 @@ function drawScene() {
     const [x, y] = recPos(take.rec, t);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
     if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
-    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t));
+    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t), i + 1);
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
   });
   drawTrail(ctx, rec, t, LIVE, 0.35);
@@ -1821,9 +1858,7 @@ function drawLanes() {
       const loud = Math.min(1, (ev.v || 600) / 900);
       c.globalAlpha = ev.t < from ? 0.25 : 0.5 + 0.5 * loud;
       c.fillStyle = color;
-      c.beginPath();
-      c.arc(x, y, 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud), 0, Math.PI * 2);
-      c.fill();
+      takeMark(c, x, y, 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud), k);
     }
     c.globalAlpha = 1;
   });
@@ -2089,6 +2124,7 @@ window.game = {
   finish: fastForward,
   audio,
   editor,
+  fx: fxState,
 };
 
 $('how').open = !state.solved.has('hold-the-door');
