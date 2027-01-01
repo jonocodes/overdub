@@ -36,6 +36,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 - **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
 - **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again (renaming and par don't, since they can't make it unsolvable). Par left on auto is your solution's part count, or the tray size before you solve it. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor as a new board, or into the open one if it's still the untouched starter.
+- **📊 Estimate difficulty** (under Rules, once your draft is solved and its last take uses one part) runs the solver in Web Workers. It sweeps that part on a 20px grid with your earlier takes, scales the count to the audit's 10px grid, and turns it into a difficulty from 1 to 5 with the same formula as `just audit`. It also tries the part one take early and warns if that already finishes the board. Any edit clears the result.
 - Selecting a piece opens its settings under the palette: which plate a gate or fan needs (a fan can also run always), a fan's direction and strength, a belt's speed and direction, a seesaw's arm lengths and angle.
 - A board seesaw may rest against a wall but not cut through one. Its swing is shaded red while it can't stand where it is, and ▶ Test won't start until it has room. Amber means the swing passes through a wall, which Catapult does on purpose, so it's only a warning.
 - Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A seesaw that can't stand where it is gets dropped, and so does a solution that doesn't fit the tray or doesn't reach the goal in the sim. A link that won't decode falls back to the picker with a notice.
@@ -95,6 +96,7 @@ Under each run an ambient bed drones on the board's root and fifth. Each ghost t
 | `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
 | `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
+| `src/sweep.js`, `src/estimate.js` | The one-part sweep and the difficulty formula, shared by the solver tools and the editor; `estimate.js` splits a sweep across `estimate-worker.js` workers. |
 | `src/editor.js` | The board editor UI. `main.js` creates it with the few functions it needs (draw a level, play a custom level, show the share card) and routes input to it while it's open. |
 | `test/` | Golden solutions, determinism, the ghost-rule invariants, and the custom-board codec (round trips, hostile input). |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |

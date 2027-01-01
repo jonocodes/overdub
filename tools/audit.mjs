@@ -6,7 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { availableParallelism } from 'node:os';
 import { LEVELS } from '../src/levels.js';
 import { TUNING } from '../src/sim.js';
-import { sweep } from './solve.mjs';
+import { sweep, difficultyFor } from '../src/sweep.js';
 
 const STEPS = {
   'first-take': [{ label: 'take 1 (plank)', prior: [], type: 'plank', goal: 'success' }],
@@ -165,9 +165,7 @@ function count(base, step) {
 function suggestDifficulty(level, counts) {
   const key = (STEPS[level.id] || []).filter((s) => !s.label.startsWith('cheese')).map((s) => counts[s.label]);
   if (!key.length) return null;
-  const c = Math.min(...key);
-  const d = c >= 400 ? 1 : c >= 150 ? 2 : c >= 60 ? 3 : c >= 20 ? 4 : 5;
-  return Math.min(5, d + (level.takes >= 3 ? 1 : 0));
+  return difficultyFor(Math.min(...key), level.takes);
 }
 
 if (isMainThread) {

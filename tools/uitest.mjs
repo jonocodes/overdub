@@ -1323,6 +1323,19 @@ await test('hovering a solved card plays your machine in it, and leaving stops i
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('editor: Estimate difficulty sweeps the solved board in workers and reports a difficulty', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(FIRST_TAKE));
+  await page.evaluate(() => game.editor.open());
+  const out = () => page.evaluate(() => document.getElementById('ed-est-out').textContent);
+  expect(!(await page.locator('#ed-est').isDisabled()), 'estimate disabled on a solved draft');
+  await page.click('#ed-est');
+  await page.waitForFunction(() => /difficulty \d of 5/.test(document.getElementById('ed-est-out').textContent), null, { timeout: 90000 });
+  expect(/About \d+ ways to finish take 1 with one plank/.test(await out()), await out());
+  await page.locator('[data-step="takes"] button').last().click();
+  expect((await out()) === '', `a stale estimate stayed after an edit: ${await out()}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

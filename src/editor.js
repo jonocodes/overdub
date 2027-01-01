@@ -1,6 +1,7 @@
 // The board editor: a draft board drawn with the game's own renderer, a tool palette
 // in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
+import { estimateBoard } from './estimate.js';
 import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
 const KEY = 'overdub.boards';
@@ -672,6 +673,7 @@ export function createEditor(api) {
       <span class="ed-pair">Takes <span class="stepper" data-step="takes"></span></span>
       <span class="ed-pair"><span>Par <small id="ed-par-auto"></small></span><span class="stepper" data-step="par"></span></span>
     </div>
+    <div id="ed-estimate"><button id="ed-est">📊 Estimate difficulty</button><p id="ed-est-out"></p></div>
     <h2>Parts tray</h2>
     <div id="ed-tray"></div>`;
   document.querySelector('aside').append(panel);
@@ -902,6 +904,7 @@ export function createEditor(api) {
       trays[type].plus.disabled = n >= LIMITS.tray;
       trays[type].out.parentElement.parentElement.classList.toggle('none', !n);
     }
+    renderEstimate();
     $('ed-undo').disabled = !undoStack.length;
     $('ed-redo').disabled = !redoStack.length;
     $('ed-share').disabled = !draft.solution;
@@ -921,6 +924,46 @@ export function createEditor(api) {
   // ---------- test, share, links ----------
 
   const boardKey = () => JSON.stringify({ ...draft, name: '', par: null, solution: null });
+
+  /** The solver estimate for the open board: running (with an abort) or done (with a result), for this exact board and solution. */
+  let est = null;
+  const estKey = () => JSON.stringify({ ...draft, name: '', par: null });
+  $('ed-est').onclick = () => {
+    if (est?.abort) {
+      est.abort.abort();
+      est = null;
+      return render();
+    }
+    const abort = new AbortController();
+    const key = estKey();
+    est = { key, abort, progress: 0 };
+    const mine = () => est?.abort === abort;
+    estimateBoard(toLevel(draft), draft.solution, { signal: abort.signal, onProgress: (p) => mine() && ((est.progress = p), renderEstimate()) }).then(
+      (result) => mine() && ((est = { key, result }), renderEstimate()),
+      () => {},
+    );
+    renderEstimate();
+  };
+
+  function renderEstimate() {
+    if (est && est.key !== estKey()) {
+      est.abort?.abort();
+      est = null;
+    }
+    const last = draft.solution?.at(-1);
+    const btn = $('ed-est');
+    btn.disabled = !est?.abort && last?.length !== 1;
+    btn.title = !draft.solution ? 'Solve your board in Test first' : last.length !== 1 ? 'Works when your last take uses exactly one part' : 'Count the ways to finish your last take with its part, and check it one take early';
+    btn.textContent = est?.abort ? `■ Stop (${Math.round(est.progress * 100)}%)` : '📊 Estimate difficulty';
+    const out = $('ed-est-out');
+    const r = est?.result;
+    out.className = r ? (r.cheese ? 'warn' : 'ok') : '';
+    if (!r) return (out.textContent = '');
+    const k = draft.solution.length;
+    const part = PART_TYPES[r.type].label.toLowerCase();
+    const cheese = r.cheese == null ? '' : r.cheese ? ` ⚠ About ${r.cheese} finish it a take early.` : ' No single-part finish a take early.';
+    out.textContent = `About ${r.key} ways to finish take ${k} with one ${part}: difficulty ${r.difficulty} of 5.${cheese}`;
+  }
   const linkFor = (d) => `${location.origin}${location.pathname}#custom/${encodeBoard(d)}`;
   const shareUrl = () => (draft.solution ? linkFor(draft) : null);
 
@@ -1012,6 +1055,8 @@ export function createEditor(api) {
 
   function close() {
     if (!active) return;
+    est?.abort?.abort();
+    est = null;
     cancelDrag();
     active = false;
     pendingPortal = null;

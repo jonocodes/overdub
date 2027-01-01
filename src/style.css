@@ -282,6 +282,10 @@ body.picking.editing aside { display: none; }
 #ed-verify.ok { color: #7dff9a; }
 #ed-verify.warn { color: #ffd166; }
 .ed-rules { flex-wrap: wrap; row-gap: 4px; }
+#ed-estimate { margin: 8px 0 4px; }
+#ed-est-out { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+#ed-est-out.ok { color: #7dff9a; }
+#ed-est-out.warn { color: #ffd166; }
 #card .times { margin-top: 6px; }
 #card .story { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: var(--dim); text-align: left; }
 #card .story li { padding-left: 12px; position: relative; }
