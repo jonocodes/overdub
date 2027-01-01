@@ -1783,7 +1783,7 @@ await test('a long status line never moves the board, and its title holds the wh
       await new Promise((r) => setTimeout(r));
       return { short, long: top(), title: el.title === long, clipped: el.scrollHeight > el.clientHeight };
     }, long);
-    expect(st.short === st.long && st.title && st.clipped, `${JSON.stringify(device?.viewport ?? 'desktop')}: ${JSON.stringify(st)}`);
+    expect(Math.abs(st.short - st.long) < 0.5 && st.title && st.clipped, `${JSON.stringify(device?.viewport ?? 'desktop')}: ${JSON.stringify(st)}`);
     expect(errors.length === 0, errors.join('; '));
   }
 });

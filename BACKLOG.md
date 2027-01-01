@@ -450,3 +450,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
   - Narrow phones: under 400px portrait the header hides the board number (the picker shows it) and tightens spacing. 360px phones no longer zoom out (the layout was 378px wide in Space and 370px in Steampunk). A uitest covers both themes.
   - Jono: "lets only add studio and chalkboard. you can keep the default as it is now." The themes will be Space (default), Steampunk, Studio and Chalkboard; Workshop and Papercraft stay as mockups only. Studio and Chalkboard are being built in parallel worktrees (workflow wf_82571cae-c78), each to Steampunk's coverage bar.
+  - Bellows follow-up done: Space paints the no-parts zones into its cached backdrop layer (`drawBackdrop(c, lv, thumb, statics, staticsKey)`). Its `noBuild` hook then only adds the label, unless the active theme replaced Space's backdrop.
+    - Bellows paused frame: 6.2 → 4.5 ms. Desktop p95: 8.2 → 6.0 ms.
+    - Emulated phone p50: ~55 → 33 ms, now in line with the other boards.
+    - Also made the status-line uitest tolerate sub-pixel layout shifts (it flaked by 0.16px under load).

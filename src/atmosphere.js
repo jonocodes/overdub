@@ -92,11 +92,13 @@ function paintBackdrop(g, lv) {
 }
 
 /** The blueprint, its light and vignette, and the walls' shadows and dark rims, which sit under every board piece. */
-export function drawBackdrop(c, lv, thumb) {
+/** `statics(g)` paints extra never-moving pieces into the same cached layer, on top of the wall shadows. */
+export function drawBackdrop(c, lv, thumb, statics = null, staticsKey = '') {
   const wd = wallWidth(thumb);
-  layer(c, 'backdrop', `${theme.id}|${JSON.stringify([lv.spout, lv.goal, lv.walls, wd])}`, (g, s) => {
+  layer(c, 'backdrop', `${theme.id}|${JSON.stringify([lv.spout, lv.goal, lv.walls, wd])}|${staticsKey}`, (g, s) => {
     paintBackdrop(g, lv);
     paintShade(g, lv.walls, wd, s);
+    statics?.(g);
   });
 }
 

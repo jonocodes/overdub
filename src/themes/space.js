@@ -200,7 +200,18 @@ function hatch(c, color) {
   return hatches.get(color);
 }
 
+/** The no-parts zones are painted into the cached backdrop layer, so a frame doesn't refill their large translucent area. */
+function backdrop(c, lv, thumb) {
+  const zones = lv.noBuild || [];
+  drawBackdrop(c, lv, thumb, zones.length ? (g) => zones.forEach((z) => paintNoBuild(g, z)) : null, JSON.stringify(zones));
+}
+
 function noBuild(c, z, labels) {
+  if (theme.draw.backdrop !== backdrop) paintNoBuild(c, z);
+  labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 6, y: z.y + z.h - 6, color: theme.colors.noBuildLabel + 'cc', font: '600 10px system-ui', align: 'right' });
+}
+
+function paintNoBuild(c, z) {
   const C = theme.colors;
   c.fillStyle = hatch(c, C.noBuild);
   c.fillRect(z.x, z.y, z.w, z.h);
@@ -208,7 +219,6 @@ function noBuild(c, z, labels) {
   c.setLineDash([5, 5]);
   c.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
   c.setLineDash([]);
-  labels.push({ text: 'NO PARTS HERE', x: z.x + z.w - 6, y: z.y + z.h - 6, color: C.noBuildLabel + 'cc', font: '600 10px system-ui', align: 'right' });
 }
 
 function goal(c, g, { reached, thumb }, labels) {
@@ -978,7 +988,7 @@ export default {
   name: 'Space',
   colors,
   draw: {
-    backdrop: drawBackdrop,
+    backdrop,
     walls: drawWalls,
     atmosphere: drawAtmosphere,
     noBuild,
