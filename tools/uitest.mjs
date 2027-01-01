@@ -1,0 +1,158 @@
+// Browser regression tests for the UI (main.js): each case gets a fresh profile.
+// Usage: node tools/uitest.mjs [url] [name-prefix]
+import { execSync } from 'node:child_process';
+
+const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
+const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
+const { chromium } = await import(`${pwPath}/index.mjs`);
+const base = process.argv[2] || 'http://127.0.0.1:8123/';
+const only = process.argv[3];
+const browser = await chromium.launch({ executablePath: chrome });
+
+async function open(path, init) {
+  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 } });
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + path);
+  await page.waitForFunction(() => window.game, null, { timeout: 5000 }).catch(() => {});
+  return { page, errors, ctx };
+}
+
+const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
+
+function expect(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+let failed = 0;
+async function test(name, fn) {
+  if (only && !name.startsWith(only)) return;
+  let ctx;
+  try {
+    const t = await fn((path, init) => open(path, init).then((o) => ((ctx = o.ctx), o)));
+    console.log(`ok   ${name}`);
+    return t;
+  } catch (e) {
+    failed++;
+    console.log(`FAIL ${name}: ${e.message}`);
+  } finally {
+    await ctx?.close();
+  }
+}
+
+async function playGolden(page, { keepLast = false } = {}) {
+  await page.evaluate((keepLast) => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => {
+      g.place(take);
+      g.run();
+      if (k < sol.length - 1 || keepLast) {
+        g.finish();
+        g.keep();
+      }
+    });
+  }, keepLast);
+}
+
+await test('watching a solution does not count as solving', async (open) => {
+  const { page, errors } = await open('?level=1');
+  await page.click('#watch');
+  await page.waitForFunction(() => !window.game.state.demo, null, { timeout: 30000 });
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => window.game.state.mode === 'result', null, { timeout: 30000 });
+  const s = await storage(page);
+  expect(!s.solved?.includes('first-take'), `solved=${s.solved}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('leaving during the encore keeps the solve', async (open) => {
+  const { page, errors } = await open('?level=4');
+  await playGolden(page);
+  await page.waitForFunction(() => window.game.state.encore, null, { timeout: 30000 });
+  await page.click('#next-btn');
+  const s = await storage(page);
+  expect(s.solved?.includes('catapult'), `solved=${s.solved}`);
+  expect(JSON.parse(s.best).catapult.stars >= 1, `best=${s.best}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('share link whose middle take wins stops there and does not save', async (open) => {
+  const { page, errors } = await open('#playground/l380.130.150~l170.320.45~s600.420.0_s650.250.0_t600.500.0');
+  const st = await page.evaluate(() => ({ mode: game.state.mode, success: game.state.rec?.success, current: game.state.current.map((p) => p.type), committed: game.state.committed.length }));
+  expect(st.success && st.mode === 'result', JSON.stringify(st));
+  expect(st.committed === 1 && st.current.join() === 'long', JSON.stringify(st));
+  expect((await storage(page)).solved === null, 'share link saved a solve');
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => game.state.tick > 60, null, { timeout: 3000 });
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('share link angles and positions are normalised', async (open) => {
+  const { page, errors } = await open('#first-take/p401.299.1e100');
+  const parts = await page.evaluate(() => game.state.current);
+  expect(parts.length <= 1, JSON.stringify(parts));
+  for (const p of parts) expect(p.angle >= 0 && p.angle < 360 && p.x % 10 === 0 && p.y % 10 === 0, JSON.stringify(p));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+for (const level of ['abc', '1.5', '-3', '999']) {
+  await test(`?level=${level} loads a board`, async (open) => {
+    const { page, errors } = await open(`?level=${level}`);
+    expect(errors.length === 0, errors.join('; '));
+    expect(await page.evaluate(() => !!game.state.level), 'no level');
+  });
+}
+
+for (const [key, value] of [['overdub.best', 'null'], ['overdub.solved', '{"a":1}'], ['overdub.best', '[1]'], ['overdub.solved', 'not json']]) {
+  await test(`corrupt ${key}=${value} is ignored`, async (open) => {
+    const { page, errors } = await open('', `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)})`);
+    expect(errors.length === 0, errors.join('; '));
+    expect(await page.evaluate(() => !!window.game), 'game missing');
+  });
+}
+
+await test('Enter on a focused header button acts once', async (open) => {
+  const { page, errors } = await open('?level=1');
+  await page.click('#next-btn');
+  await page.keyboard.press('Enter');
+  expect((await page.evaluate(() => game.state.levelIndex)) === 1, 'skipped two boards');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('typing in the share box does not trigger shortcuts', async (open) => {
+  const { page } = await open('?level=3');
+  await playGolden(page);
+  await page.evaluate(() => game.finish());
+  await page.click('#share');
+  await page.keyboard.press(' ');
+  await page.keyboard.press('Backspace');
+  const st = await page.evaluate(() => ({ mode: game.state.mode, committed: game.state.committed.length }));
+  expect(st.mode === 'result' && st.committed === 1, JSON.stringify(st));
+});
+
+await test('Esc closes the picker during an encore', async (open) => {
+  const { page } = await open('?level=4');
+  await playGolden(page);
+  await page.waitForFunction(() => window.game.state.encore, null, { timeout: 30000 });
+  await page.evaluate(() => game.openSelect());
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => document.getElementById('select').hidden), 'picker still open');
+});
+
+await test('R rotates the selected part', async (open) => {
+  const { page } = await open('?level=1');
+  await page.evaluate(() => game.place([{ type: 'plank', x: 400, y: 300, angle: 0 }]));
+  await page.evaluate(() => (game.state.selected = game.state.current[0]));
+  await page.keyboard.press('r');
+  const st = await page.evaluate(() => ({ angle: game.state.current[0].angle, mode: game.state.mode }));
+  expect(st.angle === 15 && st.mode === 'build', JSON.stringify(st));
+});
+
+await browser.close();
+if (failed) {
+  console.log(`${failed} failed`);
+  process.exit(1);
+}

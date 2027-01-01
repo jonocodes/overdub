@@ -19,10 +19,15 @@ solve level type prior="[]" goal="success":
 shots out="shots":
     node tools/shots.mjs http://127.0.0.1:{{port}}/ {{out}}
 
-# Unit tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
+# Unit tests, UI regression tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
 check: test
+    node tools/uitest.mjs http://127.0.0.1:{{port}}/
     node tools/shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-shots
     node tools/determinism.mjs http://127.0.0.1:{{port}}/
+
+# Browser regression tests for the UI, e.g. `just uitest share` (needs `just serve`)
+uitest filter="":
+    node tools/uitest.mjs http://127.0.0.1:{{port}}/ {{filter}}
 
 # Compare recording hashes across Node, Chromium and Firefox (needs `just serve`)
 determinism:

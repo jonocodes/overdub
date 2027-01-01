@@ -14,6 +14,21 @@ canvas.width = W * DPR;
 canvas.height = H * DPR;
 const $ = (id) => document.getElementById(id);
 
+function load(key, fallback, valid) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return valid(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 const state = {
   levelIndex: 0,
   level: null,
@@ -28,8 +43,8 @@ const state = {
   mouse: { x: 0, y: 0 },
   fast: false,
   paused: false,
-  solved: new Set(JSON.parse(localStorage.getItem('overdub.solved') || '[]')),
-  best: JSON.parse(localStorage.getItem('overdub.best') || '{}'),
+  solved: new Set(load('overdub.solved', [], Array.isArray)),
+  best: load('overdub.best', {}, (v) => v && typeof v === 'object' && !Array.isArray(v)),
   nextId: 1,
   lastRec: null,
   trayDrag: false,
@@ -83,10 +98,11 @@ function toBuild() {
   renderChrome();
 }
 
-function runCurrent() {
+function runCurrent({ scripted = !!state.demo } = {}) {
   if (state.mode === 'run') return;
   dropHeld();
   state.rec = runTake(state.level, allParts(), state.committed.map((t) => t.rec));
+  state.rec.scripted = scripted;
   state.tick = 0;
   state.mode = 'run';
   state.paused = false;
@@ -95,26 +111,35 @@ function runCurrent() {
   renderChrome();
 }
 
+function score() {
+  const n = allParts().length;
+  const takes = takeIndex() + 1;
+  const atPar = n <= state.level.par;
+  const gotStar = state.rec.starAt >= 0;
+  return { n, takes, atPar, gotStar, stars: 1 + atPar + gotStar };
+}
+
+function recordSolve() {
+  const rec = state.rec;
+  if (!rec.success || rec.scripted || rec.recorded || state.attract) return;
+  rec.recorded = true;
+  const lv = state.level;
+  const { n, takes, stars } = score();
+  state.solved.add(lv.id);
+  save('overdub.solved', [...state.solved]);
+  const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
+  const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
+  state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
+  save('overdub.best', state.best);
+}
+
 function finishRun(allowEncore = true) {
   state.mode = 'result';
-  const n = allParts().length;
-  if (state.rec.success && allowEncore && !state.demo && !state.rec.encored && startEncore()) return;
+  recordSolve();
+  if (state.rec.success && allowEncore && !state.rec.scripted && !state.rec.encored && startEncore()) return;
   if (state.rec.success) {
-    if (!state.attract) {
-      state.solved.add(state.level.id);
-      localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
-    }
     const lv = state.level;
-    const takes = takeIndex() + 1;
-    const atPar = n <= lv.par;
-    const gotStar = state.rec.starAt >= 0;
-    const stars = 1 + atPar + gotStar;
-    const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
-    const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
-    if (!state.attract) {
-      state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
-      localStorage.setItem('overdub.best', JSON.stringify(state.best));
-    }
+    const { n, takes, atPar, gotStar, stars } = score();
     const last = state.levelIndex >= LEVELS.length - 1;
     const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
     showCard(
@@ -170,6 +195,10 @@ function undoEcho() {
 
 function snap(v) {
   return Math.round(v / GRID) * GRID;
+}
+
+function snapAngle(a) {
+  return Math.round(a / 15) * 15;
 }
 
 function lockedPartAt(x, y) {
@@ -308,13 +337,16 @@ canvas.addEventListener(
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
-  if (state.encore) {
-    e.preventDefault();
-    return endEncore();
-  }
+  if (e.target instanceof HTMLInputElement) return;
+  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
+  }
+  if (state.encore) {
+    e.preventDefault();
+    endEncore();
+    if (e.key !== 'b' && e.key !== 'B') return;
   }
   if ((e.key === 'b' || e.key === 'B') && !state.demo) return openSelect();
   if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
@@ -329,16 +361,14 @@ window.addEventListener('keydown', (e) => {
     case 'Enter':
       keepTake();
       break;
-    case 'r':
-    case 'R':
-      redoTake();
-      break;
     case 'q':
     case 'Q':
       if (target && state.mode === 'build') rotate(target, -1);
       break;
     case 'e':
     case 'E':
+    case 'r':
+    case 'R':
       if (target && state.mode === 'build') rotate(target, 1);
       break;
     case 'f':
@@ -374,6 +404,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (e.key === 'f' || e.key === 'F') state.fast = false;
 });
+window.addEventListener('blur', () => (state.fast = false));
 
 const guard = (fn) => () => state.demo || fn();
 $('run').onclick = guard(runCurrent);
@@ -1246,6 +1277,7 @@ $('h-delete').onclick = editSelected((p) => removePart(p));
 
 let lastFrame = performance.now();
 function frame() {
+  requestAnimationFrame(frame);
   const now = performance.now();
   stepFx(Math.min(0.05, (now - lastFrame) / 1000));
   lastFrame = now;
@@ -1262,7 +1294,6 @@ function frame() {
   draw();
   placeHandles();
   syncTimeline();
-  requestAnimationFrame(frame);
 }
 
 // ---------- audio ----------
@@ -1456,6 +1487,7 @@ function replay() {
   state.mode = 'run';
   state.paused = false;
   hideCard();
+  renderChrome();
 }
 
 function buildTimeline() {
@@ -1494,6 +1526,12 @@ function syncTimeline() {
   if (document.activeElement !== $('scrub') || state.mode === 'run') $('scrub').value = Math.min(state.tick, state.rec.ticks - 1);
   $('tl-time').textContent = `${(Math.min(state.tick, state.rec.ticks) / 120).toFixed(1)}s`;
   $('tl-play').textContent = state.mode === 'run' && !state.paused ? '⏸' : '▶';
+}
+
+function fastForward() {
+  if (state.mode !== 'run') return;
+  state.tick = state.rec.ticks;
+  finishRun(false);
 }
 
 function togglePlay() {
@@ -1540,22 +1578,21 @@ function loadShare(hash) {
   const takes = enc.split('~').slice(0, state.level.takes).map((t) =>
     t ? t.split('_').map((c) => {
       const [x, y, angle] = c.slice(1).split('.').map(Number);
-      return { type: TYPES[c[0]], x, y, angle };
+      return { type: TYPES[c[0]], x: snap(x), y: snap(y), angle: ((snapAngle(angle) % 360) + 360) % 360 };
     }).filter((p) => p.type && [p.x, p.y, p.angle].every(Number.isFinite)) : [],
   );
-  takes.forEach((parts, k) => {
+  for (const [k, parts] of takes.entries()) {
     for (const p of parts) {
       if (used(p.type) >= (state.level.tray[p.type] || 0)) continue;
       const part = { id: state.nextId++, ...p };
       if (validPlacement(state.level, part, allParts())) state.current.push(part);
     }
-    if (k < takes.length - 1) {
-      runCurrent();
-      game.finish();
-      if (state.rec.success) return;
-      keepTake();
-    }
-  });
+    if (k === takes.length - 1) break;
+    runCurrent({ scripted: true });
+    fastForward();
+    if (state.rec.success) break;
+    keepTake();
+  }
   renderChrome();
   return true;
 }
@@ -1676,16 +1713,14 @@ window.game = {
   },
   run: runCurrent,
   keep: keepTake,
-  finish() {
-    while (state.mode === 'run' && state.tick < state.rec.ticks) state.tick++;
-    if (state.mode === 'run') finishRun(false);
-  },
+  finish: fastForward,
 };
 
 const params = new URLSearchParams(location.search);
 const game = window.game;
 if (!(location.hash.length > 1 && loadShare(location.hash))) {
-  loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
+  const n = parseInt(params.get('level'), 10);
+  loadLevel(Number.isInteger(n) ? Math.max(0, Math.min(LEVELS.length - 1, n - 1)) : 0);
   if (!params.has('level')) {
     openSelect();
     startAttract();
