@@ -61,7 +61,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 1. `cd /home/jono/src/agame && git status`. If an `iter/*` branch has uncommitted work, finish it or stash it, and note that in the log.
 2. Make sure both servers are up:
-   - `curl -s 127.0.0.1:8123` and `curl -s 100.98.199.48:8123`.
+   - `curl -s 127.0.0.1:8123` and `curl -s "$(tailscale ip -4)":8123`.
    - If either is down, restart it with `python3 -m http.server 8123 --bind <addr> --directory /home/jono/src/agame`, backgrounded.
 3. Take the top unchecked item from the **Overnight queue**. Branch `iter/<topic>`, and keep the item small enough for about 20–40 minutes.
 4. Build it. Add or extend tests for sim changes. New boards need a golden `solution` with `notes`, one-take cheese of 0 (where the board has more than one take), and key-step solutions between about 40 and 600 from `just audit` (add the board's key step to `STEPS` in `tools/audit.mjs`).
@@ -466,3 +466,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Six new uitests, each confirmed failing on the old code (145 total). Desktop p95: Studio 5.7–9.4 ms, Chalk 5.1–6.8 ms.
     - Left: labels crossed by walls inside Jet Stream's zones (all themes, needs wall-aware label placement); Chord's plate B tag touches 'gate: A' (board layout, all themes); Studio's REC tag can sit on the goal meter for a moment as the marble drops in.
   - Wall-aware board labels. `main.js` tags the captions that `noBuild` and `fan` push, and moves each to its usual corner or the nearest spot along the bottom row, then the top row, then rows up from the bottom, that no wall, gate, pane, belt or scaffold crosses. Themes measure their own captions through a new `labelWidth` hook (Studio counts its letter spacing, Chalk its handwriting), and ghost-label reservations use the same spot. Fixed: Brittle (both zones), Jet Stream (both), Muffle, Crosswind in Chalk. Relay Race's fan caption is wider than its 40px column, so it stays. A uitest checks every board in Space.
+  - Jono asked to make the repo public, add screenshots and publish to GitHub Pages. Added `tools/readme-shots.mjs` (`just readme-shots`), six JPEGs in `docs/screenshots/` (one board per theme plus two phones), a play link and screenshot grid at the top of the README, and `.nojekyll`. Pre-publish audit: no secrets in the tree or history. Removed the tailnet IP from this file (it stays in history, reachable only inside the tailnet). Commits carry the author email from git config.

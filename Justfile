@@ -27,6 +27,10 @@ mobile-shots out="shots-mobile":
 contact theme="":
     node tools/contact.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-contact{{ if theme != "" { "-" + theme } else { "" } }}.png {{theme}}
 
+# The README screenshots in docs/screenshots/ (needs `just serve`)
+readme-shots:
+    node tools/readme-shots.mjs http://127.0.0.1:{{port}}/
+
 # Frame times on the busiest boards, desktop (gated at 60fps) and an emulated slow phone (advisory) (needs `just serve`)
 perf theme="":
     node tools/perf.mjs http://127.0.0.1:{{port}}/ {{theme}}

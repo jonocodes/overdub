@@ -4,6 +4,20 @@ A throwaway browser prototype of the contraption-puzzle idea picked in [BRAINSTO
 
 This is a hobby project for the browser only, with no build step and no dependencies.
 
+**Play it: https://jonocodes.github.io/overdub/** (desktop or phone; GitHub Pages serves `main` as it is).
+
+| | |
+|---|---|
+| ![Quartet in the default Space theme, four takes mid-run](docs/screenshots/space-quartet-desktop.jpg) | ![Chord in the Steampunk theme](docs/screenshots/steampunk-chord-desktop.jpg) |
+| ![Echo of an Echo in the Studio theme](docs/screenshots/studio-echo-of-an-echo-desktop.jpg) | ![Bellows in the Chalkboard theme](docs/screenshots/chalk-bellows-desktop.jpg) |
+
+<p>
+  <img src="docs/screenshots/space-relay-race-phone.jpg" width="240" alt="Relay Race on a phone, Space theme">
+  <img src="docs/screenshots/chalk-quartet-phone.jpg" width="240" alt="Quartet on a phone, Chalkboard theme">
+</p>
+
+The screenshots are regenerated with `just readme-shots` (needs `just serve`).
+
 ## Run it
 
 ```sh
@@ -136,6 +150,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `tools/gallery.mjs` | Writes `src/gallery.js`: for boards whose golden last take is one part, it sweeps that part over the golden earlier takes and keeps up to 4 solutions far from the golden and from each other. Rerun it (`just gallery`, or `just gallery <id>`) after changing a board; a unit test fails if a stored finish stops solving. |
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `prototypes/themes/` | Throwaway visual-theme mockups (workshop, steampunk, studio, papercraft, chalk). Each renders the real Quartet board mid-run from `src/levels.js` and `src/sim.js` in its own style, at desktop and phone landscape (`?layout=phone`). `index.html` compares them side by side. Screenshots live in the git-ignored `shots/`. Not used by the game. |
+| `tools/readme-shots.mjs` | The README screenshots: one board per theme mid-run with its golden solution, plus two phones, written as JPEGs to `docs/screenshots/` by `just readme-shots`. |
 | `tools/contact.mjs` | One contact sheet of every board mid-run (golden solution, final take at 60%) in a 6-column grid, for reviewing a look across all boards at once. `just contact [theme]` writes `/tmp/overdub-contact[-theme].png`. |
 | `tools/perf.mjs` | Frame times (p50/p95) while the final take of the busiest boards runs, with the frame-rate limit off: at desktop size, where it fails past 16.7 ms, and on an emulated phone at 2× density with the CPU slowed 4×. Headless Chromium draws canvas in software, so the phone rows are pessimistic; compare them between themes or commits. `just perf [theme]`. |
 | `tools/mobile-shots.mjs` | Screenshots the picker, a build, a selected part, a run, the miss and result cards and the editor at phone (portrait and landscape) and tablet sizes with touch emulation, and reports page errors and horizontal overflow. `--theme <id>` shoots another theme. |
