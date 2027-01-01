@@ -175,7 +175,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 14 (2027-01-01 08:00)
 
 - [x] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first. Play and visual high/medium findings are fixed. Editor mediums are on an agent branch. The lows are still open (list in /tmp/review3.json).
-- [ ] **Mobile pass** (Jono asked 2027-01-01): layout under 900px with the sidebar stacked under the board, a sticky take bar, a scrolling tray, tap-sized handles, and phone-viewport uitests. Agent branch in progress.
+- [x] **Mobile pass** (Jono asked 2027-01-01; merged, with portrait and landscape phone layouts, mobile-shots in `just check` and phone uitests): layout under 900px with the sidebar stacked under the board, a sticky take bar, a scrolling tray, tap-sized handles, and phone-viewport uitests. Agent branch in progress.
 - [ ] ~~**Counterweight board**~~ (cancelled 2027-01-01: no new levels) (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
 
 ### Queue 15 (ideation workflow wf_1b43be6d-0bd, judged 2027-01-01 09:00: fun, fits ghosts, looks cool, cheapness; full build plans in /tmp/queue15.json)
@@ -444,7 +444,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Reviewed on the all-boards contact sheet (`just contact steampunk`), the Quartet result, and phone portrait.
     - Desktop p95 is 6.8–8.9 ms (Space: 4.3–6.8). `just check` is green, and recordings are unchanged.
     - Open items:
-      - Editor overlays still use the default drawing. (Timeline lanes done: a parchment ticker-tape strip per take, brass-rimmed marks.)
+      - Editor overlays done (selection, handles, swing warnings and the pending portal use the theme's colours). (Timeline lanes done: a parchment ticker-tape strip per take, brass-rimmed marks.)
       - Hints no longer name colours (Vanishing Bridge and Brittle fixed).
       - Fixed: the header fits 360px phones (board number hidden under 400px).
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
@@ -457,3 +457,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Steampunk timeline lanes: its own `lanes` hook draws each take as a faint parchment strip, with every event a brass-rimmed stud in the take's mark shape. Loudness alpha, pre-arm dimming and mute cut-off are the same as Space. Only steampunk.js changed, to stay clear of the Studio/Chalk worktrees.
   - Studio theme (workflow wf_82571cae-c78, worktree agent): `src/themes/studio.js` overrides every board and part hook plus `afterimages`, `mutedMarble`, `lanes` and the looper; chrome is one `body.theme-studio` block where the desktop #stage becomes the screwed bezel. Three new uitests (every board built/mid-run/solved, every part state plus picker, editor and 390/844/360 phones, the 🎨 switch); the theme-menu tests now also expect Studio. Desktop p95 6.9–10.4 ms, recordings unchanged. Not yet: editor overlays and the encore bar keep the default drawing.
   - Chalkboard theme (`?theme=chalk`, or from the 🎨 menu): chalk on slate with a wooden frame and, on desktop, a chalk ledge. Stroke wobble is seeded by geometry or part id, and static layers are cached. Four chalk uitests cover every board, all part states, the picker, the editor and phones. Space is still the default.
+  - Editor overlays follow the theme. The selection outline and handles use a new `select` colour (Space cyan, Steampunk brass, Studio mint, Chalk white), the handle fill uses `live`, swing warnings use `plate` and `invalid`, and the pending portal uses `portals[0]`. The editor no longer hard-codes any board colours; the palette's SVG tool icons still do. Also ticked the Mobile pass, which had merged long ago.

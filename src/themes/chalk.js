@@ -18,6 +18,7 @@ const colors = {
   shadow: 'rgba(8,16,12,0.35)',
   shine: '#ffffff',
   invalid: '#ff5a36',
+  select: '#ffffff',
   pin: '#1f322b',
   badge: '#1f322b',
   thumbBg: '#2a433a',

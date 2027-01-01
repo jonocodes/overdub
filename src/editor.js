@@ -61,9 +61,9 @@ const FAN_DIRS = [['↑', 'up', 0, -1], ['↓', 'down', 0, 1], ['←', 'left', -
 const FAN_NAMES = ['Light', 'Strong', 'Gale'];
 const BELT_NAMES = ['Slow', 'Medium', 'Fast'];
 const SOLVED_HINT = 'Testing your draft. It is solved, so 🔗 Share is unlocked.';
-const WARN = '#ffd166';
-const HI = '#4fd1ff';
-const DANGER = '#ff4466';
+const WARN = () => theme.colors.plate;
+const HI = () => theme.colors.select;
+const DANGER = () => theme.colors.invalid;
 
 export function createEditor(api) {
   const { canvas } = api;
@@ -616,7 +616,7 @@ export function createEditor(api) {
     } else if (ref.kind === 'seesaw') {
       const p = get(ref);
       const { problem, clips } = seesawChecks()[ref.i];
-      sweep(c, p, problem ? DANGER : clips ? WARN : color);
+      sweep(c, p, problem ? DANGER() : clips ? WARN() : color);
       c.setLineDash([4, 4]);
       c.beginPath();
       c.arc(p.x, p.y + 8, 17, 0, Math.PI * 2);
@@ -638,7 +638,7 @@ export function createEditor(api) {
       c.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
       c.setLineDash([]);
       if (handles) {
-        c.fillStyle = '#ffffff';
+        c.fillStyle = theme.colors.live;
         c.fillRect(r.x + r.w - 5, r.y + r.h - 5, 10, 10);
         c.strokeRect(r.x + r.w - 5, r.y + r.h - 5, 10, 10);
       }
@@ -669,8 +669,8 @@ export function createEditor(api) {
   function dot(c, x, y) {
     c.save();
     c.setLineDash([]);
-    c.fillStyle = '#ffffff';
-    c.strokeStyle = HI;
+    c.fillStyle = theme.colors.live;
+    c.strokeStyle = HI();
     c.lineWidth = 2;
     c.beginPath();
     c.arc(x, y, 6.5, 0, Math.PI * 2);
@@ -685,7 +685,7 @@ export function createEditor(api) {
     api.drawMarble(c, lv.spout.x, lv.spout.y, theme.colors.live, 'live');
     if (pendingPortal) {
       c.save();
-      c.strokeStyle = '#b48cff';
+      c.strokeStyle = theme.colors.portals[0];
       c.lineWidth = 2.5;
       c.setLineDash([5, 4]);
       c.beginPath();
@@ -698,14 +698,14 @@ export function createEditor(api) {
       c.stroke();
       c.restore();
     }
-    seesawChecks().forEach(({ problem, clips }, i) => (problem || clips) && !same(selected, { kind: 'seesaw', i }) && sweep(c, draft.seesaws[i], problem ? DANGER : WARN));
+    seesawChecks().forEach(({ problem, clips }, i) => (problem || clips) && !same(selected, { kind: 'seesaw', i }) && sweep(c, draft.seesaws[i], problem ? DANGER() : WARN()));
     const live = (ref) => ref && (ref.kind === 'spout' || ref.kind === 'goal' || get(ref));
-    if (hover && live(hover) && !same(hover, selected)) outline(c, hover, tool === 'erase' ? DANGER : HI + 'aa', false);
-    if (selected && live(selected)) outline(c, selected, HI, true);
+    if (hover && live(hover) && !same(hover, selected)) outline(c, hover, tool === 'erase' ? DANGER() : HI() + 'aa', false);
+    if (selected && live(selected)) outline(c, selected, HI(), true);
     if (tool !== 'select' && tool !== 'erase' && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) {
       const p = drag?.type === 'draw' ? drag.b : snapped();
       c.save();
-      c.strokeStyle = HI;
+      c.strokeStyle = HI();
       c.lineWidth = 1.5;
       c.beginPath();
       c.moveTo(p.x - 7, p.y);

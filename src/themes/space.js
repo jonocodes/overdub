@@ -17,6 +17,7 @@ const colors = {
   shine: '#ffffff',
   grain: '#000',
   invalid: '#ff4466',
+  select: '#4fd1ff',
   pin: '#0a0d1c',
   badge: '#0a0d1c',
   thumbBg: '#0a0d1c',
