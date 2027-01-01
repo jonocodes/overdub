@@ -29,7 +29,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
 - Conveyor part: a one-way strip running a→b, so rotation sets direction; ⇄ reverses. Level `belts` supported. Animated chevrons.
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Wormhole (portal), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Pinball (bumper), Knock Twice (glass), Wormhole (portal), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -85,7 +85,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Ghost afterimages** (3,5,4,5 = 17). Solid ghosts leave short fading echoes of themselves, so ghosts read as "recordings".
 - [x] **Encore** (4,5,5,3 = 17). On a solve, replay the winning run in slow motion around the decisive ghost moment, with all takes' trails lit up. A "the machine works" payoff.
 - [ ] **More boards** (5,5,3,3 = 16): Counterweight (a resting ghost pins a seesaw), a conveyor + ghost board, a glass pane that needs 3 marbles over 3 takes, a portal + ghost-hit board.
-- [ ] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
+- [x] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
 - [x] **First-run coach** (4,4,3,3 = 14). On First Take, a pulsing arrow from the tray to a good spot, then to Run. On Hold the Door, a callout when the first take ends: "Keep it. It becomes a ghost."
 - [x] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
 - [ ] **Level editor** (5,4,3,1 = 13). Walls, plates, gates, goal, spout and tray; share custom boards as links.
@@ -139,6 +139,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Catapult | take 2 | 136 |
   | Billiards | take 2 | 137 (102 before the ghost-push fix) |
   | Uphill | take 1 (conveyor) | 64; plank-only 0 |
+  | Pinball | one bumper | 7 (bumpers have no angle, so ×12 to compare with planks); with one bumper fixed, the second has 18–30 |
   | Knock Twice | take 1 touches glass | 796 |
   | Knock Twice | take 2 | 262 |
   | Wormhole | take 2 | 532 (take 1 alone 0) |
@@ -180,3 +181,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Encore slow-mo replay of the decisive ghost moment.
   - First-run coach on First Take and the Keep button.
   - Title screen with attract mode behind the board picker.
+  - Bumper part + Pinball board.

@@ -10,7 +10,7 @@ export function sweep(level, priorTakes, type, accept, { step = 10, angles = 15,
   const hits = [];
   for (let x = r.x0; x <= r.x1; x += step)
     for (let y = r.y0; y <= r.y1; y += step)
-      for (let angle = 0; angle < (PART_TYPES[type].belt ? 360 : 180); angle += angles) {
+      for (let angle = 0; angle < (PART_TYPES[type].belt ? 360 : PART_TYPES[type].kick ? 1 : 180); angle += angles) {
         const part = { type, x, y, angle };
         if (!validPlacement(level, part)) continue;
         const rec = runTake(level, parts.concat([part]), recs);

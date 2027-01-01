@@ -55,6 +55,7 @@ export const PART_TYPES = {
   seesaw: { len: 135, left: 90, right: 45, label: 'Seesaw', seesaw: true },
   trampoline: { len: 70, label: 'Trampoline', bounce: 0.8 },
   conveyor: { len: 130, label: 'Conveyor', belt: 360 },
+  bumper: { len: 0, r: 14, label: 'Bumper', kick: 600 },
 };
 
 export function partSegment(p) {
@@ -62,7 +63,8 @@ export function partSegment(p) {
   const [left, right] = PART_TYPES[p.type].seesaw ? seesawArms(p) : [PART_TYPES[p.type].len / 2, PART_TYPES[p.type].len / 2];
   const c = cos(a);
   const n = sin(a);
-  return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: PLANK_H, bounce: PART_TYPES[p.type].bounce, belt: PART_TYPES[p.type].belt };
+  const t = PART_TYPES[p.type];
+  return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: t.r ?? PLANK_H, bounce: t.bounce, belt: t.belt, kick: t.kick };
 }
 
 export function wallSegment(w) {
@@ -102,6 +104,12 @@ function collideSeg(b, s) {
   if (s.belt) driveBelt(b, s);
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return 0;
+  if (s.kick) {
+    const out = Math.max(-vn * 0.8, s.kick);
+    b.vx += (out - vn) * nx;
+    b.vy += (out - vn) * ny;
+    return -vn;
+  }
   const e = s.bounce ? (-vn < 60 ? 0 : s.bounce) : -vn < TUNING.wallBounceMinSpeed ? 0 : TUNING.wallBounce;
   b.vx -= (1 + e) * vn * nx;
   b.vy -= (1 + e) * vn * ny;
@@ -335,7 +343,8 @@ export function runTake(level, parts, echoes = []) {
     for (let pass = 0; pass < 2; pass++) {
       for (const s of statics) {
         const h = collideSeg(b, s);
-        if (s.bounce && h > 60) events.push({ t, kind: 'bounce', x: b.x, y: b.y, v: h });
+        if (s.kick && h > 0) events.push({ t, kind: 'bump', x: s.ax, y: s.ay, v: h });
+        else if (s.bounce && h > 60) events.push({ t, kind: 'bounce', x: b.x, y: b.y, v: h });
         else hit = Math.max(hit, h);
       }
       for (const g of gates) if (!g.open) hit = Math.max(hit, collideSeg(b, g.seg));
@@ -502,7 +511,7 @@ export function validPlacement(level, part, others = []) {
       if (inRect(x, y, z)) return false;
     }
   }
-  if (segDistance(level.spout.x, level.spout.y, s) < R + PLANK_H + 2) return false;
+  if (segDistance(level.spout.x, level.spout.y, s) < R + s.h + 2) return false;
   const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)), (level.belts || []).map(beltSegment));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];

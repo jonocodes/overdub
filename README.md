@@ -37,6 +37,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - **Plank / long plank:** fixed segments. Rotate them in 15° steps.
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
 - **Conveyor:** a belt that drags whatever touches it towards its arrow end. Rotating it 180° (or ⇄) reverses it. It's the only part that can lift a marble above where it started. Boards can also have fixed belts (`belts` in board data).
+- **Bumper:** a round pad that kicks the marble straight away from it at 600 px/s or more, so like the conveyor it can lift a marble above its start.
 - **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm.
 
 ## Stars

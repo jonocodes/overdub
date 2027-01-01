@@ -188,3 +188,14 @@ for (const level of LEVELS) {
     assert.ok(ok >= 2, `only ${ok}/4 nudges solve`);
   });
 }
+
+test('a bumper sends the marble off faster than it arrived', () => {
+  const level = { spout: { x: 400, y: 300 }, walls: [], goal: { x: 0, y: 0, w: 1, h: 1 } };
+  const rec = runTake(level, [{ type: 'bumper', x: 400, y: 360, angle: 0 }]);
+  const bump = rec.events.find((e) => e.kind === 'bump');
+  assert.ok(bump, 'bumped');
+  const t = bump.t;
+  const vyIn = rec.frames[t * 2 - 1] - rec.frames[t * 2 - 3];
+  const vyOut = rec.frames[t * 2 + 3] - rec.frames[t * 2 + 1];
+  assert.ok(-vyOut > vyIn * 1.2, `in ${vyIn}, out ${vyOut}`);
+});

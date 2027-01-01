@@ -895,6 +895,34 @@ function drawConveyor(c, s, col) {
   }
 }
 
+function drawBumper(c, p, col, t, glow) {
+  const r = PART_TYPES.bumper.r;
+  const lit = t != null && state.rec?.events.some((e) => e.kind === 'bump' && e.x === p.x && e.y === p.y && e.t <= t && t - e.t < 10);
+  c.fillStyle = SHADOW;
+  c.beginPath();
+  c.arc(p.x + 3, p.y + 5, r, 0, Math.PI * 2);
+  c.fill();
+  if (glow || lit) {
+    c.fillStyle = col + (lit ? '88' : '44');
+    c.beginPath();
+    c.arc(p.x, p.y, r + (lit ? 9 : 6), 0, Math.PI * 2);
+    c.fill();
+  }
+  const g = c.createRadialGradient(p.x - 4, p.y - 4, 1, p.x, p.y, r);
+  g.addColorStop(0, lit ? '#ffffff' : '#e8ecff');
+  g.addColorStop(0.45, col);
+  g.addColorStop(1, '#15182c');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(p.x, p.y, r, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = lit ? '#ffffff' : col;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(p.x, p.y, r - 4, 0, Math.PI * 2);
+  c.stroke();
+}
+
 function drawTrampoline(c, s, col) {
   const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
   const flip = s.bx - s.ax < 0 ? -1 : 1;
@@ -923,6 +951,7 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   const s = partSegment(p);
   if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
   if (p.type === 'trampoline') return drawTrampoline(c, s, col);
+  if (s.kick) return drawBumper(c, p, col, t, held || hover);
   if (s.belt) return drawConveyor(c, s, col);
   beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held });
   c.fillStyle = '#0a0d1c';
@@ -1148,6 +1177,7 @@ function placeHandles() {
   el.hidden = !show;
   if (!show) return;
   $('h-flip').hidden = !PART_TYPES[p.type].seesaw && !PART_TYPES[p.type].belt;
+  $('h-left').hidden = $('h-right').hidden = !!PART_TYPES[p.type].kick;
   const r = canvas.getBoundingClientRect();
   const stage = $('stage').getBoundingClientRect();
   const s = partSegment(p);
@@ -1304,6 +1334,11 @@ function playEvents(t) {
       ring(ev.x, ev.y, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 30);
       ring(ev.tx, ev.ty, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 36);
       sparks(ev.tx, ev.ty, color === LIVE ? '#d9c8ff' : color, 10, 200);
+    } else if (ev.kind === 'bump') {
+      audio.note(ev.x, 1100, { bright: true, gain });
+      sparks(ev.x, ev.y, '#ffffff', 10, 260);
+      ring(ev.x, ev.y, '#ffffff', 34);
+      kick(2);
     } else if (ev.kind === 'star') {
       [7, 12].forEach((s, i) => setTimeout(() => audio.note(W * (0.3 + 0.2 * i), 900, { bright: true, octave: 1 }), i * 70));
       sparks(ev.x, ev.y, GOLD, 16, 240);
@@ -1447,7 +1482,7 @@ $('tl-play').onclick = togglePlay;
 
 // ---------- share links ----------
 
-const CODES = { plank: 'p', long: 'l', seesaw: 's', trampoline: 't', conveyor: 'c' };
+const CODES = { plank: 'p', long: 'l', seesaw: 's', trampoline: 't', conveyor: 'c', bumper: 'b' };
 const TYPES = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k]));
 
 function shareLink() {
