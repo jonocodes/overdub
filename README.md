@@ -18,6 +18,14 @@ The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips 
 
 Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
+## Making boards
+
+**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, goal, spout, plates, gates, glass, portals, star, no-parts zones), the rules (takes and par) and the parts tray. The draft is saved in `localStorage` (`overdub.draft`) as you go, and Ctrl+Z undoes.
+
+- **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
+- **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor.
+- Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A solution that doesn't fit the tray or doesn't reach the goal in the sim is dropped. A link that won't decode falls back to the picker with a notice.
+
 ## The ghost rules
 
 - A ghost replays its take's marble exactly and acts with infinite mass. It can push you and slam seesaws, but nothing pushes it.
@@ -58,13 +66,15 @@ Collisions play notes from a per-board scale, pitched by x and panned left to ri
 | `src/levels.js` | Board data: walls, seesaws, plates, gates, goal, tray, take limit, and a golden `solution` with demo `notes` per board. |
 | `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
-| `test/` | Golden solutions, determinism and the ghost-rule invariants. |
+| `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
+| `src/editor.js` | The board editor UI. `main.js` creates it with the few functions it needs (draw a level, play a custom level, show the share card) and routes input to it while it's open. |
+| `test/` | Golden solutions, determinism, the ghost-rule invariants, and the custom-board codec (round trips, hostile input). |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
 | `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
-| `tools/shots.mjs` | Plays every board's golden solution in Chromium, takes screenshots and reports page errors. It uses the Nix-store Chromium. |
-| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts. `just check` runs it. |
+| `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
+| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating and malicious `#custom/` links. `just check` runs it. |
 
 ## Designing a board
 

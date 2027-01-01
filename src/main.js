@@ -1,6 +1,8 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
 import { PART_TYPES, R, W, H, MAX_TICKS, partSegment, runTake, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
+import { encodeTakes, decodeTakes } from './custom.js';
+import { createEditor } from './editor.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -49,11 +51,26 @@ const state = {
   lastRec: null,
   trayDrag: false,
   demo: null,
+  custom: null,
 };
 
 // ---------- level + take flow ----------
 
 function loadLevel(i, attract = false) {
+  startLevel(LEVELS[i], i, null, attract);
+}
+
+/** Plays a board that isn't in LEVELS; `custom` supplies its labels, buttons and solve hook. */
+function playCustom(level, custom) {
+  startLevel(level, -1, custom);
+}
+
+function restartLevel() {
+  startLevel(state.level, state.levelIndex, state.custom);
+}
+
+function startLevel(level, i, custom, attract = false) {
+  editor.close();
   state.encore = null;
   canvas.classList.remove('enter');
   void canvas.offsetWidth;
@@ -63,7 +80,8 @@ function loadLevel(i, attract = false) {
   state.demo = null;
   state.selected = null;
   state.levelIndex = i;
-  state.level = LEVELS[i];
+  state.level = level;
+  state.custom = custom;
   state.committed = [];
   state.current = [];
   state.held = null;
@@ -115,7 +133,7 @@ function score() {
   const n = allParts().length;
   const takes = takeIndex() + 1;
   const atPar = n <= state.level.par;
-  const gotStar = state.rec.starAt >= 0;
+  const gotStar = !!state.level.star && state.rec.starAt >= 0;
   return { n, takes, atPar, gotStar, stars: 1 + atPar + gotStar };
 }
 
@@ -123,6 +141,7 @@ function recordSolve() {
   const rec = state.rec;
   if (!rec.success || rec.scripted || rec.recorded || state.attract) return;
   rec.recorded = true;
+  if (state.custom) return state.custom.onSolve?.(state.committed.map((t) => t.parts).concat([state.current]).map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle }))));
   const lv = state.level;
   const { n, takes, stars } = score();
   state.solved.add(lv.id);
@@ -143,12 +162,12 @@ function finishRun(allowEncore = true) {
     const last = state.levelIndex >= LEVELS.length - 1;
     const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
     showCard(
-      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${check(gotStar, 'a marble grabs the ★ (ghosts count)')}</ul>`,
+      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${lv.star ? check(gotStar, 'a marble grabs the ★ (ghosts count)') : ''}</ul>`,
       [
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
       stars < 3 ? ['↺ Retry', redoTake] : null,
-      last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true],
+      ...(state.custom ? state.custom.buttons() : [last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true]]),
     ]);
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
@@ -215,10 +234,6 @@ function undoEcho() {
 
 function snap(v) {
   return Math.round(v / GRID) * GRID;
-}
-
-function snapAngle(a) {
-  return Math.round(a / 15) * 15;
 }
 
 function lockedPartAt(x, y) {
@@ -315,6 +330,7 @@ function mousePos(e) {
 }
 
 window.addEventListener('pointermove', (e) => {
+  if (editor.active) return;
   state.mouse = mousePos(e);
   if (!state.held && e.target !== canvas) return;
   if (state.held) {
@@ -329,6 +345,7 @@ window.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  if (editor.active) return;
   if (state.encore) return endEncore();
   if (e.button !== 0 || state.demo) return;
   if (state.held) {
@@ -344,6 +361,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointerup', (e) => {
+  if (editor.active) return;
   const overBoard = e.target === canvas || document.elementFromPoint(e.clientX, e.clientY) === canvas;
   if (state.held && !state.held.isNew) dropHeld();
   else if (state.held && state.trayDrag && overBoard) dropHeld();
@@ -352,7 +370,7 @@ window.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (state.demo) return;
+  if (state.demo || editor.active) return;
   if (state.held) return dropHeld(true);
   const p = partAt(state.mouse.x, state.mouse.y);
   if (p && state.mode === 'build') removePart(p);
@@ -362,7 +380,7 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     const p = state.held?.part || state.hover;
-    if (!p || state.mode !== 'build' || state.demo) return;
+    if (!p || state.mode !== 'build' || state.demo || editor.active) return;
     e.preventDefault();
     rotate(p, e.deltaY > 0 ? 1 : -1);
   },
@@ -377,6 +395,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
   }
+  if (editor.active) return editor.onKey(e);
   if (state.encore) {
     e.preventDefault();
     endEncore();
@@ -446,7 +465,8 @@ $('run').onclick = guard(runCurrent);
 $('keep').onclick = guard(keepTake);
 $('redo').onclick = guard(redoTake);
 $('undo').onclick = guard(undoEcho);
-$('reset').onclick = () => loadLevel(state.levelIndex);
+$('reset').onclick = restartLevel;
+$('edit-board').onclick = () => state.custom?.edit();
 $('watch').onclick = () => (state.demo ? stopDemo() : watchSolution());
 
 function stopDemo() {
@@ -468,7 +488,7 @@ function restore(saved) {
 
 async function watchSolution() {
   const saved = snapshot();
-  loadLevel(state.levelIndex);
+  restartLevel();
   const demo = { saved };
   state.demo = demo;
   const alive = () => state.demo === demo;
@@ -500,7 +520,7 @@ async function watchSolution() {
   state.demo = null;
   showCard('<b>That\'s one solution.</b><br>Your turn.', [
     ['Back to my attempt', () => restore(saved), true],
-    ['Start fresh', () => loadLevel(state.levelIndex)],
+    ['Start fresh', restartLevel],
   ]);
   renderChrome();
 }
@@ -529,14 +549,16 @@ function coachStep() {
 }
 
 function renderChrome() {
+  if (editor.active) return editor.render();
   const lv = state.level;
-  $('board-num').textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
-  $('prev-btn').disabled = state.levelIndex === 0;
-  $('next-btn').disabled = state.levelIndex === LEVELS.length - 1;
+  const custom = state.custom;
+  $('board-num').textContent = custom ? custom.label : `${state.levelIndex + 1} / ${LEVELS.length}`;
+  $('prev-btn').disabled = !!custom || state.levelIndex === 0;
+  $('next-btn').disabled = !!custom || state.levelIndex === LEVELS.length - 1;
   $('title').textContent = lv.name;
   $('status').textContent = statusText();
   $('hint').textContent = lv.hint;
-  $('par').textContent = `par ${lv.par} · grab the ★ for a bonus`;
+  $('par').textContent = lv.star ? `par ${lv.par} · grab the ★ for a bonus` : `par ${lv.par}`;
   $('takes').innerHTML = lv.takes > 1 ? '<span class="takes-label">takes</span>' : '';
   for (let i = 0; i < lv.takes; i++) {
     const d = document.createElement('div');
@@ -562,6 +584,12 @@ function renderChrome() {
   }
   const canKeep = state.mode === 'result' && !state.rec.success && takesLeft() > 0;
   $('watch').textContent = state.demo ? '■ Stop watching' : '👀 Watch a solution';
+  $('watch').hidden = !lv.solution.length;
+  $('edit-board').hidden = !custom;
+  $('edit-board').textContent = custom?.editLabel ?? '';
+  $('share').textContent = custom ? '🔗 Share board' : '🔗 Share takes';
+  $('share').title = custom ? 'A link to this board and a solution' : 'A link that rebuilds your takes';
+  $('share').disabled = !!custom && !custom.shareUrl();
   $('run').disabled = state.mode === 'run';
   $('keep').disabled = !canKeep;
   $('keep').hidden = lv.takes === 1;
@@ -1450,6 +1478,11 @@ function frame() {
   const now = performance.now();
   stepFx(Math.min(0.05, (now - lastFrame) / 1000));
   lastFrame = now;
+  if (editor.active) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    editor.draw(ctx);
+    return;
+  }
   if (state.attract) stepAttract(now);
   if (state.encore) stepEncore(now);
   else if (state.mode === 'run' && !state.paused) {
@@ -1518,8 +1551,9 @@ const audio = {
   note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
     if (!this.ctx || this.muted || state.attract) return;
     const vc = VOICES[voice % VOICES.length];
-    const scale = SCALES[state.levelIndex % SCALES.length];
-    const root = ROOTS[state.levelIndex % ROOTS.length];
+    const k = Math.max(0, state.levelIndex);
+    const scale = SCALES[k % SCALES.length];
+    const root = ROOTS[k % ROOTS.length];
     const step = Math.floor((1 - x / W) * 10);
     const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave + vc.octave);
     const f = root * Math.pow(2, semis / 12) * (bright ? 2 : 1);
@@ -1747,26 +1781,19 @@ $('tl-play').onclick = togglePlay;
 
 // ---------- share links ----------
 
-const CODES = { plank: 'p', long: 'l', seesaw: 's', trampoline: 't', conveyor: 'c', bumper: 'b' };
-const TYPES = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k]));
-
 function shareLink() {
+  if (state.custom) return state.custom.shareUrl();
   const takes = state.committed.map((t) => t.parts).concat([state.current]);
-  const enc = takes.map((ps) => ps.map((p) => `${CODES[p.type]}${p.x}.${p.y}.${p.angle}`).join('_')).join('~');
-  return `${location.origin}${location.pathname}#${state.level.id}/${enc}`;
+  return `${location.origin}${location.pathname}#${state.level.id}/${encodeTakes(takes)}`;
 }
 
 function loadShare(hash) {
   const [id, enc = ''] = hash.replace(/^#/, '').split('/');
+  if (id === 'custom') return editor.openLink(enc);
   const i = LEVELS.findIndex((l) => l.id === id);
   if (i < 0) return false;
   loadLevel(i);
-  const takes = enc.split('~').slice(0, state.level.takes).map((t) =>
-    t ? t.split('_').map((c) => {
-      const [x, y, angle] = c.slice(1).split('.').map(Number);
-      return { type: TYPES[c[0]], x: snap(x), y: snap(y), angle: ((snapAngle(angle) % 360) + 360) % 360 };
-    }).filter((p) => p.type && [p.x, p.y, p.angle].every(Number.isFinite)) : [],
-  );
+  const takes = decodeTakes(enc).slice(0, state.level.takes);
   for (const [k, parts] of takes.entries()) {
     for (const p of parts) {
       if (used(p.type) >= (state.level.tray[p.type] || 0)) continue;
@@ -1783,10 +1810,10 @@ function loadShare(hash) {
   return true;
 }
 
-function showShare() {
-  const url = shareLink();
+function showShare(url = shareLink(), title = state.custom ? 'Share this board' : 'Share these takes') {
+  if (!url) return;
   navigator.clipboard?.writeText(url).catch(() => {});
-  showCard(`<b>Share these takes</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', hideCard, true]]);
+  showCard(`<b>${title}</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', hideCard, true]]);
   const input = $('share-url');
   input.focus();
   input.select();
@@ -1888,6 +1915,27 @@ $('select').onclick = (e) => e.target === $('select') && closeSelect();
 $('prev-btn').onclick = () => state.levelIndex > 0 && loadLevel(state.levelIndex - 1);
 $('next-btn').onclick = () => state.levelIndex < LEVELS.length - 1 && loadLevel(state.levelIndex + 1);
 
+// ---------- editor ----------
+
+function drawLevel(c, level) {
+  const saved = state.level;
+  state.level = level;
+  drawBase(c, null);
+  state.level = saved;
+}
+
+function halt() {
+  state.demo = null;
+  state.encore = null;
+  state.held = null;
+  state.selected = null;
+  clearFx();
+  toBuild();
+}
+
+const notice = () => (state.notice && performance.now() < state.notice.until ? state.notice.text : null);
+const editor = createEditor({ canvas, load, save, notify, notice, drawLevel, drawMarble, partIcon, playCustom, halt, openSelect, closeSelect, showShare, hideCard, refresh: renderChrome });
+
 // ---------- boot ----------
 
 window.game = {
@@ -1904,6 +1952,7 @@ window.game = {
   keep: keepTake,
   finish: fastForward,
   audio,
+  editor,
 };
 
 $('how').open = !state.solved.has('hold-the-door');
@@ -1918,4 +1967,4 @@ if (!(location.hash.length > 1 && loadShare(location.hash))) {
   }
 }
 requestAnimationFrame(frame);
-window.addEventListener('hashchange', () => location.hash.length > 1 && loadShare(location.hash));
+window.addEventListener('hashchange', () => location.hash.length > 1 && !loadShare(location.hash) && openSelect());

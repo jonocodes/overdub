@@ -1,0 +1,702 @@
+// The board editor: a draft board drawn with the game's own renderer, a tool palette
+// in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
+import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment } from './sim.js';
+import { LIMITS, TYPE_ORDER, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName } from './custom.js';
+
+const KEY = 'overdub.draft';
+const GRID = 10;
+const HISTORY = 60;
+const snap = (v) => Math.round(v / GRID) * GRID;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const $ = (id) => document.getElementById(id);
+
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const TOOLS = [
+  { id: 'select', label: 'Move', key: 'v', help: 'Drag anything to move it. Drag a wall end to stretch it, or a box corner to resize it.', icon: svg('<path d="M6 3l12 9.5-5.6 1.1 3.4 6.6-2.6 1.3-3.3-6.7L6 18.6z" fill="#e8ebff"/>') },
+  { id: 'erase', label: 'Erase', key: 'x', help: 'Click something to remove it. Right-click erases with any tool.', icon: svg('<g transform="rotate(-35 12 12)"><rect x="3" y="8" width="18" height="8" rx="2" fill="#ff7a95"/><rect x="3" y="8" width="7" height="8" rx="2" fill="#ffd0da"/></g>') },
+  { id: 'wall', label: 'Wall', key: 'w', help: 'Drag to draw a wall. Ends snap to the grid.', icon: svg('<line x1="4" y1="18" x2="20" y2="6" stroke="#9aa5d6" stroke-width="5" stroke-linecap="round"/><line x1="5" y1="16.5" x2="19" y2="6" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>') },
+  { id: 'goal', label: 'Goal', key: 'g', help: 'Drag a box for the goal. There is one goal, so drawing a new one moves it.', icon: svg('<rect x="3.5" y="7.5" width="17" height="11" fill="#7dff9a30" stroke="#7dff9a" stroke-dasharray="3 2"/>') },
+  { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: svg('<circle cx="12" cy="12" r="6.5" fill="#e8ecff"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="#7f8fe0" stroke-width="1.6" fill="none"/>') },
+  { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: svg('<rect x="3" y="9" width="18" height="9" fill="#ffd16633"/><rect x="3" y="15" width="18" height="3" fill="#ffd166"/>') },
+  { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate.', icon: svg('<rect x="10" y="3" width="4.5" height="18" rx="2" fill="#ff9f43"/>') },
+  { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: svg('<rect x="9" y="3" width="6" height="18" fill="#9be8ff40" stroke="#9be8ff" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="#fff" stroke-width=".9"/>') },
+  { id: 'portal', label: 'Portal', key: 'o', help: 'Click for one ring, then again for its partner. Up to 2 pairs.', icon: svg('<circle cx="12" cy="12" r="7" fill="#0b0a1f" stroke="#b48cff" stroke-width="2.2"/><path d="M12 5a7 7 0 0 1 7 7" stroke="#eadfff" stroke-width="2.2" fill="none"/>') },
+  { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd166"/>') },
+  { id: 'noBuild', label: 'No parts', key: 'n', help: 'Drag a box where players may not put parts.', icon: svg('<rect x="3.5" y="5.5" width="17" height="13" fill="#ff446618" stroke="#ff4466aa" stroke-dasharray="3 2"/><path d="M6 18l8-12M11 18l8-12" stroke="#ff446666" stroke-width="1.5"/>') },
+];
+const SEGS = { wall: 'walls', gate: 'gates', glass: 'glass' };
+const RECTS = { goal: 'goal', plate: 'plates', noBuild: 'noBuild' };
+const CAPS = { wall: ['walls', LIMITS.walls, 'walls'], gate: ['gates', LIMITS.gates, 'gates'], glass: ['glass', LIMITS.glass, 'glass panes'], plate: ['plates', LIMITS.plates, 'plates'], noBuild: ['noBuild', LIMITS.noBuild, 'no-parts zones'], portal: ['portals', LIMITS.portals, 'portal pairs'] };
+const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100] };
+const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone' };
+const HI = '#4fd1ff';
+const DANGER = '#ff4466';
+
+export function createEditor(api) {
+  const { canvas } = api;
+  let draft = loadDraft();
+  let active = false;
+  let tool = 'select';
+  let selected = null;
+  let hover = null;
+  let drag = null;
+  let pendingPortal = null;
+  let mouse = { x: -100, y: -100 };
+  let cached = null;
+  const history = [];
+
+  function loadDraft() {
+    const raw = api.load(KEY, null, (v) => !!sanitizeDraft(v));
+    const d = raw ? sanitizeDraft(raw) : starterDraft();
+    if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
+    return d;
+  }
+
+  const level = () => (cached ??= toLevel(draft));
+
+  function persist() {
+    cached = null;
+    api.save(KEY, draft);
+    render();
+  }
+
+  function change(fn, { keepSolution = false } = {}) {
+    const before = JSON.stringify(draft);
+    fn();
+    if (JSON.stringify(draft) === before) return;
+    remember(before);
+    if (!keepSolution) draft.solution = null;
+    persist();
+  }
+
+  function remember(snapshot) {
+    history.push(snapshot);
+    if (history.length > HISTORY) history.shift();
+  }
+
+  function undo() {
+    if (!history.length) return;
+    draft = sanitizeDraft(JSON.parse(history.pop())) ?? starterDraft();
+    selected = null;
+    drag = null;
+    pendingPortal = null;
+    persist();
+  }
+
+  // ---------- items ----------
+
+  function get(ref) {
+    if (ref.kind === 'spout') return draft.spout;
+    if (ref.kind === 'star') return draft.star;
+    if (ref.kind === 'goal') return draft.goal;
+    if (ref.kind === 'wall') return draft.walls[ref.i];
+    if (ref.kind === 'gate' || ref.kind === 'glass') return draft[SEGS[ref.kind]][ref.i]?.wall;
+    return draft[ref.kind === 'plate' ? 'plates' : ref.kind === 'portal' ? 'portals' : 'noBuild'][ref.i];
+  }
+
+  function set(ref, v) {
+    if (ref.kind === 'spout' || ref.kind === 'star' || ref.kind === 'goal') draft[ref.kind] = v;
+    else if (ref.kind === 'wall') draft.walls[ref.i] = v;
+    else if (ref.kind === 'gate' || ref.kind === 'glass') draft[SEGS[ref.kind]][ref.i].wall = v;
+    else draft[ref.kind === 'plate' ? 'plates' : ref.kind === 'portal' ? 'portals' : 'noBuild'][ref.i] = v;
+  }
+
+  function segments() {
+    return [
+      ...draft.gates.map((g, i) => ({ kind: 'gate', i, s: g.wall })),
+      ...draft.glass.map((g, i) => ({ kind: 'glass', i, s: g.wall })),
+      ...draft.walls.map((s, i) => ({ kind: 'wall', i, s })),
+    ];
+  }
+
+  function rects() {
+    return [...draft.plates.map((r, i) => ({ kind: 'plate', i, r })), { kind: 'goal', r: draft.goal }, ...draft.noBuild.map((r, i) => ({ kind: 'noBuild', i, r }))];
+  }
+
+  /** The thing under (x, y), with which end or corner was grabbed. */
+  function itemAt({ x, y }) {
+    const near = (px, py, d) => Math.hypot(x - px, y - py) < d;
+    if (near(draft.spout.x, draft.spout.y, R + 5)) return { kind: 'spout' };
+    if (draft.star && near(draft.star.x, draft.star.y, 15)) return { kind: 'star' };
+    for (const [i, p] of draft.portals.entries()) {
+      if (near(p.a[0], p.a[1], PORTAL_R + 2)) return { kind: 'portal', i, handle: 'a' };
+      if (near(p.b[0], p.b[1], PORTAL_R + 2)) return { kind: 'portal', i, handle: 'b' };
+    }
+    const segs = segments();
+    for (const { kind, i, s } of segs) {
+      if (near(s[0], s[1], 9)) return { kind, i, handle: 'a' };
+      if (near(s[2], s[3], 9)) return { kind, i, handle: 'b' };
+    }
+    let best = null;
+    for (const { kind, i, s } of segs) {
+      const d = segDistance(x, y, wallSegment(s));
+      if (d < 9 && (!best || d < best.d)) best = { kind, i, d };
+    }
+    if (best) return { kind: best.kind, i: best.i };
+    for (const { kind, i, r } of rects()) if (near(r.x + r.w, r.y + r.h, 10)) return { kind, i, handle: 'corner' };
+    for (const { kind, i, r } of rects()) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { kind, i };
+    return null;
+  }
+
+  const same = (a, b) => !!a && !!b && a.kind === b.kind && a.i === b.i;
+
+  function moved(ref, orig, dx, dy) {
+    const shift = (xs, d, lo, hi) => clamp(d, lo - Math.min(...xs), hi - Math.max(...xs));
+    if (ref.kind === 'spout' || ref.kind === 'star') return { x: clamp(orig.x + dx, R, W - R), y: clamp(orig.y + dy, R, H - R) };
+    if (ref.kind === 'portal') {
+      const p = clone(orig);
+      p[ref.handle] = [clamp(orig[ref.handle][0] + dx, R, W - R), clamp(orig[ref.handle][1] + dy, R, H - R)];
+      return p;
+    }
+    if (SEGS[ref.kind]) {
+      const s = [...orig];
+      if (ref.handle !== 'b') [s[0], s[1]] = [clamp(orig[0] + dx, 0, W), clamp(orig[1] + dy, 0, H)];
+      if (ref.handle !== 'a') [s[2], s[3]] = [clamp(orig[2] + dx, 0, W), clamp(orig[3] + dy, 0, H)];
+      if (!ref.handle) {
+        const sx = shift([orig[0], orig[2]], dx, 0, W);
+        const sy = shift([orig[1], orig[3]], dy, 0, H);
+        return [orig[0] + sx, orig[1] + sy, orig[2] + sx, orig[3] + sy];
+      }
+      return s[0] === s[2] && s[1] === s[3] ? orig : s;
+    }
+    if (ref.handle === 'corner') return { ...orig, w: clamp(orig.w + dx, GRID, W - orig.x), h: clamp(orig.h + dy, GRID, H - orig.y) };
+    return { ...orig, x: clamp(orig.x + dx, 0, W - orig.w), y: clamp(orig.y + dy, 0, H - orig.h) };
+  }
+
+  function erase(ref) {
+    if (ref.kind === 'spout' || ref.kind === 'goal') return api.notify(`A board needs its ${ref.kind}. Drag it somewhere else instead.`);
+    change(() => {
+      if (ref.kind === 'star') draft.star = null;
+      else if (ref.kind === 'plate') {
+        draft.plates.splice(ref.i, 1);
+        for (const g of draft.gates) g.plate = g.plate === ref.i ? -1 : g.plate > ref.i ? g.plate - 1 : g.plate;
+      } else draft[{ wall: 'walls', gate: 'gates', glass: 'glass', portal: 'portals', noBuild: 'noBuild' }[ref.kind]].splice(ref.i, 1);
+    });
+    selected = null;
+    hover = null;
+    render();
+  }
+
+  function full(t) {
+    const cap = CAPS[t];
+    if (!cap || draft[cap[0]].length < cap[1]) return false;
+    api.notify(`A board can have up to ${cap[1]} ${cap[2]}.`);
+    return true;
+  }
+
+  /** The item a draw drag would make, or null if it's too small to keep. */
+  function drawn(d) {
+    const { a, b } = d;
+    if (SEGS[d.tool]) {
+      if (a.x === b.x && a.y === b.y) return null;
+      const s = [a.x, a.y, b.x, b.y];
+      return d.tool === 'wall' ? s : d.tool === 'gate' ? { wall: s, plate: -1 } : { wall: s, need: 2 };
+    }
+    let r = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+    if (r.w < GRID || r.h < GRID) {
+      const [w, h] = DEFAULT_SIZE[d.tool];
+      r = { x: clamp(a.x - w / 2, 0, W - w), y: clamp(a.y - h / 2, 0, H - h), w, h };
+    }
+    return r;
+  }
+
+  function add(t, item, d = draft) {
+    if (t === 'goal') d.goal = item;
+    else d[SEGS[t] || RECTS[t]].push(item);
+  }
+
+  // ---------- input ----------
+
+  const pos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+  };
+  const snapped = () => ({ x: clamp(snap(mouse.x), 0, W), y: clamp(snap(mouse.y), 0, H) });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!active || e.button !== 0) return;
+    mouse = pos(e);
+    const p = snapped();
+    if (tool === 'select') {
+      const hit = itemAt(mouse);
+      selected = hit && { kind: hit.kind, i: hit.i };
+      if (hit) drag = { type: 'move', ref: hit, start: p, orig: clone(get(hit)), before: JSON.stringify(draft) };
+    } else if (tool === 'erase') {
+      const hit = itemAt(mouse);
+      if (hit) erase(hit);
+    } else if (tool === 'spout' || tool === 'star') {
+      const before = JSON.stringify(draft);
+      const at = { x: clamp(p.x, R, W - R), y: clamp(p.y, R, H - R) };
+      draft[tool] = at;
+      cached = null;
+      drag = { type: 'move', ref: { kind: tool }, start: p, orig: at, before };
+    } else if (tool === 'portal') {
+      const at = [clamp(p.x, R, W - R), clamp(p.y, R, H - R)];
+      if (!pendingPortal) {
+        if (!full('portal')) pendingPortal = at;
+      } else if (at[0] !== pendingPortal[0] || at[1] !== pendingPortal[1]) {
+        const a = pendingPortal;
+        pendingPortal = null;
+        change(() => draft.portals.push({ a, b: at }));
+      }
+    } else if (!full(tool)) drag = { type: 'draw', tool, a: p, b: p };
+    render();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    mouse = pos(e);
+    const p = snapped();
+    if (drag?.type === 'move') {
+      set(drag.ref, moved(drag.ref, drag.orig, p.x - drag.start.x, p.y - drag.start.y));
+      cached = null;
+    } else if (drag?.type === 'draw') drag.b = p;
+    else hover = e.target === canvas && (tool === 'select' || tool === 'erase') ? itemAt(mouse) : null;
+    canvas.style.cursor = cursor();
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!active || !drag) return;
+    const d = drag;
+    drag = null;
+    if (d.type === 'move') {
+      if (JSON.stringify(draft) === d.before) return render();
+      remember(d.before);
+      draft.solution = null;
+      persist();
+    } else {
+      const item = drawn(d);
+      if (item) change(() => add(d.tool, item));
+      if (item && d.tool !== 'goal') selected = { kind: d.tool, i: draft[SEGS[d.tool] || RECTS[d.tool]].length - 1 };
+      render();
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    if (!active) return;
+    e.preventDefault();
+    if (drag || pendingPortal) {
+      drag = null;
+      pendingPortal = null;
+      return render();
+    }
+    const hit = itemAt(pos(e));
+    if (hit) erase(hit);
+  });
+
+  function cursor() {
+    if (drag?.type === 'move') return 'grabbing';
+    if (tool === 'erase') return hover ? 'pointer' : 'default';
+    if (tool !== 'select') return 'crosshair';
+    if (!hover) return 'default';
+    return hover.handle === 'corner' ? 'nwse-resize' : hover.handle ? 'move' : 'grab';
+  }
+
+  function onKey(e) {
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') {
+      e.preventDefault();
+      return undo();
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'escape') {
+      drag = null;
+      pendingPortal = null;
+      selected = null;
+      return render();
+    }
+    if ((k === 'delete' || k === 'backspace') && selected) {
+      e.preventDefault();
+      return erase(selected);
+    }
+    if (k === 'b') return api.openSelect();
+    const t = TOOLS.find((x) => x.key === k);
+    if (t) pick(t.id);
+  }
+
+  function pick(id) {
+    tool = id;
+    pendingPortal = null;
+    drag = null;
+    hover = null;
+    if (id !== 'select') selected = null;
+    render();
+  }
+
+  // ---------- drawing ----------
+
+  function preview() {
+    if (drag?.type !== 'draw') return level();
+    const item = drawn(drag);
+    if (!item) return level();
+    const d = clone(draft);
+    add(drag.tool, item, d);
+    return toLevel(d);
+  }
+
+  function outline(c, ref, color, handles) {
+    c.save();
+    c.strokeStyle = color;
+    c.fillStyle = color;
+    c.lineWidth = 2;
+    if (ref.kind === 'spout' || ref.kind === 'star' || ref.kind === 'portal') {
+      const pts = ref.kind === 'portal' ? [draft.portals[ref.i].a, draft.portals[ref.i].b] : [[get(ref).x, get(ref).y]];
+      c.setLineDash([4, 4]);
+      for (const [x, y] of pts) {
+        c.beginPath();
+        c.arc(x, y, ref.kind === 'portal' ? PORTAL_R + 6 : 18, 0, Math.PI * 2);
+        c.stroke();
+      }
+      if (pts.length === 2) {
+        c.globalAlpha = 0.5;
+        c.beginPath();
+        c.moveTo(...pts[0]);
+        c.lineTo(...pts[1]);
+        c.stroke();
+      }
+    } else if (SEGS[ref.kind]) {
+      const s = get(ref);
+      c.globalAlpha = 0.35;
+      c.lineCap = 'round';
+      c.lineWidth = 18;
+      c.beginPath();
+      c.moveTo(s[0], s[1]);
+      c.lineTo(s[2], s[3]);
+      c.stroke();
+      c.globalAlpha = 1;
+      if (handles) for (const [x, y] of [[s[0], s[1]], [s[2], s[3]]]) dot(c, x, y);
+    } else {
+      const r = get(ref);
+      c.setLineDash([6, 4]);
+      c.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+      c.setLineDash([]);
+      if (handles) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(r.x + r.w - 5, r.y + r.h - 5, 10, 10);
+        c.strokeRect(r.x + r.w - 5, r.y + r.h - 5, 10, 10);
+      }
+    }
+    c.restore();
+  }
+
+  function dot(c, x, y) {
+    c.save();
+    c.setLineDash([]);
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = HI;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, 5.5, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  function draw(c) {
+    const lv = preview();
+    api.drawLevel(c, lv);
+    api.drawMarble(c, lv.spout.x, lv.spout.y, '#ffffff', 'live');
+    if (pendingPortal) {
+      c.save();
+      c.strokeStyle = '#b48cff';
+      c.lineWidth = 2.5;
+      c.setLineDash([5, 4]);
+      c.beginPath();
+      c.arc(pendingPortal[0], pendingPortal[1], PORTAL_R, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(...pendingPortal);
+      c.lineTo(mouse.x, mouse.y);
+      c.globalAlpha = 0.4;
+      c.stroke();
+      c.restore();
+    }
+    const live = (ref) => ref && (ref.kind === 'spout' || ref.kind === 'goal' || get(ref));
+    if (hover && live(hover) && !same(hover, selected)) outline(c, hover, tool === 'erase' ? DANGER : HI + 'aa', false);
+    if (selected && live(selected)) outline(c, selected, HI, true);
+    if (tool !== 'select' && tool !== 'erase' && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) {
+      const p = drag?.type === 'draw' ? drag.b : snapped();
+      c.save();
+      c.strokeStyle = HI;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(p.x - 7, p.y);
+      c.lineTo(p.x + 7, p.y);
+      c.moveTo(p.x, p.y - 7);
+      c.lineTo(p.x, p.y + 7);
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // ---------- sidebar ----------
+
+  const panel = document.createElement('div');
+  panel.id = 'editor';
+  panel.innerHTML = `
+    <input id="ed-name" maxlength="${LIMITS.name}" placeholder="Name your board" aria-label="Board name" autocomplete="off" spellcheck="false">
+    <div id="ed-actions">
+      <button id="ed-test" class="primary" title="Play your board">▶ Test</button>
+      <button id="ed-share">🔗 Share</button>
+    </div>
+    <p id="ed-verify"></p>
+    <div class="ed-head"><h2>Tools</h2><span><button id="ed-undo" title="Undo (Ctrl+Z)">⤺ Undo</button><button id="ed-clear" title="Start again from the empty box">⌫ Clear</button></span></div>
+    <div id="ed-tools"></div>
+    <div id="ed-inspect" hidden></div>
+    <h2>Rules</h2>
+    <div class="ed-row ed-rules">
+      <span class="ed-pair">Takes <span class="stepper" data-step="takes"></span></span>
+      <span class="ed-pair"><span>Par <small id="ed-par-auto"></small></span><span class="stepper" data-step="par"></span></span>
+    </div>
+    <h2>Parts tray</h2>
+    <div id="ed-tray"></div>`;
+  document.querySelector('aside').append(panel);
+
+  const name = $('ed-name');
+  name.addEventListener('input', () => change(() => (draft.name = name.value.slice(0, LIMITS.name)), { keepSolution: true }));
+  name.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === 'Escape') && name.blur());
+
+  for (const t of TOOLS) {
+    const b = document.createElement('button');
+    b.className = 'tool';
+    b.dataset.tool = t.id;
+    b.title = `${t.help} (${t.key.toUpperCase()})`;
+    b.innerHTML = `${t.icon}<span>${t.label}</span>`;
+    b.onclick = () => pick(t.id);
+    $('ed-tools').append(b);
+  }
+
+  function stepper(el, onStep) {
+    const minus = document.createElement('button');
+    const out = document.createElement('output');
+    const plus = document.createElement('button');
+    minus.textContent = '−';
+    plus.textContent = '+';
+    minus.onclick = () => onStep(-1);
+    plus.onclick = () => onStep(1);
+    el.append(minus, out, plus);
+    return { out, minus, plus };
+  }
+
+  const takes = stepper(panel.querySelector('[data-step="takes"]'), (d) => change(() => (draft.takes = clamp(draft.takes + d, 1, LIMITS.takes))));
+  const par = stepper(panel.querySelector('[data-step="par"]'), (d) => change(() => (draft.par = clamp((draft.par ?? autoPar(draft)) + d, 0, LIMITS.par)), { keepSolution: true }));
+  const trays = {};
+  for (const type of TYPE_ORDER) {
+    const row = document.createElement('div');
+    row.className = 'ed-row ed-part';
+    row.innerHTML = `<span class="part">${api.partIcon(type)}${PART_TYPES[type].label}</span><span class="stepper"></span>`;
+    trays[type] = stepper(row.querySelector('.stepper'), (d) => change(() => (draft.tray[type] = clamp((draft.tray[type] || 0) + d, 0, LIMITS.tray))));
+    $('ed-tray').append(row);
+  }
+
+  $('ed-test').onclick = test;
+  $('ed-share').onclick = share;
+  $('ed-undo').onclick = undo;
+  $('ed-clear').onclick = () => {
+    change(() => (draft = starterDraft()));
+    selected = null;
+    render();
+  };
+  $('make-board').onclick = open;
+
+  function inspector() {
+    const el = $('ed-inspect');
+    const ref = selected && (selected.kind === 'spout' || selected.kind === 'goal' || get(selected)) ? selected : null;
+    el.hidden = !ref;
+    el.replaceChildren();
+    if (!ref) return;
+    const head = document.createElement('div');
+    head.className = 'ed-row';
+    const title = document.createElement('b');
+    title.textContent = ref.kind === 'plate' ? `Plate ${plateId(ref.i)}` : ref.kind === 'portal' ? `Portal pair ${ref.i + 1}` : NAMES[ref.kind];
+    head.append(title);
+    if (ref.kind !== 'spout' && ref.kind !== 'goal') {
+      const del = document.createElement('button');
+      del.textContent = '✕ Delete';
+      del.title = 'Delete';
+      del.onclick = () => erase(ref);
+      head.append(del);
+    }
+    el.append(head);
+    if (ref.kind === 'gate') {
+      const gate = draft.gates[ref.i];
+      const row = document.createElement('div');
+      row.className = 'ed-chips';
+      row.append(Object.assign(document.createElement('span'), { textContent: 'Opens while' }));
+      if (draft.plates.length < 2) row.append(Object.assign(document.createElement('span'), { textContent: draft.plates.length ? 'plate A is pressed.' : 'a plate is pressed. Add one, or it stays open.' }));
+      else {
+        for (const i of [-1, ...draft.plates.keys()]) {
+          const b = document.createElement('button');
+          b.textContent = i < 0 ? 'all' : plateId(i);
+          b.title = i < 0 ? 'Every plate is pressed' : `Plate ${plateId(i)} is pressed`;
+          b.classList.toggle('active', i < 0 ? gate.plate < 0 : gate.plate === i);
+          b.onclick = () => change(() => (gate.plate = i));
+          row.append(b);
+        }
+        row.append(Object.assign(document.createElement('span'), { textContent: 'pressed' }));
+      }
+      el.append(row);
+    } else if (ref.kind === 'glass') {
+      const pane = draft.glass[ref.i];
+      const row = document.createElement('div');
+      row.className = 'ed-row';
+      row.append(Object.assign(document.createElement('span'), { textContent: 'Marbles to break it' }));
+      const s = document.createElement('span');
+      s.className = 'stepper';
+      row.append(s);
+      const st = stepper(s, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))));
+      st.out.textContent = pane.need;
+      st.minus.disabled = pane.need <= 2;
+      st.plus.disabled = pane.need >= LIMITS.need;
+      el.append(row);
+    }
+  }
+
+  function statusText() {
+    const notice = api.notice();
+    if (notice) return notice;
+    if (pendingPortal) return 'Now click where its partner ring goes. Esc cancels.';
+    return TOOLS.find((t) => t.id === tool).help;
+  }
+
+  function render() {
+    if (!active) return;
+    $('board-num').textContent = 'Editor';
+    $('title').textContent = `✎ ${cleanName(draft.name) || 'Untitled board'}`;
+    $('status').textContent = statusText();
+    $('takes').replaceChildren();
+    if (document.activeElement !== name) name.value = draft.name;
+    for (const b of panel.querySelectorAll('.tool')) b.classList.toggle('active', b.dataset.tool === tool);
+    inspector();
+    takes.out.textContent = draft.takes;
+    takes.minus.disabled = draft.takes <= 1;
+    takes.plus.disabled = draft.takes >= LIMITS.takes;
+    const p = draft.par ?? autoPar(draft);
+    par.out.textContent = p;
+    par.minus.disabled = p <= 0;
+    par.plus.disabled = p >= LIMITS.par;
+    $('ed-par-auto').textContent = draft.par == null ? '(auto)' : '';
+    for (const type of TYPE_ORDER) {
+      const n = draft.tray[type] || 0;
+      trays[type].out.textContent = n;
+      trays[type].minus.disabled = n <= 0;
+      trays[type].plus.disabled = n >= LIMITS.tray;
+      trays[type].out.parentElement.parentElement.classList.toggle('none', !n);
+    }
+    $('ed-undo').disabled = !history.length;
+    $('ed-share').disabled = !draft.solution;
+    $('ed-share').title = draft.solution ? 'Copy a link to this board and your solution' : 'Solve your board in Test first. Any change to the board needs a fresh solve.';
+    const v = $('ed-verify');
+    v.className = draft.solution ? 'ok' : '';
+    if (draft.solution) {
+      const n = draft.solution.flat().length;
+      v.textContent = `✓ Solved in ${draft.solution.length} take${draft.solution.length > 1 ? 's' : ''} with ${n} part${n === 1 ? '' : 's'}. Ready to share.`;
+    } else v.textContent = '🔒 Solve it in ▶ Test to unlock sharing.';
+  }
+
+  // ---------- test, share, links ----------
+
+  const boardKey = () => JSON.stringify({ ...draft, name: '', par: null, solution: null });
+  const linkFor = (d) => `${location.origin}${location.pathname}#custom/${encodeBoard(d)}`;
+  const shareUrl = () => (draft.solution ? linkFor(draft) : null);
+
+  function share() {
+    const url = shareUrl();
+    if (url) api.showShare(url, 'Share this board');
+  }
+
+  function test() {
+    const key = boardKey();
+    close();
+    api.playCustom(toLevel(draft, { hint: 'Testing your draft. Solve it to unlock sharing.' }), {
+      label: 'Test',
+      editLabel: '✎ Edit board',
+      edit: open,
+      shareUrl,
+      onSolve(solution) {
+        if (boardKey() !== key) return;
+        draft.solution = solution;
+        api.save(KEY, draft);
+        cached = null;
+      },
+      buttons: () => [shareUrl() && ['🔗 Share board', share, true], ['✎ Edit board', open, !shareUrl()]],
+    });
+  }
+
+  function openLink(code) {
+    const d = decodeBoard(code);
+    if (!d) {
+      toast("That board link is broken, so here's the board list instead.");
+      return false;
+    }
+    if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
+    const remix = () => {
+      change(() => (draft = { ...clone(d), solution: null }));
+      open();
+      api.notify('Copied into your editor. Ctrl+Z brings back your old draft.');
+    };
+    api.playCustom(toLevel(d, { hint: 'A player-made board. ✎ Remix copies it into your editor.' }), {
+      label: 'Custom',
+      editLabel: '✎ Remix',
+      edit: remix,
+      shareUrl: () => linkFor(d),
+      onSolve: null,
+      buttons: () => [['✎ Remix', remix], ['▦ All boards', api.openSelect, true]],
+    });
+    return true;
+  }
+
+  let toastTimer = 0;
+  function toast(text) {
+    let el = $('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.setAttribute('role', 'status');
+      document.body.append(el);
+    }
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (el.hidden = true), 5000);
+  }
+
+  function open() {
+    api.closeSelect();
+    api.halt();
+    active = true;
+    drag = null;
+    hover = null;
+    pendingPortal = null;
+    document.body.classList.add('editing');
+    canvas.style.cursor = cursor();
+    render();
+  }
+
+  function close() {
+    if (!active) return;
+    active = false;
+    drag = null;
+    pendingPortal = null;
+    document.body.classList.remove('editing');
+    canvas.style.cursor = 'default';
+  }
+
+  return {
+    get active() {
+      return active;
+    },
+    get draft() {
+      return draft;
+    },
+    open,
+    close,
+    draw,
+    render,
+    onKey,
+    openLink,
+    test,
+    shareUrl,
+  };
+}

@@ -221,6 +221,191 @@ await test('each take plays in its own voice, and ghosts are heard', async (open
   expect(errors.length === 0, errors.join('; '));
 });
 
+// ---------- editor and #custom/ links ----------
+
+const FIRST_TAKE = {
+  name: 'Tiny First Take',
+  takes: 1,
+  tray: { plank: 2, long: 1 },
+  spout: { x: 143, y: 30 },
+  walls: [[125, 0, 125, 45], [155, 0, 155, 45], [230, 280, 400, 330], [420, 430, 420, 520], [420, 520, 560, 520], [560, 520, 560, 400]],
+  goal: { x: 425, y: 465, w: 130, h: 52 },
+  star: { x: 260, y: 160 },
+  solution: [[{ type: 'plank', x: 160, y: 120, angle: 15 }]],
+};
+const DROP = { name: 'Straight down', takes: 1, tray: {}, spout: { x: 100, y: 60 }, goal: { x: 50, y: 480, w: 100, h: 96 }, walls: [[20, 580, 780, 580]] };
+const withDraft = (d) => `localStorage.setItem('overdub.draft', ${JSON.stringify(JSON.stringify(d))})`;
+const encode = (page, d) => page.evaluate(async (d) => {
+  const c = await import('./src/custom.js');
+  return c.encodeBoard(c.sanitizeDraft(d));
+}, d);
+const b64 = (s) => Buffer.from(s).toString('base64url');
+const draft = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('overdub.draft')));
+const picking = (page) => page.evaluate(() => !document.getElementById('select').hidden);
+
+async function boardMouse(page) {
+  const box = await page.locator('#board').boundingBox();
+  const at = (x, y) => [box.x + (x / 800) * box.width, box.y + (y / 600) * box.height];
+  return {
+    async drag(a, b) {
+      await page.mouse.move(...at(...a));
+      await page.mouse.down();
+      await page.mouse.move(...at(...b), { steps: 4 });
+      await page.mouse.up();
+    },
+    click: (x, y) => page.mouse.click(...at(x, y)),
+  };
+}
+
+await test('editor: opens from the picker and draws a wall, goal and spout', async (open) => {
+  const { page, errors } = await open('');
+  await page.click('#make-board');
+  expect(await page.evaluate(() => document.body.classList.contains('editing') && game.editor.active), 'editor not open');
+  expect(!(await picking(page)), 'picker still open');
+  const m = await boardMouse(page);
+  await page.keyboard.press('w');
+  await m.drag([101, 199], [304, 296]);
+  await page.keyboard.press('g');
+  await m.drag([500, 100], [600, 160]);
+  await page.keyboard.press('s');
+  await m.click(200, 80);
+  const d = await draft(page);
+  expect(JSON.stringify(d.walls.at(-1)) === '[100,200,300,300]', JSON.stringify(d.walls));
+  expect(JSON.stringify(d.goal) === '{"x":500,"y":100,"w":100,"h":60}', JSON.stringify(d.goal));
+  expect(d.spout.x === 200 && d.spout.y === 80, JSON.stringify(d.spout));
+  await page.keyboard.press('Control+z');
+  expect((await draft(page)).spout.x !== 200, 'undo did not move the spout back');
+  await page.keyboard.press('b');
+  expect(await picking(page), 'B did not open the picker');
+  await page.keyboard.press('Escape');
+  expect(!(await picking(page)) && (await page.evaluate(() => game.editor.active)), 'Esc did not return to the editor');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Test plays the draft and Edit returns with it intact', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft({ ...FIRST_TAKE, solution: null }));
+  await page.evaluate(() => game.editor.open());
+  const before = await draft(page);
+  await page.click('#ed-test');
+  const st = await page.evaluate(() => ({ custom: game.state.custom?.label, name: game.state.level.name, num: document.getElementById('board-num').textContent, watch: document.getElementById('watch').hidden, edit: !document.getElementById('edit-board').hidden, editing: game.editor.active }));
+  expect(st.custom === 'Test' && st.name === 'Tiny First Take' && st.num === 'Test' && st.watch && st.edit && !st.editing, JSON.stringify(st));
+  await page.evaluate(() => { game.place([{ type: 'plank', x: 400, y: 200, angle: 0 }]); game.run(); game.finish(); });
+  await page.click('#edit-board');
+  expect(await page.evaluate(() => game.editor.active), 'not back in the editor');
+  expect(JSON.stringify(await draft(page)) === JSON.stringify(before), 'draft changed');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Share unlocks only after solving the draft in Test', async (open) => {
+  const { page, errors } = await open('?level=1', withDraft(DROP));
+  await page.evaluate(() => game.editor.open());
+  expect(await page.evaluate(() => document.getElementById('ed-share').disabled), 'share enabled before solving');
+  await page.click('#ed-test');
+  expect(await page.evaluate(() => document.getElementById('share').disabled), 'play share enabled before solving');
+  await page.evaluate(() => { game.run(); game.finish(); });
+  expect((await cardText(page)).includes('Solved'), await cardText(page));
+  const s = await storage(page);
+  expect(s.solved === null && s.best === null, `custom solve saved progress: ${JSON.stringify(s)}`);
+  await page.locator('#card-buttons button', { hasText: 'Share board' }).click();
+  const url = await page.inputValue('#share-url');
+  expect(url.includes('#custom/'), url);
+  const shared = await page.evaluate(async (code) => (await import('./src/custom.js')).decodeBoard(code), url.split('#custom/')[1]);
+  expect(shared?.name === 'Straight down' && JSON.stringify(shared.solution) === '[[]]', JSON.stringify(shared));
+  await page.click('#edit-board');
+  expect(!(await page.evaluate(() => document.getElementById('ed-share').disabled)), 'share still locked after solving');
+  const m = await boardMouse(page);
+  await page.keyboard.press('w');
+  await m.drag([300, 300], [400, 300]);
+  expect(await page.evaluate(() => document.getElementById('ed-share').disabled), 'an edit kept the verification');
+  expect((await draft(page)).solution === null, 'stored draft kept its solution');
+  await page.keyboard.press('Control+z');
+  expect(!(await page.evaluate(() => document.getElementById('ed-share').disabled)), 'undo did not restore the verified board');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('custom link: plays, watches the maker solution, saves nothing, and remixes', async (open) => {
+  const probe = await open('?level=1');
+  const code = await encode(probe.page, FIRST_TAKE);
+  const { page, errors } = await open(`#custom/${code}`);
+  const st = await page.evaluate(() => ({ label: game.state.custom?.label, title: document.getElementById('title').textContent, watch: document.getElementById('watch').hidden, remix: document.getElementById('edit-board').textContent, share: document.getElementById('share').disabled }));
+  expect(st.label === 'Custom' && st.title === 'Tiny First Take' && !st.watch && st.remix === '✎ Remix' && !st.share, JSON.stringify(st));
+  expect(!(await picking(page)), 'picker opened over a custom link');
+  await page.click('#watch');
+  await page.waitForFunction(() => !game.state.demo && game.state.mode === 'result', null, { timeout: 30000 });
+  expect(await page.evaluate(() => game.state.rec.success), 'the maker solution missed');
+  await page.evaluate(() => { game.state.level.solution.forEach((t) => game.place(t)); game.run(); game.finish(); });
+  await page.evaluate(() => { game.run(); game.finish(); });
+  const s = await storage(page);
+  expect(s.solved === null && s.best === null, `custom solve saved progress: ${JSON.stringify(s)}`);
+  await page.click('#edit-board');
+  const d = await draft(page);
+  expect(await page.evaluate(() => game.editor.active), 'remix did not open the editor');
+  expect(d.name === 'Tiny First Take' && d.walls.length === FIRST_TAKE.walls.length && d.solution === null, JSON.stringify(d));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+const hostile = {
+  v: 1,
+  n: '<img src=x onerror="window.pwned=1">Evil',
+  k: 99,
+  t: [99, -5, 1e308, 'x', null, 3],
+  p: 1e308,
+  s: [1e308, -1e308],
+  g: ['a', null, 1e9, -1],
+  w: Array.from({ length: 240 }, (_, i) => (i % 3 ? 1e300 : -1e300)),
+  pl: Array.from({ length: 60 }, () => 5e5),
+  ga: [0, 0, 100, 100, 1e9],
+  gl: [0, 0, 0, 0, 2, 10, 10, 50, 50, -1e9],
+  po: Array.from({ length: 80 }, () => 123456789),
+  st: [1e999, 5],
+  nb: [1, 2],
+  so: 'p1e999.1.1_zzz~' + 'p10.10.0_'.repeat(60),
+};
+for (const [label, hash, broken] of [
+  ['empty', '#custom/', true],
+  ['bad base64', '#custom/!!!%%%', true],
+  ['not JSON', `#custom/${b64('not json at all')}`, true],
+  ['wrong shape', `#custom/${b64('[1,2,3]')}`, true],
+  ['too long', `#custom/${'A'.repeat(7000)}`, true],
+  ['huge numbers and script in the name', `#custom/${b64(JSON.stringify(hostile).replace('"st":[null,5]', '"st":[1e999,5]'))}`, false],
+]) {
+  await test(`custom link: ${label} does not throw`, async (open) => {
+    const { page, errors } = await open(hash);
+    expect(errors.length === 0, errors.join('; '));
+    if (broken) {
+      expect(await picking(page), 'broken link did not fall back to the picker');
+      expect(await page.evaluate(() => !document.getElementById('toast')?.hidden), 'no notice for a broken link');
+      return;
+    }
+    const st = await page.evaluate(() => {
+      const lv = game.state.level;
+      return { title: document.getElementById('title').textContent, img: !!document.querySelector('#title img, #hud img'), pwned: !!window.pwned, takes: lv.takes, walls: lv.walls.length, plates: lv.plates.length, portals: lv.portals.length, spout: lv.spout, par: lv.par, tray: lv.tray };
+    });
+    expect(!st.img && !st.pwned && st.title === 'img src=x onerror="window.pwned=1"Evil', JSON.stringify(st));
+    expect(st.takes === 3 && st.walls <= 60 && st.plates <= 6 && st.portals <= 2 && st.par <= 30, JSON.stringify(st));
+    expect(st.spout.x <= 800 && st.spout.y >= 0 && Object.values(st.tray).every((n) => n <= 5), JSON.stringify(st));
+    await page.evaluate(() => { game.run(); game.finish(); });
+    expect(errors.length === 0, errors.join('; '));
+  });
+}
+
+await test('custom link: a broken link on hashchange opens the picker', async (open) => {
+  const { page, errors } = await open('?level=2');
+  await page.evaluate(() => (location.hash = '#custom/@@@'));
+  await page.waitForFunction(() => !document.getElementById('select').hidden, null, { timeout: 3000 });
+  expect(errors.length === 0, errors.join('; '));
+});
+
+for (const value of ['not json', '{"walls":5,"spout":"x"}', '[1]', 'null']) {
+  await test(`editor: corrupt overdub.draft=${value} is ignored`, async (open) => {
+    const { page, errors } = await open('', `localStorage.setItem('overdub.draft', ${JSON.stringify(value)})`);
+    await page.click('#make-board');
+    const d = await page.evaluate(() => game.editor.draft);
+    expect(d.walls.length >= 0 && d.spout && d.goal, JSON.stringify(d));
+    expect(errors.length === 0, errors.join('; '));
+  });
+}
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);

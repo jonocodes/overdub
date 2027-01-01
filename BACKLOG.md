@@ -41,6 +41,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Timeline under the board during and after a run: play/pause (P), drag or , . to scrub, markers for ghost arming (rings), ghost hits, seesaw slams, glass, star, portal and goal.
   - Sound: a scale and root per board, softer sine+triangle plucks through a lowpass, a generated-impulse reverb, and a 🔊/🔇 header button (remembered). Not yet checked by ear.
   - Share links: 🔗 Share takes (and on the solved card) encodes every take's parts into the URL hash; opening the link replays the kept takes and leaves the current take ready to run. Falls back to a selected text box where the clipboard API is missing (plain http over Tailscale).
+  - Level editor (`src/editor.js`, codec in `src/custom.js`): draft boards, ▶ Test in the normal play UI, verified `#custom/` share links with the maker's solution, ✎ Remix. Custom solves never touch `overdub.solved`/`overdub.best`.
   - Encore: on a solve with a decisive ghost moment (ghost hits you, slams a seesaw, or breaks glass), a ¼-speed letterboxed replay whose camera follows the midpoint of that moment and your marble; click or any key skips; 🎬 Encore on the card replays it. `game.finish()` and demo mode skip it.
   - First-run coach: on First Take (until solved) a dashed plank outline at the golden spot with "drag a plank here", a pulsing tray button, then a pulsing Run button; on multi-take boards the Keep button pulses until Hold the Door is solved.
   - Title screen: the picker has a gradient OVERDUB title and tagline, and on first load the board behind it loops golden solutions (catapult, relay, knock-twice, billiards, wormhole, uphill) silently, encores included, without touching saved progress. Closing the picker returns to the board you had.
@@ -88,7 +89,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
 - [x] **First-run coach** (4,4,3,3 = 14). On First Take, a pulsing arrow from the tray to a good spot, then to Run. On Hold the Door, a callout when the first take ends: "Keep it. It becomes a ghost."
 - [x] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
-- [ ] **Level editor** (5,4,3,1 = 13). Walls, plates, gates, goal, spout and tray; share custom boards as links.
+- [x] **Level editor** (5,4,3,1 = 13). Walls, plates, gates, goal, spout and tray; share custom boards as links.
 
 ### Queue 3: fresh-eyes review fixes (2027-01-01; raw review in the workflow journal, summary here)
 
@@ -223,3 +224,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Board set (18 boards): new Through the Floor, Trapdoor, Chord, Echo of an Echo (finale); Third Time Lucky relaid out; Wormhole reworked so take 1 needs a part and the portal decides both takes; Playground is the closing sandbox. Order: first-take, hold-the-door, vanishing-bridge, through-the-floor, trapdoor, catapult, billiards, boing, uphill, pinball, updraft, knock-twice, third-time, wormhole, chord, relay, echo-of-an-echo, playground.
   - Audit (key steps): through-the-floor 155/93, trapdoor 214, third-time 88, wormhole 332/420, chord 120/60/436, echo-of-an-echo 371; all cheese 0. Designer's failed ideas are under Findings.
   - Sim fix: a ghost separating from you could move you out of the overlap without triggering the wall guard, squeezing you through a shut gate (Wormhole cheese found by the board agent). Guard now runs whenever a ghost moved you. Audit: relay take 3 278→232, else ±1.
+  - Level editor (`iter/editor`): ✎ Make a board in the picker; tools for walls, goal, spout, plates, gates, glass, portals, star and no-parts zones; takes, par and tray; undo; draft in `localStorage`. ▶ Test plays the draft in the normal UI. Share unlocks after solving the current draft and makes a `#custom/` link with the board and the winning takes (Watch a solution works for recipients; ✎ Remix copies it). Links are sanitized in `src/custom.js`. Follow-ups: fixed seesaws and belts in the palette, a "my boards" list instead of one draft, touch sizes.

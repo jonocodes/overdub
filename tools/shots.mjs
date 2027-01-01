@@ -39,5 +39,57 @@ for (let i = 0; i < n; i++) {
     }
   }
 }
+
+// The editor: the starter draft, a board built with every tool, test-play, and the share card.
+await page.evaluate(() => localStorage.removeItem('overdub.draft'));
+await page.reload();
+await page.waitForFunction(() => window.game);
+await page.click('#make-board');
+await page.screenshot({ path: `${out}/editor-1-empty.png` });
+const box = await page.locator('#board').boundingBox();
+const at = (x, y) => [box.x + (x / 800) * box.width, box.y + (y / 600) * box.height];
+const drag = async (key, a, b) => {
+  await page.keyboard.press(key);
+  await page.mouse.move(...at(...a));
+  await page.mouse.down();
+  await page.mouse.move(...at(...b), { steps: 4 });
+  await page.mouse.up();
+};
+await drag('w', [60, 180], [330, 260]);
+await drag('w', [440, 330], [700, 290]);
+await drag('p', [90, 530], [210, 575]);
+await drag('d', [600, 470], [600, 575]);
+await drag('l', [330, 420], [330, 575]);
+await drag('n', [200, 40], [400, 140]);
+await page.keyboard.press('o');
+await page.mouse.click(...at(720, 120));
+await page.mouse.click(...at(480, 200));
+await page.keyboard.press('v');
+await page.mouse.click(...at(330, 500));
+await page.mouse.move(...at(470, 320));
+await page.screenshot({ path: `${out}/editor-2-built.png` });
+await page.click('#ed-test');
+await page.evaluate(() => {
+  game.place([{ type: 'plank', x: 110, y: 110, angle: 15 }]);
+  game.run();
+});
+await page.waitForFunction(() => window.game.state.tick > 150);
+await page.evaluate(() => (game.state.paused = true));
+await page.screenshot({ path: `${out}/editor-3-test.png` });
+await page.evaluate(() => localStorage.setItem('overdub.draft', JSON.stringify({ name: 'Straight down', takes: 1, tray: { plank: 1 }, spout: { x: 100, y: 60 }, goal: { x: 50, y: 480, w: 100, h: 96 }, walls: [[20, 580, 780, 580]], star: { x: 100, y: 300 } })));
+await page.reload();
+await page.waitForFunction(() => window.game);
+await page.click('#make-board');
+await page.click('#ed-test');
+await page.evaluate(() => { game.run(); game.finish(); });
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/editor-4-solved.png` });
+await page.locator('#card-buttons button', { hasText: 'Share board' }).click();
+await page.screenshot({ path: `${out}/editor-5-share.png` });
+await page.goto(await page.inputValue('#share-url'));
+await page.waitForFunction(() => window.game?.state.custom);
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/editor-6-link.png` });
+
 console.log(errors.length ? `page errors:\n${errors.join('\n')}` : 'no page errors');
 await browser.close();
