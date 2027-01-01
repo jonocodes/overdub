@@ -39,7 +39,7 @@
         <div id="hud">
           <div class="titles">
             <div id="title">Quartet <span class="diff">◆◆◆◆◇</span></div>
-            <div id="status">Take 4 of 4 · ghosts 1–3 riding along · <b>2.9s</b></div>
+            <div id="status"><span class="status-long">Take 4 of 4 · ghosts 1–3 riding along · </span><span class="status-short">Take 4/4 · 3 ghosts · </span><b>2.9s</b></div>
           </div>
           <div id="hud-right">
             <div id="takes"></div>
@@ -65,6 +65,8 @@
           <button class="tile"><svg><use href="#i-redo"/></svg><span>Redo take</span></button>
           <button class="tile"><svg><use href="#i-undo"/></svg><span>Undo last ghost</span></button>
         </div>
+        <h2 class="legend">Stains <small>one per take</small></h2>
+        <div class="stains" id="stains"></div>
         <div class="secondary">
           <button class="tile small">Reset</button>
           <button class="tile small">Watch a solution</button>

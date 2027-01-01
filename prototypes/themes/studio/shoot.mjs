@@ -15,7 +15,7 @@ async function shot(url, viewport, dsf, path, clip) {
   if (clip === 'board') {
     const b = await page.locator('#board').boundingBox();
     const s = b.width / 800;
-    await page.screenshot({ path, clip: { x: b.x + 180 * s, y: b.y + 170 * s, width: 400 * s, height: 280 * s } });
+    await page.screenshot({ path, clip: { x: b.x + 190 * s, y: b.y + 60 * s, width: 400 * s, height: 280 * s } });
   } else await page.screenshot({ path });
   await page.close();
 }

@@ -41,7 +41,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 main { display: contents; }
 
 header { grid-area: head; display: flex; align-items: center; justify-content: space-between; padding: 0 2px 0 6px; }
-#wordmark { width: 220px; height: 42px; }
+#wordmark { width: 250px; height: 44px; }
 nav { display: flex; align-items: center; gap: 8px; }
 .chip {
   position: relative; display: inline-flex; align-items: center; gap: 7px;
@@ -67,10 +67,10 @@ nav { display: flex; align-items: center; gap: 8px; }
   filter: url(#rough);
 }
 
-aside { grid-area: side; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding-top: 2px; }
+aside { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding-top: 2px; }
 .hud { display: flex; justify-content: space-between; align-items: flex-start; }
 h2 { margin: 0; font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: 0.5px; filter: url(#dusty); }
-#status { margin: 4px 0 6px; font-size: 16px; color: var(--chalk-dim); filter: url(#dusty); }
+#status { margin: 4px 0 6px; font-size: 17px; color: rgba(243,241,231,0.8); filter: url(#dusty); }
 #dots { width: 150px; height: 38px; display: block; }
 #looper { width: 104px; height: 104px; flex: none; margin-top: -2px; }
 
@@ -112,6 +112,7 @@ h2 { margin: 0; font-size: 40px; line-height: 1; font-weight: 700; letter-spacin
 .ico.play { width: 0; height: 0; border-left: 15px solid var(--chalk); border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
 .ico.ghost { width: 18px; height: 18px; border: 2px dashed var(--t4); border-radius: 50%; }
 
+#key { width: 100%; height: 124px; flex: none; margin-top: auto; }
 .sticks { display: flex; gap: 10px; align-items: center; }
 .sticks.side { display: none; }
 .stick {
@@ -151,7 +152,8 @@ h2 { margin: 0; font-size: 40px; line-height: 1; font-weight: 700; letter-spacin
 
 /* Phone landscape: the board fills the height, one slim column on the right. */
 body.phone { --rail: 7px; --ledge: 12px; }
-body.phone .slate { grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; grid-template-areas: "board head" "board side"; column-gap: 10px; padding: 4px 8px 4px 4px; }
+body.phone #key { display: none; }
+body.phone .slate { grid-template-columns: calc((100vh - var(--rail) - var(--ledge) - 8px) * 4 / 3) 1fr; grid-template-rows: auto 1fr; grid-template-areas: "board head" "board side"; column-gap: 10px; padding: 4px 8px 4px 4px; }
 body.phone header { padding: 0; gap: 6px; }
 body.phone #wordmark { width: 104px; height: 22px; }
 body.phone nav { gap: 4px; }
@@ -161,24 +163,24 @@ body.phone .chip svg { width: 14px; height: 14px; }
 body.phone #boards { padding: 0 6px; }
 body.phone #boards .label { display: none; }
 body.phone .num { display: none; }
-body.phone aside { gap: 6px; padding-top: 4px; }
+body.phone aside { gap: 7px; padding-top: 2px; }
 body.phone h2 { font-size: 26px; }
 body.phone #status { font-size: 12.5px; margin: 1px 0 2px; }
 body.phone #dots { width: 118px; height: 28px; }
-body.phone #looper { width: 64px; height: 64px; margin-top: 0; }
-body.phone .hint { display: none; }
+body.phone #looper { width: 76px; height: 76px; margin-top: 0; }
+body.phone .hint { font-size: 13.5px; line-height: 1.25; padding: 2px 8px 3px; }
 body.phone .tray h3, body.phone .takes::before { display: none; }
 body.phone .part { grid-template-columns: 56px 1fr auto; padding: 2px 8px 2px 6px; gap: 6px; }
 body.phone #plank-ico { width: 56px; height: 20px; }
 body.phone .pname { font-size: 15px; }
 body.phone .left { font-size: 12.5px; }
 body.phone .takes { gap: 5px; }
-body.phone .btn { min-height: 30px; font-size: 13px; padding: 2px 6px; gap: 5px; }
-body.phone .btn.primary { grid-column: auto; min-height: 30px; font-size: 16px; border-width: 2.5px; }
+body.phone .btn { min-height: 38px; font-size: 13px; padding: 2px 6px; gap: 5px; }
+body.phone .btn.primary { grid-column: auto; min-height: 38px; font-size: 16px; border-width: 2.5px; }
 body.phone .btn.keep { grid-column: auto; font-size: 13px; }
 body.phone .ico.play { border-left-width: 11px; border-top-width: 7px; border-bottom-width: 7px; }
 body.phone .ico.ghost { width: 13px; height: 13px; }
-body.phone .sticks.side { display: flex; gap: 6px; margin-top: 1px; }
+body.phone .sticks.side { display: flex; gap: 6px; margin-top: auto; padding-bottom: 4px; }
 body.phone .stick { height: 21px; font-size: 11.5px; padding: 0 9px 0 13px; }
 body.phone .stick::before { width: 5px; }
 body.phone .ledge { padding: 0; box-shadow: inset 0 3px 0 rgba(255,220,170,0.16), inset 0 -3px 4px rgba(0,0,0,0.45), 0 -2px 5px rgba(0,0,0,0.45); }

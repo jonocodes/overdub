@@ -227,7 +227,7 @@ body.phone .gear-corner.tr { width: 90px; height: 90px; right: -40px; top: -44px
 body.phone .gear-corner.br { width: 110px; height: 110px; right: -56px; bottom: -58px; z-index: 0; }
 .brass, .iron { white-space: nowrap; }
 #hud { height: 84px; }
-#looper { width: 100px; height: 100px; margin-right: 0; }
+#looper { width: 92px; height: 92px; margin-right: 0; }
 #ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: #4a2e15; }
 #ledger li { display: flex; align-items: center; gap: 8px; padding-bottom: 5px; border-bottom: 1px dotted rgba(90,50,15,.35); }
 #ledger li:last-child { border-bottom: 0; }

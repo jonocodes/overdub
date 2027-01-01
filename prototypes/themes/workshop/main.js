@@ -20,7 +20,7 @@ TAKES.forEach((t, i) => {
   root.style.setProperty(`--take${i + 1}-glass`, t.glass);
 });
 
-drawBoard(document.getElementById('board'), dpr);
+drawBoard(document.getElementById('board'), dpr, phone ? 1.3 : 1);
 
 document.getElementById('hint').textContent = level.hint;
 
@@ -32,6 +32,16 @@ for (let i = 0; i < level.takes; i++) {
   d.textContent = i + 1;
   takes.append(d);
 }
+
+const stains = document.getElementById('stains');
+TAKES.forEach((t, i) => {
+  const d = document.createElement('div');
+  d.className = 'chip' + (i === takeNow ? ' now' : '');
+  d.style.setProperty('--c', t.stain);
+  d.style.setProperty('--r', `${[-2, 1.5, -1, 2][i]}deg`);
+  d.innerHTML = `<small>${t.name}</small>${i < takeNow ? `ghost ${i + 1}` : 'take 4'}`;
+  stains.append(d);
+});
 
 function looper(cv, size) {
   cv.width = cv.height = size * dpr;
@@ -63,7 +73,7 @@ function looper(cv, size) {
   const live = recs[takeNow];
   const p = TICK / live.ticks;
   const a0 = -Math.PI / 2;
-  const w = size * 0.07;
+  const w = size * 0.075;
   const radii = [0.86, 0.7, 0.54, 0.38].map((f) => f * R0);
   radii.forEach((r, i) => {
     c.lineCap = 'butt';
@@ -79,13 +89,13 @@ function looper(cv, size) {
     c.stroke();
     const from = i < takeNow ? live.armedAt[i] / live.ticks : 0;
     c.lineWidth = w;
-    c.strokeStyle = TAKES[i].stain + '55';
+    c.strokeStyle = 'rgba(40,18,4,0.35)';
     c.beginPath();
     c.arc(m, m, r, a0 + from * Math.PI * 2, a0 + Math.PI * 2);
     c.stroke();
-    c.strokeStyle = TAKES[i].glass;
+    c.strokeStyle = TAKES[i].stain;
     c.shadowColor = TAKES[i].glass;
-    c.shadowBlur = i < takeNow ? 4 : 0;
+    c.shadowBlur = i < takeNow ? 3 : 0;
     c.beginPath();
     c.arc(m, m, r, a0 + from * Math.PI * 2, a0 + p * Math.PI * 2);
     c.stroke();
@@ -114,7 +124,7 @@ function looper(cv, size) {
   c.fill();
   c.restore();
 }
-looper(document.getElementById('looper'), phone ? 60 : 108);
+looper(document.getElementById('looper'), phone ? 58 : 80);
 
 const icon = document.getElementById('icon-plank');
 const iw = phone ? 76 : 104, ih = phone ? 26 : 34;

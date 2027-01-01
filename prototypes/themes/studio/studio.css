@@ -31,7 +31,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .console {
   height: 100vh;
   display: grid;
-  grid-template-columns: 1fr 282px;
+  grid-template-columns: 1fr 266px;
   grid-template-rows: 50px 1fr;
   grid-template-areas: 'head head' 'stage side';
   gap: 12px 14px;
@@ -55,13 +55,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 800;
   font-size: 21px;
   letter-spacing: .42em;
-  color: #d9d2c3;
-  text-shadow: 0 -1px 0 rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.12);
-  background: linear-gradient(180deg, #f4eee2 0%, #b8b0a0 55%, #8d8679 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 0 rgba(0,0,0,.8));
+  color: #e6dfd0;
+  text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(255,255,255,.1), 0 0 18px rgba(255,200,130,.12);
 }
 .model {
   font-family: var(--mono);
@@ -98,7 +93,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .key.sq { width: 30px; padding: 0; font-size: 11px; }
 .key.mute svg { width: 16px; height: 16px; color: var(--amber); }
-.key.small { height: 26px; font-size: 11px; padding: 0 9px; gap: 6px; flex: 1; }
+.key.small { height: 26px; font-size: 11px; padding: 0 8px; gap: 6px; flex: 1 1 auto; white-space: nowrap; }
 
 .led {
   display: inline-block; width: 6px; height: 6px; border-radius: 50%;
@@ -112,7 +107,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage { grid-area: stage; display: flex; align-items: flex-start; justify-content: center; min-width: 0; }
 .bezel {
   position: relative;
-  padding: 40px 16px 20px;
+  padding: 40px 12px 20px;
   border-radius: 14px;
   background:
     repeating-linear-gradient(90deg, rgba(255,255,255,.028) 0 1px, transparent 1px 2px, rgba(0,0,0,.05) 2px 3px, transparent 3px 5px),
@@ -260,7 +255,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tbtn.rec { box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 -2px 0 rgba(0,0,0,.4), 0 0 0 1px #050505, 0 3px 0 1px #0a0a09, 0 6px 12px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,80,60,.18); }
 .tbtn .lbl { line-height: 1.15; }
 
-.secondary { display: flex; gap: 7px; }
+.secondary { display: flex; gap: 6px; }
 
 /* ---------- phone landscape: board fills the height, slim column right ---------- */
 body.phone .console {
@@ -308,3 +303,15 @@ body.phone .tbtn { height: 46px; flex-direction: column; justify-content: center
 body.phone .tbtn .glyph { width: 22px; height: 22px; font-size: 11px; }
 body.phone .tbtn.rec .glyph { font-size: 13px; }
 body.phone .key.small { height: 24px; font-size: 10.5px; }
+
+.vu { flex: 1; min-height: 0; padding: 9px; display: flex; }
+#vu { flex: 1; width: 100%; height: 100%; display: block; border-radius: 5px; }
+body.phone .vu { display: none; }
+body.phone .side { justify-content: space-between; }
+body.phone .deck { padding: 8px; }
+body.phone #reels { width: 132px; height: 70px; }
+body.phone .strip canvas { height: 28px; }
+body.phone .arm { height: 28px; }
+body.phone .tbtn { height: 52px; }
+body.phone .key.small { height: 28px; }
+body.phone .slot { height: 36px; }

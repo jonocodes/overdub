@@ -242,7 +242,7 @@ function gate(c, gt, open) {
   const [ax, ay, bx, by] = gt.wall;
   c.save();
   c.setLineDash([3, 4]);
-  c.strokeStyle = 'rgba(230,200,140,.28)'; c.lineWidth = 1;
+  c.strokeStyle = 'rgba(230,200,140,.45)'; c.lineWidth = 1.2;
   c.beginPath(); c.moveTo(ax - 7, ay); c.lineTo(bx - 7, by); c.moveTo(ax + 7, ay); c.lineTo(bx + 7, by); c.stroke();
   c.setLineDash([]);
   const top = Math.min(ay, by);
@@ -501,6 +501,12 @@ function trail(c, pts, col, live) {
 }
 function bearing(c, x, y) {
   c.save();
+  c.strokeStyle = 'rgba(255,214,130,.75)'; c.lineWidth = 1.2; c.setLineDash([3, 3]);
+  c.beginPath(); c.arc(x, y, R + 5, 0, 7); c.stroke();
+  c.setLineDash([]);
+  const halo = c.createRadialGradient(x, y, R, x, y, R + 16);
+  halo.addColorStop(0, 'rgba(255,220,150,.28)'); halo.addColorStop(1, 'rgba(255,220,150,0)');
+  c.fillStyle = halo; c.beginPath(); c.arc(x, y, R + 16, 0, 7); c.fill();
   c.fillStyle = 'rgba(0,0,0,.55)';
   c.beginPath(); c.ellipse(x + 3, y + 7, R * 0.95, R * 0.55, 0, 0, 7); c.fill();
   const g = c.createRadialGradient(x - R * 0.35, y - R * 0.45, 0.5, x, y, R);
@@ -683,6 +689,6 @@ lamps(document.getElementById('takes'));
 lamps(document.querySelector('.p-lamps'));
 plankIcon(document.getElementById('plank-icon'));
 corners();
-const LEDGER = ['sits on plate A', 'taps the glass', 'slams the seesaw', 'rides it all — now recording'];
+const LEDGER = ['sits on plate A', 'taps the glass', 'slams the seesaw', 'rides it all (rolling)'];
 document.getElementById('ledger').innerHTML = TAKE.map((k, i) => `<li style="--c:${k.c}"${i === 3 ? ' class="now"' : ''}><i></i><b>${['I', 'II', 'III', 'IV'][i]}</b> <em>${k.name}</em> ${LEDGER[i]}</li>`).join('');
 document.body.dataset.ready = '1';

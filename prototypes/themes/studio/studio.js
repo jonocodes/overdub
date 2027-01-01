@@ -46,7 +46,7 @@ const board = document.getElementById('board');
 function layoutBoard() {
   let scale;
   if (phone) scale = (innerHeight - 12 - 12 - 6) / H;
-  else scale = Math.min((innerHeight - 50 - 12 - 14 - 60 - 6) / H, (innerWidth - 282 - 14 * 3 - 32 - 6) / W);
+  else scale = Math.min((innerHeight - 50 - 12 - 14 - 60 - 6) / H, (innerWidth - 266 - 14 * 3 - 24 - 6) / W);
   const cw = Math.round(W * scale);
   const ch = Math.round(H * scale);
   const dpr = devicePixelRatio || 1;
@@ -517,8 +517,8 @@ function drawGoal(c, g, reached) {
   c.setLineDash([3, 3]);
   c.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1);
   c.restore();
-  label(c, 'MASTER', g.x + g.w / 2, g.y - 12, 'rgba(255,232,190,0.92)', 'center', 8.5);
-  label(c, 'OUT ▲ GOAL', g.x + g.w / 2, g.y + g.h + 18, 'rgba(255,232,190,0.5)', 'center', 7);
+  label(c, 'GOAL', g.x + g.w / 2, g.y - 12, 'rgba(255,236,200,0.95)', 'center', 9);
+  label(c, 'MASTER OUT', g.x + g.w / 2, g.y - 24, 'rgba(255,200,120,0.55)', 'center', 7);
 }
 
 function drawSpout(c, s) {
@@ -591,47 +591,60 @@ function starPath(c, r) {
 }
 
 // ---------- trails as waveforms ----------
+/** A trail drawn as an audio waveform riding the path: its envelope swells with the marble's speed. */
 function waveform(c, rec, upto, col, seed, strong) {
   const n = Math.min(upto, rec.ticks - 1);
   let run = [];
   const runs = [run];
+  let env = 0;
   for (let t = 0; t <= n; t++) {
     const [x, y] = at(rec, t);
     if (run.length) {
       const [px, py] = run[run.length - 1];
       if (Math.hypot(x - px, y - py) > JUMP) runs.push((run = []));
+      else if (Math.hypot(x - px, y - py) < 1.6 && t < n) continue;
     }
-    run.push([x, y, speedAt(rec, t), t]);
+    env += (Math.min(8, 0.8 + speedAt(rec, t) / 95) - env) * 0.35;
+    run.push([x, y, env, t]);
   }
-  c.save();
-  c.globalCompositeOperation = 'lighter';
   for (const pts of runs) {
-    if (pts.length < 2) continue;
-    for (let i = 1; i < pts.length; i += 1) {
-      const [x, y, sp, t] = pts[i];
-      const [px, py] = pts[i - 1];
-      const dx = x - px;
-      const dy = y - py;
-      const d = Math.hypot(dx, dy);
-      if (d < 0.6) continue;
-      const nx = -dy / d;
-      const ny = dx / d;
-      const age = t / Math.max(1, n);
-      const env = Math.min(9, 1.2 + sp / 85);
-      const amp = env * (0.35 + 0.65 * Math.abs(Math.sin(t * 0.9 + seed) * hash(t + seed * 100)));
-      c.strokeStyle = rgba(col, (strong ? 0.2 : 0.13) + age * (strong ? 0.35 : 0.25));
-      c.lineWidth = 1;
+    if (pts.length < 3) continue;
+    const top = [];
+    const bot = [];
+    const bars = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y, e, t] = pts[i];
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / d;
+      const ny = (b[0] - a[0]) / d;
+      const amp = e * (0.3 + 0.7 * Math.abs(Math.sin(t * 0.73 + seed) * (0.5 + hash(t + seed * 100))));
+      top.push(x + nx * amp, y + ny * amp);
+      bot.push(x - nx * amp, y - ny * amp);
+      bars.push([x + nx * amp, y + ny * amp, x - nx * amp, y - ny * amp, t / Math.max(1, n)]);
+    }
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.beginPath();
+    c.moveTo(top[0], top[1]);
+    for (let i = 2; i < top.length; i += 2) c.lineTo(top[i], top[i + 1]);
+    for (let i = bot.length - 2; i >= 0; i -= 2) c.lineTo(bot[i], bot[i + 1]);
+    c.closePath();
+    c.fillStyle = rgba(col, strong ? 0.16 : 0.1);
+    c.fill();
+    c.lineWidth = 0.9;
+    for (const [x0, y0, x1, y1, age] of bars) {
+      c.strokeStyle = rgba(col, (strong ? 0.18 : 0.1) + age * (strong ? 0.4 : 0.3));
       c.beginPath();
-      c.moveTo(x - nx * amp, y - ny * amp);
-      c.lineTo(x + nx * amp, y + ny * amp);
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
       c.stroke();
     }
-  }
-  c.restore();
-  for (const pts of runs) {
-    if (pts.length < 2) continue;
-    const flat = pts.flatMap((p) => [p[0], p[1]]);
-    stroke(c, flat, strong ? 1.6 : 1.2, rgba(col, strong ? 0.95 : 0.8));
+    stroke(c, top, 0.7, rgba(col, strong ? 0.55 : 0.35));
+    stroke(c, bot, 0.7, rgba(col, strong ? 0.55 : 0.35));
+    c.restore();
+    stroke(c, pts.flatMap((p) => [p[0], p[1]]), strong ? 1.5 : 1.1, rgba(col, strong ? 1 : 0.85));
   }
 }
 
@@ -777,7 +790,7 @@ function drawReels() {
   const c = cv.getContext('2d');
   c.scale(dpr, dpr);
   const f = T / live.ticks;
-  const r = Math.min(h / 2 - 3, phone ? 28 : 58);
+  const r = Math.min(h / 2 - 3, (w - (phone ? 20 : 46)) / 4);
   const cx1 = phone ? r + 2 : r + 6;
   const cx2 = w - (phone ? r + 2 : r + 6);
   const cy = h / 2;
@@ -978,7 +991,105 @@ function meter(cv, col, lvl, peak) {
   }
 }
 
+/** Master VU: a backlit analog meter reading the live take's level, with a peak lamp. */
+function drawVU() {
+  const cv = document.getElementById('vu');
+  if (!cv || !cv.clientWidth || !cv.clientHeight) return;
+  const dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth;
+  const h = cv.clientHeight;
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const c = cv.getContext('2d');
+  c.scale(dpr, dpr);
+  const face = c.createRadialGradient(w / 2, h * 0.95, 10, w / 2, h * 0.7, w * 0.75);
+  face.addColorStop(0, '#ffe2a6');
+  face.addColorStop(0.55, '#f3b659');
+  face.addColorStop(1, '#8a4f12');
+  c.fillStyle = face;
+  c.beginPath();
+  c.roundRect(0, 0, w, h, 5);
+  c.fill();
+  const cx = w / 2;
+  const cy = h + h * 0.55;
+  const R0 = h * 1.18;
+  const a0 = -Math.PI / 2 - 0.5;
+  const a1 = -Math.PI / 2 + 0.5;
+  const ang = (v) => a0 + (a1 - a0) * v;
+  c.lineCap = 'butt';
+  c.strokeStyle = '#2a1a08';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.arc(cx, cy, R0, a0, ang(0.72));
+  c.stroke();
+  c.strokeStyle = '#c0221a';
+  c.lineWidth = 4;
+  c.beginPath();
+  c.arc(cx, cy, R0 + 1.5, ang(0.72), a1);
+  c.stroke();
+  const marks = ['20', '10', '7', '5', '3', '2', '1', '0', '1', '2', '3'];
+  c.font = '700 8.5px ui-monospace, Menlo, monospace';
+  c.textAlign = 'center';
+  marks.forEach((m, i) => {
+    const v = i / (marks.length - 1);
+    const a = ang(v);
+    const red = v > 0.72;
+    c.strokeStyle = red ? '#b01a12' : '#2a1a08';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0);
+    c.lineTo(cx + Math.cos(a) * (R0 + 7), cy + Math.sin(a) * (R0 + 7));
+    c.stroke();
+    c.fillStyle = red ? '#b01a12' : '#2a1a08';
+    c.fillText((red ? '+' : i < 7 ? '-' : '') + m, cx + Math.cos(a) * (R0 + 15), cy + Math.sin(a) * (R0 + 15) + 3);
+  });
+  c.fillStyle = 'rgba(42,26,8,0.85)';
+  c.font = '800 15px system-ui, sans-serif';
+  c.fillText('VU', cx, h * 0.62);
+  c.font = '700 7.5px ui-monospace, Menlo, monospace';
+  c.fillStyle = 'rgba(42,26,8,0.6)';
+  c.fillText('MASTER · TAKE 4', cx, h * 0.62 + 13);
+  const v = Math.min(0.95, 0.18 + speedAt(live, T) / 900 + 0.2);
+  const a = ang(v);
+  c.save();
+  c.shadowColor = 'rgba(60,30,0,0.5)';
+  c.shadowBlur = 4;
+  c.shadowOffsetX = 2;
+  c.shadowOffsetY = 2;
+  c.strokeStyle = '#1a1008';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(cx + Math.cos(a) * (h * 0.5), cy + Math.sin(a) * (h * 0.5));
+  c.lineTo(cx + Math.cos(a) * (R0 + 9), cy + Math.sin(a) * (R0 + 9));
+  c.stroke();
+  c.restore();
+  const hub = c.createLinearGradient(0, h - 14, 0, h);
+  hub.addColorStop(0, '#2a2624');
+  hub.addColorStop(1, '#0d0c0b');
+  c.fillStyle = hub;
+  c.beginPath();
+  c.ellipse(cx, h + 2, w * 0.22, 14, 0, Math.PI, 0);
+  c.fill();
+  led(c, w - 16, 14, '#ff3b30', v > 0.72);
+  c.font = '700 7px ui-monospace, Menlo, monospace';
+  c.fillStyle = 'rgba(42,26,8,0.6)';
+  c.textAlign = 'right';
+  c.fillText('PEAK', w - 22, 17);
+  const glass = c.createLinearGradient(0, 0, 0, h);
+  glass.addColorStop(0, 'rgba(255,255,255,0.28)');
+  glass.addColorStop(0.35, 'rgba(255,255,255,0.04)');
+  glass.addColorStop(1, 'rgba(0,0,0,0.25)');
+  c.fillStyle = glass;
+  c.beginPath();
+  c.roundRect(0, 0, w, h, 5);
+  c.fill();
+  c.strokeStyle = 'rgba(0,0,0,0.8)';
+  c.lineWidth = 2;
+  c.stroke();
+}
+
 function render() {
+  drawVU();
   drawBoard();
   drawReels();
   drawStrips();

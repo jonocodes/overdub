@@ -19,7 +19,7 @@ function drawWall(c, w) {
   const seed = seedOf(...w);
   for (const s of [-WALL_H, WALL_H]) {
     const [ax, ay, bx, by] = offsetSeg(w, s);
-    stroke(c, [[ax, ay], [bx, by]], { width: 2.6, strands: 3, seed: seed + s, overshoot: 3 });
+    stroke(c, [[ax, ay], [bx, by]], { width: 3.4, strands: 4, seed: seed + s, overshoot: 3 });
   }
   const [ax, ay, bx, by] = w;
   const L = Math.hypot(bx - ax, by - ay);
@@ -30,7 +30,7 @@ function drawWall(c, w) {
   c.strokeStyle = CHALK.white;
   c.lineCap = 'round';
   for (let d = 4; d < L - 2; d += 6) {
-    c.globalAlpha = 0.28 + r() * 0.2;
+    c.globalAlpha = 0.34 + r() * 0.22;
     c.lineWidth = 1 + r() * 0.5;
     const x = ax + ux * d;
     const y = ay + uy * d;
@@ -157,7 +157,6 @@ function drawGlass(c, ta, rec, t) {
     const a = r() * TAU;
     stroke(c, [[x, y], [x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a + 2) * s, y + Math.sin(a + 2) * s], [x, y]], { width: 1.1, strands: 1, alpha: 0.7, overshoot: 0, seed: i + 400 });
   }
-  write(c, 'glass: 2 taps, smashed', ax + ux * L * 0.55 + 8, ay + uy * L * 0.55 + 28, { size: 13, alpha: 0.7, rot: Math.atan2(uy, ux) });
 }
 
 function drawGoal(c, g) {
@@ -257,13 +256,13 @@ function annotate(c, scene) {
   const col = CHALK.takes;
   write(c, 'ghost 1 holds A', 500, 250, { size: 17, color: col[0] });
   curvedArrow(c, 497, 246, g1[0] + 15, g1[1] - 4, 14, { color: col[0], seed: 901 });
-  write(c, 'ghost 2 tapped', 330, 398, { size: 15, color: col[1] });
-  write(c, 'the glass, then rests', 330, 414, { size: 15, color: col[1] });
-  curvedArrow(c, 400, 384, g2[0] - 10, g2[1] + 8, -12, { color: col[1], seed: 902 });
+  write(c, 'ghost 2 tapped the glass', 330, 414, { size: 16, color: col[1] });
+  write(c, 'then you smashed it · 2/2', 338, 432, { size: 16, alpha: 0.85 });
+  curvedArrow(c, 436, 400, g2[0] - 4, g2[1] + 13, 14, { color: col[1], seed: 902 });
   write(c, 'ghost 3 goes the long way', 548, 276, { size: 17, color: col[2] });
   curvedArrow(c, 700, 282, g3[0] + 4, g3[1] - 14, -10, { color: col[2], seed: 903 });
-  write(c, '…then slams the short end', 600, 440, { size: 15, color: col[2], alpha: 0.8 });
-  curvedArrow(c, 604, 432, 588, 437 - 30, 10, { color: col[2], seed: 904, alpha: 0.7 });
+  write(c, '…and slams the short end', 596, 478, { size: 16, color: col[2], alpha: 0.85 });
+  curvedArrow(c, 604, 466, 576, 444, 8, { color: col[2], seed: 904, alpha: 0.8 });
   write(c, 'you: wait on', 52, 482, { size: 19, weight: '700' });
   write(c, 'the long end', 60, 502, { size: 19, weight: '700' });
   curvedArrow(c, 150, 512, me[0] - 16, me[1] - 6, -22, { seed: 905, width: 2 });

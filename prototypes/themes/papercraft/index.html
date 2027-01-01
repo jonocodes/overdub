@@ -26,7 +26,7 @@
     <div id="hud">
       <div class="label">
         <div id="title">Quartet</div>
-        <div id="status">Take 4 of 4 &middot; three ghosts playing along</div>
+        <div id="status">Take 4 of 4<span class="long"> &middot; three ghosts playing along</span></div>
       </div>
       <div id="hud-right">
         <div id="takes" aria-label="Takes"></div>
@@ -59,10 +59,20 @@
         <button class="card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8 A4.5 4.5 0 1 0 5 4.6" /><path d="M2.8 2.6 V5.6 H5.8" /></svg>Redo<span class="long"> take</span></button>
         <button class="card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 L2.5 7.5 L6 11" /><path d="M2.8 7.5 H10 A3.5 3.5 0 0 1 10 14.5 H8" /></svg>Undo<span class="long"> last ghost</span></button>
       </div>
+      <ol class="ghosts">
+        <li style="--c:#2f6ad8"><b>1</b>sits on plate A, holding the door open</li>
+        <li style="--c:#d63f8c"><b>2</b>banks off the chimney, taps the glass</li>
+        <li style="--c:#f1a71f"><b>3</b>the long way round, slams the seesaw</li>
+      </ol>
       <div id="more-actions">
         <button class="tape-btn">Reset</button>
         <button class="tape-btn">Watch a solution</button>
         <button class="tape-btn">Share</button>
+      </div>
+      <div class="legend">
+        <span><i class="m live"></i>you</span>
+        <span><i class="m ghost"></i>ghost of a kept take</span>
+        <span><i class="m trail"></i>its path</span>
       </div>
     </aside>
   </div>

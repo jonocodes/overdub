@@ -26,7 +26,7 @@ function textures(dpr) {
   if (tex && tex.dpr === dpr) return tex;
   tex = {
     dpr,
-    ply: wood(W * dpr, H * dpr, { ...WOODS.birch, seed: 7, scale: dpr, knots: 3 }),
+    ply: wood(W * dpr, H * dpr, { ...WOODS.birch, base: [224, 198, 150], dark: [184, 142, 92], contrast: 0.55, seed: 7, scale: dpr, knots: 3 }),
     walnut: wood(512, 64, { ...WOODS.walnut, seed: 3 }),
     pale: wood(256, 48, { ...WOODS.pale, seed: 5 }),
     oak: wood(400, 48, { ...WOODS.oak, seed: 9 }),
@@ -160,7 +160,7 @@ function brassScrew(c, x, y, r, seed) {
 /** A stained plank seen from above, screwed down at both ends. */
 export function plank(c, p, take, { icon = false } = {}) {
   const s = partSegment(p);
-  const T = 11;
+  const T = 12;
   const col = TAKES[take];
   along(c, s.ax, s.ay, s.bx, s.by, (L) => {
     const rot = Math.atan2(s.by - s.ay, s.bx - s.ax);
@@ -409,32 +409,53 @@ function door(c, gt, open) {
   c.restore();
   const ang = open ? -0.35 : Math.PI / 2;
   along(c, ax, ay, ax + Math.cos(ang) * L, ay + Math.sin(ang) * L, (len) => {
+    const T = 14;
     c.save();
-    c.shadowColor = 'rgba(48,24,6,0.5)';
-    c.shadowBlur = 6;
+    c.shadowColor = 'rgba(48,24,6,0.55)';
+    c.shadowBlur = 7;
     c.shadowOffsetX = 5;
-    c.shadowOffsetY = 4;
-    rrect(c, 0, -5, len, 10, 1.5);
+    c.shadowOffsetY = 5;
+    rrect(c, 0, -T / 2, len, T, 1.5);
     c.fillStyle = pattern(c, tex.oak, -120, -20);
     c.fill();
     c.restore();
     c.save();
+    rrect(c, 0, -T / 2, len, T, 1.5);
+    c.clip();
     c.globalCompositeOperation = 'multiply';
-    c.fillStyle = '#d98a52';
-    rrect(c, 0, -5, len, 10, 1.5);
-    c.fill();
+    c.fillStyle = '#b8472e';
+    c.fillRect(0, -T / 2, len, T);
+    c.globalCompositeOperation = 'source-over';
+    c.strokeStyle = 'rgba(40,10,0,0.45)';
+    c.lineWidth = 0.7;
+    for (const yy of [-T / 6, T / 6]) {
+      c.beginPath();
+      c.moveTo(0, yy);
+      c.lineTo(len, yy);
+      c.stroke();
+    }
+    c.fillStyle = 'rgba(60,20,5,0.55)';
+    c.fillRect(6, -T / 2, 3, T);
+    c.fillRect(len - 9, -T / 2, 3, T);
+    c.strokeStyle = 'rgba(60,20,5,0.55)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(9, T / 2 - 1);
+    c.lineTo(len - 9, -T / 2 + 1);
+    c.stroke();
+    const g = c.createLinearGradient(0, -T / 2, 0, T / 2);
+    g.addColorStop(0, 'rgba(255,230,200,0.45)');
+    g.addColorStop(0.2, 'rgba(255,230,200,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.4)');
+    c.fillStyle = g;
+    c.fillRect(0, -T / 2, len, T);
     c.restore();
-    c.strokeStyle = 'rgba(40,16,2,0.5)';
-    c.lineWidth = 0.8;
-    c.strokeRect(4, -3, len - 8, 6);
-    c.fillStyle = 'rgba(255,230,190,0.4)';
-    c.fillRect(0, -5, len, 1);
-    const kb = c.createRadialGradient(len - 7, -1, 0, len - 6, 0, 2.6);
+    const kb = c.createRadialGradient(len - 4, -1, 0, len - 3, 0, 3);
     kb.addColorStop(0, '#fff0b0');
     kb.addColorStop(1, '#8a6018');
     c.fillStyle = kb;
     c.beginPath();
-    c.arc(len - 6, 0, 2.4, 0, PI2);
+    c.arc(len - 3.5, 0, 2.6, 0, PI2);
     c.fill();
   });
   for (const k of [0, 1]) {
@@ -654,9 +675,9 @@ function pencilTrail(c, rec, upto, grainImg, color) {
   c.restore();
 }
 
-function pencilNote(c, x, y, text, color, align = 'left') {
+function pencilNote(c, x, y, text, color, align = 'left', size = 13) {
   c.save();
-  c.font = 'italic 700 12px "TeX Gyre Schola", "DejaVu Serif", serif';
+  c.font = `italic 700 ${size}px "TeX Gyre Schola", "DejaVu Serif", serif`;
   c.textAlign = align;
   c.fillStyle = 'rgba(255,248,230,0.55)';
   c.fillText(text, x + 0.6, y + 0.8);
@@ -735,13 +756,13 @@ function lamp(c) {
   c.globalCompositeOperation = 'source-over';
   const v = c.createRadialGradient(W * 0.42, H * 0.38, H * 0.45, W * 0.5, H * 0.5, W * 0.72);
   v.addColorStop(0, 'rgba(30,12,0,0)');
-  v.addColorStop(1, 'rgba(30,12,0,0.32)');
+  v.addColorStop(1, 'rgba(30,12,0,0.42)');
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
   c.restore();
 }
 
-export function drawBoard(canvas, dpr) {
+export function drawBoard(canvas, dpr, ls = 1) {
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   const c = canvas.getContext('2d');
@@ -753,7 +774,6 @@ export function drawBoard(canvas, dpr) {
   const t = TICK;
 
   rulerTicks(c);
-  shavings(c);
 
   const down = live.platesDown[t];
   const gateBits = live.gateOpen[t];
@@ -778,8 +798,8 @@ export function drawBoard(canvas, dpr) {
   spout(c, lv.spout);
 
   brassTag(c, 366, 236, 'A');
-  burnt(c, 616, 122, 'gate · A', 10);
-  burnt(c, 300, 322, 'glass 2/2', 10);
+  burnt(c, 600, 134, 'gate · A', 10 * ls, 'right');
+  burnt(c, 296, 322, 'glass 2/2', 10 * ls);
 
   const labels = [];
   recs.forEach((rec, i) => {
@@ -787,9 +807,10 @@ export function drawBoard(canvas, dpr) {
     marble(c, x, y, marbleStyle(i < takeNow ? i : null), i * 1.7 + t * 0.03, { ghost: i < takeNow });
     labels.push([x, y, i]);
   });
+  const off = [[60, -24], [16, -12], [14, -16], [16, 4]];
   for (const [x, y, i] of labels) {
-    if (i < takeNow) pencilNote(c, x + 14, y - 10, `ghost ${i + 1}`, TAKES[i].pencil);
-    else pencilNote(c, x + 14, y + 4, 'you', '#2d2a28');
+    const [dx, dy] = off[i];
+    pencilNote(c, x + dx, y + dy, i < takeNow ? `ghost ${i + 1}` : 'you', i < takeNow ? TAKES[i].pencil : '#2d2a28', 'left', 13 * ls);
   }
 
   lamp(c);

@@ -8,7 +8,7 @@ export const TAKES = [
   { card: '#f1a71f', light: '#ffcf6a', dark: '#c27f05', ink: '#7e5200' },
   { card: '#34985a', light: '#6cc58a', dark: '#22703f', ink: '#174f2b' },
 ];
-const KRAFT = { card: '#a0714a', light: '#c3946a', dark: '#72492b', edge: '#5a3820' };
+const KRAFT = { card: '#9a6a43', light: '#d2a57a', dark: '#6a4226', edge: '#5a3820' };
 const CHIP = { card: '#bdb4a3', light: '#d9d1c1', dark: '#8d8474', edge: '#6b6354' };
 const MANILA = { card: '#ecd9a6', light: '#f7ebc8', dark: '#c9b27a', edge: '#9d8650' };
 const INK = '#2a2622';
@@ -163,8 +163,8 @@ function foldedDetail(c, [ax, ay, bx, by], w, mat) {
   c.fill();
   c.restore();
   grainOver(c, () => stripPath(c, ax, ay, bx, by, w));
-  c.strokeStyle = 'rgba(40,22,10,0.35)';
-  c.lineWidth = 0.6;
+  c.strokeStyle = 'rgba(40,22,10,0.45)';
+  c.lineWidth = 0.7;
   c.beginPath();
   c.moveTo(ax, ay);
   c.lineTo(bx, by);
@@ -230,14 +230,6 @@ export function drawPlank(c, K, p) {
   c.fillRect(-W, -H, W * 3, H * 3);
   c.restore();
   grainOver(c, () => stripPath(c, s.ax, s.ay, s.bx, s.by, w, 2.5));
-  c.strokeStyle = 'rgba(255,255,255,0.35)';
-  c.lineWidth = 0.8;
-  c.setLineDash([2.5, 2.5]);
-  c.beginPath();
-  c.moveTo(s.ax + nx * side * 3.2, s.ay + ny * side * 3.2);
-  c.lineTo(s.bx + nx * side * 3.2, s.by + ny * side * 3.2);
-  c.stroke();
-  c.setLineDash([]);
   for (let k = 0; k <= p.take; k++) punch(c, s.bx - ux * (8 + k * 6.5), s.by - uy * (8 + k * 6.5), 1.7);
   splitPin(c, K, p.x, p.y);
 }
@@ -458,16 +450,21 @@ function drawGate(c, K, gt, open) {
   c.stroke();
   c.setLineDash([]);
   const L = Math.hypot(bx - ax, by - ay);
-  const swung = [ax, ay, ax - L * 0.72, ay + L * 0.18];
-  c.strokeStyle = 'rgba(80,60,40,0.28)';
+  const lift = -0.42;
+  const swung = [ax, ay, ax + Math.cos(lift) * L, ay + Math.sin(lift) * L];
+  c.strokeStyle = 'rgba(80,60,40,0.35)';
   c.beginPath();
-  c.arc(ax, ay, L * 0.9, Math.PI / 2, Math.PI * 0.92);
+  c.arc(ax, ay, L * 0.82, lift + 0.12, Math.PI / 2 - 0.12);
   c.setLineDash([1.5, 3]);
   c.stroke();
   c.setLineDash([]);
-  foldedStrip(c, K, swung, 9, MANILA, 2.5);
-  foldedDetail(c, swung, 9, MANILA);
-  splitPin(c, K, ax, ay, 3.4);
+  foldedStrip(c, K, swung, 10, MANILA, 3);
+  foldedDetail(c, swung, 10, MANILA);
+  c.strokeStyle = MANILA.edge;
+  c.lineWidth = 0.9;
+  stripPath(c, ...swung, 10);
+  c.stroke();
+  splitPin(c, K, ax, ay, 3.6);
 }
 
 function drawGlass(c, K, ta, broken, touches) {
@@ -518,7 +515,7 @@ function drawGlass(c, K, ta, broken, touches) {
   c.lineTo(bx, by);
   c.stroke();
   c.setLineDash([]);
-  typedTag(c, K, ax + ux * L * 0.5 - nx * 18 - 30, ay + uy * L * 0.5 - ny * 18, `GLASS ${touches}/${ta.need} \u2014 BROKEN`, Math.atan2(uy, ux) * 0.9);
+  typedTag(c, K, ax + ux * L * 0.34 - nx * 16, ay + uy * L * 0.34 - ny * 16, `GLASS ${touches}/${ta.need} \u2715`, Math.atan2(uy, ux));
 }
 
 function drawSpout(c, K, s) {
@@ -659,7 +656,7 @@ function drawPencilTrail(c, rec, upto) {
   c.save();
   c.lineCap = 'round';
   for (const pass of [0, 1]) {
-    c.strokeStyle = pass ? 'rgba(50,48,52,0.5)' : 'rgba(70,68,74,0.22)';
+    c.strokeStyle = pass ? 'rgba(45,43,48,0.7)' : 'rgba(70,68,74,0.25)';
     c.lineWidth = pass ? 1.3 : 2.6;
     c.setLineDash(pass ? [6, 4] : [6.5, 3.5]);
     for (const run of pathPoints(rec, upto)) {
@@ -738,31 +735,69 @@ function drawLive(c, K, x, y) {
 
 function lighting(c) {
   const g = c.createRadialGradient(170, 60, 20, 260, 160, 760);
-  g.addColorStop(0, 'rgba(255,250,235,0.35)');
+  g.addColorStop(0, 'rgba(255,252,240,0.4)');
   g.addColorStop(0.5, 'rgba(255,250,235,0)');
-  g.addColorStop(1, 'rgba(90,60,30,0.22)');
+  g.addColorStop(1, 'rgba(90,60,30,0.13)');
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
+}
+
+function hills(c, base, amp, seed, fill, K, depth) {
+  const r = rng(seed);
+  const waves = [0.6 + r(), 1.4 + r() * 1.5, 3 + r() * 2].map((f) => [f, r() * 6.28]);
+  lifted(c, K, depth, () => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.moveTo(-10, H + 10);
+    for (let x = -10; x <= W + 10; x += 8) {
+      const y = base - amp * waves.reduce((a, [f, ph], i) => a + Math.sin((x / W) * f * 6.28 + ph) / (i + 1), 0);
+      c.lineTo(x, y);
+    }
+    c.lineTo(W + 10, H + 10);
+    c.closePath();
+    c.fill();
+  });
+}
+
+function cloud(c, K, x, y, s) {
+  lifted(c, K, 0.8, () => {
+    c.fillStyle = '#fbf6ea';
+    c.beginPath();
+    c.arc(x, y, 14 * s, Math.PI, 0);
+    c.arc(x + 20 * s, y - 6 * s, 18 * s, Math.PI, 0);
+    c.arc(x + 44 * s, y, 13 * s, Math.PI, 0);
+    c.closePath();
+    c.fill();
+  });
+}
+
+/** The diorama's back layers: a paper sun, clouds and two rows of hills, kept pale so the machine reads first. */
+function backdrop(c, K) {
+  lifted(c, K, 0.8, () => {
+    c.fillStyle = '#f6e3b4';
+    c.beginPath();
+    c.arc(118, 112, 46, 0, Math.PI * 2);
+    c.fill();
+  });
+  c.strokeStyle = 'rgba(200,160,90,0.35)';
+  c.lineWidth = 1;
+  c.setLineDash([3, 4]);
+  c.beginPath();
+  c.arc(118, 112, 38, 0, Math.PI * 2);
+  c.stroke();
+  c.setLineDash([]);
+  cloud(c, K, 560, 70, 1.1);
+  cloud(c, K, 170, 190, 0.8);
+  cloud(c, K, 660, 440, 0.7);
+  hills(c, 520, 22, 21, '#ebdfc4', K, 0.8);
+  hills(c, 565, 16, 34, '#e3d3b2', K, 1.2);
 }
 
 export function drawBoard(c, K, sc) {
   const { level: lv, recs, last, t, parts } = sc;
   const live = recs.length - 1;
   c.drawImage(paperTexture(), 0, 0, W, H);
-  c.strokeStyle = 'rgba(80,110,160,0.08)';
-  c.lineWidth = 0.6;
-  for (let x = 40; x < W; x += 40) {
-    c.beginPath();
-    c.moveTo(x, 0);
-    c.lineTo(x, H);
-    c.stroke();
-  }
-  for (let y = 40; y < H; y += 40) {
-    c.beginPath();
-    c.moveTo(0, y);
-    c.lineTo(W, y);
-    c.stroke();
-  }
+  backdrop(c, K);
   const down = last.platesDown[t] || '';
   drawGoal(c, K, lv.goal);
   for (const p of lv.plates || []) drawPlate(c, K, p, down.includes(p.id));
@@ -774,17 +809,17 @@ export function drawBoard(c, K, sc) {
   lifted(c, K, 2, () => {
     c.fillStyle = KRAFT.card;
     for (const w of walls) {
-      stripPath(c, ...w, 9);
+      stripPath(c, ...w, 10);
       c.fill();
     }
   });
-  for (const w of walls) foldedDetail(c, w, 9, KRAFT);
+  for (const w of walls) foldedDetail(c, w, 10, KRAFT);
   (lv.gates || []).forEach((gt, i) => drawGate(c, K, gt, last.gateOpen[t] & (1 << i)));
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, K, p, last.seesaws.find((s) => s.id === `L${i}`).angles[t]));
   drawSpout(c, K, lv.spout);
   for (const p of parts) if (p.type === 'plank' || p.type === 'long') drawPlank(c, K, p);
   for (const p of lv.plates || []) sticker(c, K, p.x + p.w / 2 + 30, p.y - 14, p.id, { rot: -0.15 });
-  for (const gt of lv.gates || []) for (const id of gt.opensWhen) sticker(c, K, gt.wall[0] + 14, gt.wall[1] - 4, id, { r: 7.5, rot: 0.2 });
+  for (const gt of lv.gates || []) for (const id of gt.opensWhen) sticker(c, K, gt.wall[0] - 13, gt.wall[1] - 2, id, { r: 7.5, rot: 0.2 });
   for (let i = 0; i < live; i++) {
     const k = Math.min(t, recs[i].ticks - 1) * 2;
     drawGhost(c, K, recs[i].frames[k], recs[i].frames[k + 1], i);

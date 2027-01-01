@@ -121,6 +121,29 @@ function plankIcon(L, w, h) {
   stroke(L, [[6, y + 3], [w - 8, y - 3]], { color: '#fff', width: 1.6, strands: 1, alpha: 0.35, amp: 0.4, seed: 92 });
 }
 
+function key(L, w) {
+  write(L, 'key', 4, 20, { size: 20, weight: '700' });
+  stroke(L, [[4, 26], [44, 25]], { width: 1.4, strands: 2, alpha: 0.7, seed: 12 });
+  const rows = [
+    ['ghost 1 sits on plate A', 0],
+    ['ghost 2 taps the glass', 1],
+    ['ghost 3 slams the seesaw', 2],
+    ['you: ride it into the goal', 3],
+  ];
+  rows.forEach(([text, i], n) => {
+    const y = 46 + n * 21;
+    const x = 16;
+    if (i < 3) {
+      hatch(L, (c) => { c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); }, [x - 8, y - 8, 16, 16], { color: CHALK.takes[i], gap: 2.6, alpha: 0.5, seed: 80 + i });
+      dashedCircle(L, x, y, 8, { color: CHALK.takes[i], width: 1.8, dashes: 7, fill: 0.6, seed: 90 + i });
+    } else {
+      hatch(L, (c) => { c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); }, [x - 8, y - 8, 16, 16], { gap: 2, alpha: 0.7, seed: 85 });
+      circle(L, x, y, 8, { width: 2.2, strands: 2, seed: 86 });
+    }
+    write(L, text, 34, y + 5, { size: 16, color: i < 3 ? CHALK.takes[i] : CHALK.white });
+  });
+}
+
 function layout() {
   textures();
   document.getElementById('title').textContent = level.name;
@@ -143,6 +166,7 @@ function layout() {
   chalkCanvas(document.getElementById('dots'), dots);
   chalkCanvas(document.getElementById('looper'), looper);
   chalkCanvas(document.getElementById('plank-ico'), plankIcon);
+  if (!phone) chalkCanvas(document.getElementById('key'), key);
   document.body.dataset.ready = '1';
 }
 
