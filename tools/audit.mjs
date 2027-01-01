@@ -54,6 +54,31 @@ const STEPS = {
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
   ],
+  'through-the-floor': [
+    { label: 'take 1 -> plate A', prior: [], type: 'plank', goal: 'A' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
+  trapdoor: [
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+  ],
+  chord: [
+    { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
+    { label: 'take 2 -> plate B', prior: 'golden:1', type: 'long', goal: 'B' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'long', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'long', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
+    { label: 'cheese: take 2 -> B', prior: [[]], type: 'long', goal: 'B' },
+  ],
+  'echo-of-an-echo': [
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: shortcut first', prior: [[{ type: 'plank', x: 440, y: 80, angle: 150 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 3, 1 part', prior: [[], []], type: 'plank', goal: 'success' },
+  ],
   relay: [
     { label: 'take 2 -> plate A', prior: [[]], type: 'plank', goal: 'A' },
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
