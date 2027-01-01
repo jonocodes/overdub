@@ -1393,6 +1393,22 @@ await test('picker cards badge the pieces and parts a board is the first to use'
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('tape echo: the live take is dry and older ghosts sit further back', async (open) => {
+  const { page, errors } = await open(board('relay'));
+  const sends = await page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const sol = g.state.level.solution;
+    sol.slice(0, -1).forEach((t) => { g.place(t); g.run(); g.finish(); g.keep(); });
+    g.place(sol.at(-1));
+    g.run();
+    await new Promise((r) => setTimeout(r, 400));
+    return g.audio.buses.slice(0, sol.length).map((b) => +b.echo.send.gain.value.toFixed(3));
+  });
+  expect(sends.length === 3 && sends[2] === 0 && sends[1] > 0 && sends[0] > sends[1], JSON.stringify(sends));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

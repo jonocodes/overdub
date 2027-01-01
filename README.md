@@ -90,6 +90,8 @@ Collisions play notes from a per-board scale, pitched by x and panned left to ri
 
 Under each run an ambient bed drones on the board's root and fifth. Each ghost that arms adds a scale tone and opens the filter, so a 3-take run swells as the layers join; it rings out after a solve.
 
+Like overdubs on tape, older takes sit further back in the mix. The take you're playing is dry. Each ghost's voice is sent through a tape echo (a delay with filtered feedback and a slow wobble) that gets wetter, darker and longer the older the take is (`src/mix.js`). A muted ghost's echo tail rings out after its cut.
+
 ## Layout
 
 | Path | What it is |

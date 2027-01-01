@@ -4,6 +4,7 @@ import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, valid
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
+import { echoSend } from './mix.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -2355,10 +2356,41 @@ const audio = {
   bus(voice) {
     this.buses ||= [];
     if (!this.buses[voice]) {
-      this.buses[voice] = this.ctx.createGain();
-      this.buses[voice].connect(this.out);
+      const c = this.ctx;
+      const bus = c.createGain();
+      bus.connect(this.out);
+      const send = c.createGain();
+      send.gain.value = 0;
+      const delay = c.createDelay(1);
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      const fb = c.createGain();
+      fb.gain.value = 0;
+      bus.connect(send).connect(delay).connect(lp).connect(this.out);
+      lp.connect(fb).connect(delay);
+      const wow = c.createOscillator();
+      const depth = c.createGain();
+      wow.frequency.value = 0.3;
+      depth.gain.value = 0.0015;
+      wow.connect(depth).connect(delay.delayTime);
+      wow.start();
+      bus.echo = { send, delay, lp, fb };
+      this.buses[voice] = bus;
     }
     return this.buses[voice];
+  },
+  /** Sets each take's tape-echo send for a run: older ghosts sit further back, the live take is dry. */
+  mixFor(live) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (let v = 0; v <= live; v++) {
+      const { send, delay, lp, fb } = this.bus(v).echo;
+      const e = echoSend(live - v);
+      send.gain.setTargetAtTime(e.wet, now, 0.05);
+      delay.delayTime.setTargetAtTime(e.time, now, 0.05);
+      lp.frequency.setTargetAtTime(e.lp, now, 0.05);
+      fb.gain.setTargetAtTime(e.feedback, now, 0.05);
+    }
   },
   /** Cuts a voice mid-note with a soft thump and a falling blip, then lets it back in for later runs. */
   cut(x, voice) {
@@ -2482,7 +2514,10 @@ function playEvents(t) {
       kick(6, '#7dff9a', 0.6);
     }
   };
-  if (t === 0 && !state.encore) audio.bedStart();
+  if (t === 0 && !state.encore) {
+    audio.bedStart();
+    audio.mixFor(takeIndex());
+  }
   for (const ev of state.rec.events) if (ev.t === t) emit(ev, 1);
   state.committed.forEach((take, i) => {
     const armedAt = state.rec.armedAt[i];
