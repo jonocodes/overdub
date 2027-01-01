@@ -264,6 +264,11 @@ function echoVel(rec, t) {
   return [dx / DT, dy / DT];
 }
 
+/** The board's walls as they stand in `take`: scaffolding exists only in the first. */
+export function wallsFor(level, take) {
+  return take === 0 ? level.walls.concat(level.scaffold || []) : level.walls;
+}
+
 /**
  * Simulates one take. `parts` are all parts on the board (every take so far),
  * each tagged with the `take` it was added in (untagged means this take);
@@ -271,7 +276,7 @@ function echoVel(rec, t) {
  */
 export function runTake(level, parts, echoes = []) {
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
-  const statics = level.walls.map(wallSegment).concat((level.belts || []).map(beltSegment), parts.filter((p) => !isSeesaw(p)).map(partSegment));
+  const statics = wallsFor(level, echoes.length).map(wallSegment).concat((level.belts || []).map(beltSegment), parts.filter((p) => !isSeesaw(p)).map(partSegment));
   const seesaws = (level.seesaws || [])
     .map((p, i) => makeSeesaw(p, -1, `L${i}`))
     .concat(parts.filter(isSeesaw).map((p, i) => makeSeesaw(p, p.take ?? echoes.length, p.id ?? `P${i}`)));
@@ -513,7 +518,7 @@ export function placementProblem(level, part, others = []) {
     }
   }
   if (segDistance(level.spout.x, level.spout.y, s) < R + s.h + 2) return 'too close to the spout';
-  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)), (level.belts || []).map(beltSegment));
+  const fixed = level.walls.concat(level.scaffold || []).map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)), (level.belts || []).map(beltSegment));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));

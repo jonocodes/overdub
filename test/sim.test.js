@@ -25,11 +25,12 @@ for (const level of LEVELS) {
   });
 }
 
-test('take invariance: a take with no new parts replays the previous take exactly', () => {
+test('take invariance: a take with no new parts replays the previous take exactly (from take 2 on scaffold boards)', () => {
   for (const level of LEVELS) {
-    const first = runTake(level, level.solution[0], []);
-    const second = runTake(level, level.solution[0], [first]);
-    assert.equal(second.armedAt[0], -1, `${level.id}: echo should never arm`);
+    const before = level.scaffold ? [runTake(level, level.solution[0], [])] : [];
+    const first = runTake(level, level.solution[0], before);
+    const second = runTake(level, level.solution[0], [...before, first]);
+    assert.equal(second.armedAt[before.length], -1, `${level.id}: echo should never arm`);
     assert.deepEqual(second.frames.slice(0, first.frames.length), first.frames, level.id);
   }
 });
@@ -57,6 +58,14 @@ test('a seesaw may not be placed where it would swing into a wall', () => {
 test('parts may not cover the spout', () => {
   const level = LEVELS.find((l) => l.id === 'playground');
   assert.equal(validPlacement(level, { type: 'seesaw', x: 423, y: 70, angle: 270 }), false);
+});
+
+test('scaffolding is solid in take 1 only, and ghost 1 still rolls across it', () => {
+  const level = LEVELS.find((l) => l.id === 'vanishing-bridge');
+  const [take1, take2] = runAll(level, [[], []]);
+  assert.equal(take1.platesDown[take1.ticks - 1], 'A');
+  assert.ok(take2.frames[2 * 150 + 1] > take1.frames[2 * 150 + 1] + 40, 'the live marble falls through the missing bridge');
+  assert.equal(take2.platesDown[take2.ticks - 1], 'A', 'ghost 1 still ends on plate A');
 });
 
 test('a ghost resting on a pivot cannot jam the seesaw or produce NaN', () => {

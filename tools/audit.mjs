@@ -43,6 +43,10 @@ const STEPS = {
     { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
   ],
+  'vanishing-bridge': [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
   relay: [
     { label: 'take 2 -> plate A', prior: [[]], type: 'plank', goal: 'A' },
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },

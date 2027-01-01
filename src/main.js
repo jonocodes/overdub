@@ -841,6 +841,8 @@ function drawBase(c, t, thumb = false) {
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
   for (const w of lv.walls) line(c, w[0] + 3, w[1] + 5, w[2] + 3, w[3] + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
   for (const w of lv.walls) beam(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2) + 2, '#9aa5d6', { shadow: false, shine: 0.55 });
+  const take = thumb ? 0 : takeIndex();
+  drawPhased(c, lv.scaffold, take === 0, TAKE_COLORS[0], 'take 1 only', thumb);
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
@@ -849,6 +851,39 @@ function drawBase(c, t, thumb = false) {
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
+}
+
+/** Walls that exist only in some takes: solid when present, a faint dashed outline otherwise. */
+function drawPhased(c, walls = [], present, color, text, thumb) {
+  for (const [ax, ay, bx, by] of walls) {
+    if (present) {
+      line(c, ax + 3, ay + 5, bx + 3, by + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
+      beam(c, ax, ay, bx, by, WALL_H * (thumb ? 5 : 2) + 2, color, { shadow: false, shine: 0.5 });
+      if (!thumb) {
+        c.save();
+        c.setLineDash([6, 8]);
+        c.lineDashOffset = -performance.now() / 80;
+        line(c, ax, ay, bx, by, 2, '#ffffffaa');
+        c.restore();
+      }
+    } else {
+      c.setLineDash([3, 7]);
+      line(c, ax, ay, bx, by, 2, `${color}77`);
+      c.setLineDash([]);
+    }
+    if (thumb) continue;
+    const len = Math.hypot(bx - ax, by - ay);
+    c.save();
+    c.translate((ax + bx) / 2, (ay + by) / 2);
+    let a = Math.atan2(by - ay, bx - ax);
+    if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI;
+    c.rotate(a);
+    c.fillStyle = present ? color : `${color}88`;
+    c.font = '600 10px system-ui';
+    c.textAlign = 'center';
+    if (len > 80) c.fillText(present ? text.toUpperCase() : `${text} (not now)`, 0, -10);
+    c.restore();
+  }
 }
 
 const PORTAL_COLORS = ['#b48cff', '#5ef2c8'];

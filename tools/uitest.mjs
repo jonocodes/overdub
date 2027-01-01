@@ -1,6 +1,7 @@
 // Browser regression tests for the UI (main.js): each case gets a fresh profile.
 // Usage: node tools/uitest.mjs [url] [name-prefix]
 import { execSync } from 'node:child_process';
+import { LEVELS } from '../src/levels.js';
 
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
@@ -21,6 +22,7 @@ async function open(path, init) {
   return { page, errors, ctx };
 }
 
+const board = (id) => `?level=${LEVELS.findIndex((l) => l.id === id) + 1}`;
 const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
 
 function expect(cond, msg) {
@@ -59,7 +61,7 @@ async function playGolden(page, { keepLast = false } = {}) {
 }
 
 await test('watching a solution does not count as solving', async (open) => {
-  const { page, errors } = await open('?level=1');
+  const { page, errors } = await open(board('first-take'));
   await page.click('#watch');
   await page.waitForFunction(() => !window.game.state.demo, null, { timeout: 30000 });
   await page.keyboard.press('p');
@@ -70,7 +72,7 @@ await test('watching a solution does not count as solving', async (open) => {
 });
 
 await test('leaving during the encore keeps the solve', async (open) => {
-  const { page, errors } = await open('?level=4');
+  const { page, errors } = await open(board('catapult'));
   await playGolden(page);
   await page.waitForFunction(() => window.game.state.encore, null, { timeout: 30000 });
   await page.click('#next-btn');
@@ -116,7 +118,7 @@ for (const [key, value] of [['overdub.best', 'null'], ['overdub.solved', '{"a":1
 }
 
 await test('Enter on a focused header button acts once', async (open) => {
-  const { page, errors } = await open('?level=1');
+  const { page, errors } = await open(board('first-take'));
   await page.click('#next-btn');
   await page.keyboard.press('Enter');
   expect((await page.evaluate(() => game.state.levelIndex)) === 1, 'skipped two boards');
@@ -124,7 +126,7 @@ await test('Enter on a focused header button acts once', async (open) => {
 });
 
 await test('typing in the share box does not trigger shortcuts', async (open) => {
-  const { page } = await open('?level=3');
+  const { page } = await open(board('hold-the-door'));
   await playGolden(page);
   await page.evaluate(() => game.finish());
   await page.click('#share');
@@ -135,7 +137,7 @@ await test('typing in the share box does not trigger shortcuts', async (open) =>
 });
 
 await test('Esc closes the picker during an encore', async (open) => {
-  const { page } = await open('?level=4');
+  const { page } = await open(board('catapult'));
   await playGolden(page);
   await page.waitForFunction(() => window.game.state.encore, null, { timeout: 30000 });
   await page.evaluate(() => game.openSelect());
@@ -144,7 +146,7 @@ await test('Esc closes the picker during an encore', async (open) => {
 });
 
 await test('R rotates the selected part', async (open) => {
-  const { page } = await open('?level=1');
+  const { page } = await open(board('first-take'));
   await page.evaluate(() => game.place([{ type: 'plank', x: 400, y: 300, angle: 0 }]));
   await page.evaluate(() => (game.state.selected = game.state.current[0]));
   await page.keyboard.press('r');
@@ -156,27 +158,27 @@ const cardText = (page) => page.evaluate(() => document.getElementById('card-tex
 const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
 
 await test('a miss with no parts says to place one', async (open) => {
-  const { page } = await open('?level=1');
+  const { page } = await open(board('first-take'));
   await page.evaluate(() => { game.run(); game.finish(); });
   expect((await cardText(page)).includes('Drag a part'), await cardText(page));
   expect((await status(page)) === 'Missed.', await status(page));
 });
 
 await test('a miss at a shut gate names the plate', async (open) => {
-  const { page } = await open('?level=3');
+  const { page } = await open(board('hold-the-door'));
   await page.evaluate(() => { game.run(); game.finish(); game.keep(); game.place(game.state.level.solution[1]); game.run(); game.finish(); });
   const text = await cardText(page);
   expect(text.includes('nothing was holding plate A'), text);
 });
 
 await test('keeping a take that missed plate A warns', async (open) => {
-  const { page } = await open('?level=3');
+  const { page } = await open(board('hold-the-door'));
   await page.evaluate(() => { game.run(); game.finish(); });
   expect((await cardText(page)).includes("didn't end on plate A"), await cardText(page));
 });
 
 await test('an invalid drop says why', async (open) => {
-  const { page } = await open('?level=1');
+  const { page } = await open(board('first-take'));
   const box = await page.locator('#board').boundingBox();
   const spout = await page.evaluate(() => game.state.level.spout);
   await page.locator('#tray button').first().click();
@@ -187,14 +189,14 @@ await test('an invalid drop says why', async (open) => {
 });
 
 await test('HOW IT WORKS starts open for newcomers and closed once Hold the Door is solved', async (open) => {
-  const fresh = await open('?level=1');
+  const fresh = await open(board('first-take'));
   expect(await fresh.page.evaluate(() => document.getElementById('how').open), 'closed for a newcomer');
-  const vet = await open('?level=1', `localStorage.setItem('overdub.solved', '["hold-the-door"]')`);
+  const vet = await open(board('first-take'), `localStorage.setItem('overdub.solved', '["hold-the-door"]')`);
   expect(!(await vet.page.evaluate(() => document.getElementById('how').open)), 'open for a veteran');
 });
 
 await test('each take plays in its own voice, and ghosts are heard', async (open) => {
-  const { page, errors } = await open('?level=11');
+  const { page, errors } = await open(board('relay'));
   const voices = await page.evaluate(async () => {
     const g = window.game;
     g.audio.unlock();
