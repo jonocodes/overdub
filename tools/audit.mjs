@@ -7,6 +7,10 @@ import { sweep } from './solve.mjs';
 
 const STEPS = {
   'first-take': [{ label: 'take 1 (plank)', prior: [], type: 'plank', goal: 'success' }],
+  boing: [
+    { label: 'take 1 (trampoline)', prior: [], type: 'trampoline', goal: 'success' },
+    { label: 'cheese: plank only', prior: [], type: 'plank', goal: 'success' },
+  ],
   'hold-the-door': [
     { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
