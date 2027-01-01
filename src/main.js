@@ -178,7 +178,7 @@ function machineStory() {
       let from = 0;
       let bestFrom = 0;
       for (let t = 0; t < end; t++) {
-        const [x, y] = recPos(take.rec, t);
+        const [x, y] = ghostAt(i, t);
         if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
           if (!run) from = t;
           if (++run > best) [best, bestFrom] = [run, from];
@@ -194,6 +194,7 @@ function machineStory() {
     first('echo-hit', 'knocked you');
     first('tally-touch', 'touched the glass');
     first('mute', 'was muted');
+    first('freeze', 'froze in mid-air');
     facts.sort((a, b) => a[0] - b[0]);
     return facts.length ? `<li style="--c:${TAKE_COLORS[i]}"><b>ghost ${i + 1}</b> ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
   });
@@ -289,7 +290,7 @@ function missReason() {
   if (y > H || x < 0 || x > W) return 'The marble left the board.';
   const inTheWay = (k) => {
     if (!state.committed[k] || rec.mutedAt[k] >= 0) return false;
-    const [gx, gy] = recPos(state.committed[k].rec, rec.ticks);
+    const [gx, gy] = ghostAt(k, rec.ticks);
     return Math.hypot(gx - x, gy - y) < 3 * R;
   };
   const blocker = (lv.mutes || []).find((m) => inTheWay(m.take));
@@ -1175,6 +1176,7 @@ function drawBase(c, t, thumb = false) {
     c.fillText(p.id, p.x + p.w / 2 - 4, p.y - 4);
   }
   for (const m of lv.mutes || []) drawMute(c, m, t, thumb);
+  for (const m of lv.holds || []) drawHold(c, m, t, thumb);
   (lv.gates || []).forEach((gt, i) => {
     const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
     const [ax, ay, bx, by] = gt.wall;
@@ -1320,6 +1322,21 @@ function mutedAt(k) {
   return state.rec?.mutedAt?.[k] ?? -1;
 }
 
+/** The tick ghost `k` froze on a hold pad in the run on screen, or -1. */
+function frozenAt(k) {
+  return state.rec?.frozenAt?.[k] ?? -1;
+}
+
+/** The tick of ghost `i`'s recording it shows at run tick `t`: it stops there once frozen. */
+function ghostTick(i, t) {
+  const f = frozenAt(i);
+  return f >= 0 && t > f ? f : t;
+}
+
+function ghostAt(i, t) {
+  return recPos(state.committed[i].rec, ghostTick(i, t));
+}
+
 function drawMute(c, m, t, thumb) {
   const col = TAKE_COLORS[m.take % TAKE_COLORS.length];
   const at = t == null ? -1 : mutedAt(m.take);
@@ -1370,6 +1387,78 @@ function drawMute(c, m, t, thumb) {
   c.textAlign = 'center';
   c.fillText(`MUTE ${m.take + 1}`, m.x + m.w / 2, m.y + 42);
   c.textAlign = 'left';
+}
+
+const FROST = '#d8f6ff';
+
+/** A hold pad: like a mute pad, with a pause glyph, and it frosts over once it has frozen its ghost. */
+function drawHold(c, m, t, thumb) {
+  const col = TAKE_COLORS[m.take % TAKE_COLORS.length];
+  const at = t == null ? -1 : frozenAt(m.take);
+  const done = at >= 0 && t >= at;
+  const flash = done ? Math.max(0, 1 - (t - at) / 40) : 0;
+  c.save();
+  c.fillStyle = done ? '#0b1626e0' : '#04050dd0';
+  c.beginPath();
+  c.roundRect(m.x, m.y, m.w, m.h, 6);
+  c.fill();
+  if (flash) {
+    c.fillStyle = FROST;
+    c.globalAlpha = flash * 0.45;
+    c.fill();
+    c.globalAlpha = 1;
+  }
+  c.strokeStyle = done ? FROST : `${col}99`;
+  c.lineWidth = thumb ? 4 : 1.5;
+  c.setLineDash(done || thumb ? [] : [5, 4]);
+  c.stroke();
+  c.setLineDash([]);
+  const s = thumb ? Math.min(m.w, m.h) / 44 : Math.min(1.2, Math.min(m.w, m.h) / 40);
+  c.translate(m.x + m.w / 2, thumb ? m.y + m.h / 2 : m.y + 16 * s);
+  c.scale(s, s);
+  c.fillStyle = col;
+  c.beginPath();
+  c.roundRect(-9, -10, 6, 20, 1.5);
+  c.roundRect(3, -10, 6, 20, 1.5);
+  c.fill();
+  c.restore();
+  if (thumb) return;
+  c.fillStyle = col;
+  c.font = '700 11px system-ui';
+  c.textAlign = 'center';
+  c.fillText(`HOLD ${m.take + 1}`, m.x + m.w / 2, m.y + 42);
+  c.textAlign = 'left';
+}
+
+/** A frozen ghost wears a ring of frost: six ice spikes that grow in as it freezes. */
+function drawFrost(c, x, y, since) {
+  const grow = Math.min(1, since / 18);
+  c.save();
+  c.strokeStyle = FROST;
+  c.lineCap = 'round';
+  c.globalAlpha = 0.85;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(x, y, R + 3, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 1.2;
+  c.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 + Math.PI / 6;
+    const r0 = R + 3;
+    const r1 = r0 + 5 * grow;
+    const [ux, uy] = [Math.cos(a), Math.sin(a)];
+    c.moveTo(x + ux * r0, y + uy * r0);
+    c.lineTo(x + ux * r1, y + uy * r1);
+    const mx = x + ux * (r0 + 3 * grow);
+    const my = y + uy * (r0 + 3 * grow);
+    c.moveTo(mx, my);
+    c.lineTo(mx + (ux * 1.5 - uy * 2) * grow, my + (uy * 1.5 + ux * 2) * grow);
+    c.moveTo(mx, my);
+    c.lineTo(mx + (ux * 1.5 + uy * 2) * grow, my + (uy * 1.5 - ux * 2) * grow);
+  }
+  c.stroke();
+  c.restore();
 }
 
 const AIR = '#8ff0ff';
@@ -1880,7 +1969,7 @@ function reserveLabels(lv) {
   placedLabels.length = 0;
   const add = (x, y, w) => placedLabels.push({ x, y, w });
   for (const p of lv.plates || []) add(p.x + p.w / 2 - 6, p.y - 4, 14);
-  for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
+  for (const m of [...(lv.mutes || []), ...(lv.holds || [])]) add(m.x + m.w / 2 - 24, m.y + 42, 48);
   for (const gt of lv.gates || []) {
     const { x, y, align } = gateLabelAt(lv, gt.wall);
     const w = gateLabel(gt).length * 5.5;
@@ -1968,16 +2057,21 @@ function drawScene() {
   state.committed.forEach((take, i) => {
     const mt = mutedAt(i);
     const muted = mt >= 0 && t >= mt;
-    drawTrail(ctx, take.rec, muted ? mt : t, TAKE_COLORS[i], 0.35);
-    const [x, y] = recPos(take.rec, t);
+    const gt = ghostTick(i, t);
+    const ft = frozenAt(i);
+    const frozen = ft >= 0 && t >= ft;
+    drawTrail(ctx, take.rec, muted ? mt : gt, TAKE_COLORS[i], 0.35);
+    const [x, y] = recPos(take.rec, gt);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
     if (muted) {
-      drawMutedGhost(ctx, x, y, i, t - mt, spinAt(take.rec, t));
+      drawMutedGhost(ctx, x, y, i, t - mt, spinAt(take.rec, gt));
       return;
     }
-    if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
-    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t), i + 1);
-    if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
+    if (armed && !frozen) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
+    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, gt), i + 1);
+    if (frozen) drawFrost(ctx, x, y, t - ft);
+    if (frozen && t - ft < 90) label(ctx, x, y, `ghost ${i + 1} held`, FROST);
+    else if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
   });
   drawTrail(ctx, rec, t, LIVE, 0.35);
   drawComet(ctx, rec, t);
@@ -1994,6 +2088,7 @@ const TIPS = [
   ['belts', (lv) => [...mid(lv.belts[0].wall), 'A belt carries whatever lands on it along its chevrons. Ghosts ride it too.']],
   ['seesaws', (lv) => [lv.seesaws[0].x, lv.seesaws[0].y, 'Land on one end of a seesaw and the other end flings up. A ghost landing on it slams it just as hard.']],
   ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
+  ['holds', (lv) => [lv.holds[0].x + lv.holds[0].w / 2, lv.holds[0].y, `HOLD ${lv.holds[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.holds[0].take + 1} freezes where it is, a solid ball for the rest of the run.`]],
   ['delay', (lv) => delayTip(lv.gates.find((g) => g.delay)), (lv) => (lv.gates || []).some((g) => g.delay)],
   ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, plateTip(lv, lv.plates[0].id)]],
 ];
@@ -2010,7 +2105,7 @@ function plateTip(lv, id) {
 }
 
 const hasPiece = (lv, [key, , has]) => (has ? has(lv) : lv[key]?.length);
-const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', plates: 'plate + gate' };
+const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', holds: 'hold pad', delay: 'delay gate', plates: 'plate + gate' };
 
 /** The pieces each built-in board is the first to use, for the picker's "new" badges. */
 const NEW_PIECES = LEVELS.map((lv, i) => {
@@ -2186,6 +2281,13 @@ function drawLooper() {
     c.arc(S / 2, S / 2, r, at(from), at(to));
     c.stroke();
     c.shadowBlur = 0;
+    const frost = i < k && rec ? frozenAt(i) : -1;
+    if (frost >= from && frost <= to) {
+      c.fillStyle = FROST;
+      c.beginPath();
+      c.arc(S / 2 + Math.cos(at(frost)) * r, S / 2 + Math.sin(at(frost)) * r, 3.5, 0, Math.PI * 2);
+      c.fill();
+    }
   }
   if (!span) return;
   const a = a0 + Math.PI * 2 * f;
@@ -2474,6 +2576,15 @@ function playEvents(t) {
       sparks(ev.x, ev.y, c, 8, 90);
       const m = (state.level.mutes || []).find((p) => p.take === ev.echo);
       if (m) ring(m.x + m.w / 2, m.y + m.h / 2, c, Math.max(m.w, m.h) / 2 + 10);
+    } else if (ev.kind === 'freeze') {
+      const c = TAKE_COLORS[ev.echo];
+      [12, 19].forEach((s, i) => setTimeout(() => audio.note(ev.x, 500, { bright: true, octave: 1, gain: 0.5, voice: ev.echo }), i * 60));
+      ring(ev.x, ev.y, FROST, 30);
+      sparks(ev.x, ev.y, FROST, 12, 120);
+      sparks(ev.x, ev.y, c, 6, 80);
+      kick(2, FROST, 0.25);
+      const m = (state.level.holds || []).find((p) => p.take === ev.echo);
+      if (m) ring(m.x + m.w / 2, m.y + m.h / 2, FROST, Math.max(m.w, m.h) / 2 + 10);
     } else if (ev.kind === 'goal') {
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;
@@ -2488,6 +2599,7 @@ function playEvents(t) {
     const armedAt = state.rec.armedAt[i];
     if (armedAt < 0 || t < armedAt) return;
     if (mutedAt(i) >= 0 && t > mutedAt(i)) return;
+    if (frozenAt(i) >= 0 && t > frozenAt(i)) return;
     if (t === armedAt) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, TAKE_COLORS[i], 28);
@@ -2500,7 +2612,7 @@ function playEvents(t) {
 // ---------- encore ----------
 
 function decisiveMoment(rec) {
-  return rec.events.find((e) => (e.kind === 'echo-hit' || e.kind === 'ghost-seesaw' || e.kind === 'break' || e.kind === 'mute') && e.t <= rec.successTick);
+  return rec.events.find((e) => (e.kind === 'echo-hit' || e.kind === 'ghost-seesaw' || e.kind === 'break' || e.kind === 'mute' || e.kind === 'freeze') && e.t <= rec.successTick);
 }
 
 function startEncore() {
@@ -2557,7 +2669,7 @@ function drawPoster(c) {
     }
   });
   for (const p of state.current) drawPart(c, p, TAKE_COLORS[takeIndex()], t);
-  const paths = state.committed.map((take, i) => [take.rec, TAKE_COLORS[i], mutedAt(i) >= 0 ? mutedAt(i) : take.rec.ticks]).concat([[rec, LIVE, rec.ticks]]);
+  const paths = state.committed.map((take, i) => [take.rec, TAKE_COLORS[i], mutedAt(i) >= 0 ? mutedAt(i) : frozenAt(i) >= 0 ? frozenAt(i) + 1 : take.rec.ticks]).concat([[rec, LIVE, rec.ticks]]);
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -2570,7 +2682,11 @@ function drawPoster(c) {
   paths.forEach(([r, color, upto], i) => {
     const [x, y] = recPos(r, upto);
     if (i === paths.length - 1) drawMarble(c, x, y, LIVE, 'live');
-    else if (upto < r.ticks) drawMarble(c, x, y, color, 'unarmed');
+    else if (frozenAt(i) >= 0 && mutedAt(i) < 0) {
+      const [fx, fy] = recPos(r, frozenAt(i));
+      drawMarble(c, fx, fy, color, 'armed', 0, i + 1);
+      drawFrost(c, fx, fy, 99);
+    } else if (upto < r.ticks) drawMarble(c, x, y, color, 'unarmed');
     else drawMarble(c, x, y, color, 'armed', 0, i + 1);
   });
   c.fillStyle = '#070914';
@@ -2699,7 +2815,8 @@ function drawLanes() {
     c.fillStyle = `${color}22`;
     c.fillRect(0, y - 0.5, w, 1);
     const from = !plan && k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
-    const until = !plan && k < recs.length - 1 && mutedAt(k) >= 0 ? mutedAt(k) : span;
+    const stop = plan || k === recs.length - 1 ? -1 : [mutedAt(k), frozenAt(k)].filter((v) => v >= 0).sort((a, b) => a - b)[0] ?? -1;
+    const until = stop >= 0 ? stop : span;
     let lastX = -Infinity;
     for (const ev of r.events) {
       if (!LANE_KINDS.has(ev.kind) || ev.t > until) continue;
@@ -2712,6 +2829,15 @@ function drawLanes() {
       takeMark(c, x, y, 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud), k);
     }
     c.globalAlpha = 1;
+    const ft = plan || k === recs.length - 1 ? -1 : frozenAt(k);
+    if (ft >= 0 && ft === stop) {
+      const x = (ft / span) * w;
+      c.strokeStyle = FROST;
+      c.lineWidth = 1.5;
+      c.strokeRect(x - 2.5, y - Math.min(rowH / 2 - 1, 4), 5, Math.min(rowH - 2, 8));
+      c.fillStyle = `${FROST}33`;
+      c.fillRect(x + 3, y - 0.5, w - x - 3, 1);
+    }
   });
 }
 
@@ -2740,6 +2866,7 @@ function buildTimeline() {
     else if (ev.kind === 'ghost-seesaw') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} slams a seesaw`);
     else if (ev.kind === 'break') add(ev.t, GLASS, '', 'glass breaks');
     else if (ev.kind === 'mute') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} muted`);
+    else if (ev.kind === 'freeze') add(ev.t, FROST, '', `ghost ${ev.echo + 1} held`);
     else if (ev.kind === 'star') add(ev.t, GOLD, '', 'star');
     else if (ev.kind === 'goal') add(ev.t, '#7dff9a', '', 'goal');
     else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], '', 'portal');
@@ -2956,7 +3083,8 @@ function playCard(card, level, machine) {
     g.lineCap = 'round';
     recs.forEach((r, k) => {
       const color = k === recs.length - 1 ? LIVE : TAKE_COLORS[k];
-      const at = Math.min(t, r.ticks - 1);
+      const held = recs.at(-1).frozenAt?.[k] ?? -1;
+      const at = Math.min(held >= 0 && k < recs.length - 1 ? Math.min(t, held) : t, r.ticks - 1);
       drawTrail(g, r, at + 1, color, 0.5, false, 5);
       const [x, y] = recPos(r, at);
       g.shadowColor = color;
@@ -3002,7 +3130,8 @@ function machineThumbnail(i, machine) {
     g.lineWidth = 6;
     g.globalAlpha = 0.85;
     g.beginPath();
-    const n = k === recs.length - 1 && r.successTick >= 0 ? r.successTick + 1 : r.ticks;
+    const held = k < recs.length - 1 ? recs.at(-1).frozenAt?.[k] ?? -1 : -1;
+    const n = k === recs.length - 1 && r.successTick >= 0 ? r.successTick + 1 : held >= 0 ? held + 1 : r.ticks;
     for (let t = 0; t < n; t++) {
       const x = r.frames[t * 2];
       const y = r.frames[t * 2 + 1];

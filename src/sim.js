@@ -286,6 +286,7 @@ export function runTake(level, parts, echoes = []) {
   const fans = level.fans || [];
   const portals = level.portals || [];
   const mutes = level.mutes || [];
+  const holds = level.holds || [];
   let portalLock = -1;
 
   const b = { x: level.spout.x, y: level.spout.y, vx: level.spout.vx || 0, vy: level.spout.vy || 0 };
@@ -293,7 +294,11 @@ export function runTake(level, parts, echoes = []) {
   const events = [];
   const armedAt = echoes.map(() => -1);
   const mutedAt = echoes.map(() => -1);
+  const frozenAt = echoes.map(() => -1);
   const heard = (i) => mutedAt[i] < 0;
+  const frozen = (i, t) => frozenAt[i] >= 0 && t > frozenAt[i];
+  const gPos = (i, t) => echoPos(echoes[i], frozen(i, t) ? frozenAt[i] : t);
+  const gVel = (i, t) => (frozen(i, t) ? [0, 0] : echoVel(echoes[i], t));
   const gateOpen = [];
   const fanOn = [];
   const platesDown = [];
@@ -307,7 +312,7 @@ export function runTake(level, parts, echoes = []) {
     for (const p of plates) {
       if (inRect(b.x, b.y, p)) pressed.add(p.id);
       echoes.forEach((e, i) => {
-        if (heard(i) && inRect(...echoPos(e, t), p)) pressed.add(p.id);
+        if (heard(i) && inRect(...gPos(i, t), p)) pressed.add(p.id);
       });
     }
     platesDown.push([...pressed].sort().join(''));
@@ -349,7 +354,7 @@ export function runTake(level, parts, echoes = []) {
       touch('live', b.x, b.y);
       echoes.forEach((e, i) => {
         if (armedAt[i] < 0 || !heard(i)) return;
-        const [ex, ey] = echoPos(e, t);
+        const [ex, ey] = gPos(i, t);
         touch(i, ex, ey);
       });
       if (ta.touched.size >= ta.need) {
@@ -392,8 +397,8 @@ export function runTake(level, parts, echoes = []) {
     }
     echoes.forEach((e, i) => {
       if (armedAt[i] < 0 || !heard(i)) return;
-      const [ex, ey] = echoPos(e, t);
-      const [evx, evy] = echoVel(e, t);
+      const [ex, ey] = gPos(i, t);
+      const [evx, evy] = gVel(i, t);
       const ghost = { x: ex, y: ey };
       for (const s of seesaws) {
         if (s.take > i) continue;
@@ -406,8 +411,8 @@ export function runTake(level, parts, echoes = []) {
     const preY = b.y;
     echoes.forEach((e, i) => {
       if (armedAt[i] < 0 || !heard(i)) return;
-      const [ex, ey] = echoPos(e, t);
-      const [evx, evy] = echoVel(e, t);
+      const [ex, ey] = gPos(i, t);
+      const [evx, evy] = gVel(i, t);
       const h = collideEcho(b, ex, ey, evx, evy);
       if (h > 0) {
         events.push({ t, kind: 'echo-hit', x: b.x, y: b.y, v: h, echo: i });
@@ -427,7 +432,7 @@ export function runTake(level, parts, echoes = []) {
 
     echoes.forEach((e, i) => {
       if (armedAt[i] >= 0) return;
-      const [ex, ey] = echoPos(e, t);
+      const [ex, ey] = gPos(i, t);
       if (hypot(b.x - ex, b.y - ey) > ARM_GAP) armedAt[i] = t;
     });
 
@@ -435,15 +440,24 @@ export function runTake(level, parts, echoes = []) {
     for (const m of mutes) {
       const k = m.take;
       if (k >= echoes.length || !heard(k)) continue;
-      const by = inRect(b.x, b.y, m) ? echoes.length : echoes.findIndex((e, j) => j > k && heard(j) && inRect(...echoPos(e, t), m));
+      const by = inRect(b.x, b.y, m) ? echoes.length : echoes.findIndex((e, j) => j > k && heard(j) && inRect(...gPos(j, t), m));
       if (by < 0) continue;
       mutedAt[k] = t;
-      const [gx, gy] = echoPos(echoes[k], t);
+      const [gx, gy] = gPos(k, t);
       events.push({ t, kind: 'mute', x: gx, y: gy, echo: k, by });
+    }
+    for (const m of holds) {
+      const k = m.take;
+      if (k >= echoes.length || !heard(k) || frozenAt[k] >= 0) continue;
+      const by = inRect(b.x, b.y, m) ? echoes.length : echoes.findIndex((e, j) => j > k && heard(j) && !frozen(j, t) && inRect(...gPos(j, t), m));
+      if (by < 0) continue;
+      frozenAt[k] = t;
+      const [gx, gy] = gPos(k, t);
+      events.push({ t, kind: 'freeze', x: gx, y: gy, echo: k, by });
     }
     if (starAt < 0 && level.star) {
       const near = (x, y) => hypot(x - level.star.x, y - level.star.y) < R + STAR_R;
-      if (near(b.x, b.y) || echoes.some((e, i) => heard(i) && near(...echoPos(e, t)))) {
+      if (near(b.x, b.y) || echoes.some((e, i) => heard(i) && near(...gPos(i, t)))) {
         starAt = t;
         events.push({ t, kind: 'star', x: level.star.x, y: level.star.y });
       }
@@ -475,6 +489,7 @@ export function runTake(level, parts, echoes = []) {
     events,
     armedAt,
     mutedAt,
+    frozenAt,
     gateOpen,
     fanOn,
     platesDown,

@@ -311,6 +311,67 @@ test('step-aside: ghost 1 holds the gate until it is muted, and without the pad 
   assert.ok(blocked.events.some((e) => e.kind === 'echo-hit'), 'ghost 1 is in the way');
 });
 
+const HOLD_LEVEL = { walls: [[20, 560, 780, 560]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, holds: [{ x: 80, y: 100, w: 40, h: 40, take: 0 }] };
+
+test('a frozen ghost stays where it froze for the rest of the run, and is solid there', () => {
+  const passing = ghost((t) => (t < 80 ? [100, 300] : [600, 500]));
+  const free = runTake({ ...HOLD_LEVEL, holds: [] }, [], [passing]);
+  assert.ok(!free.events.some((e) => e.kind === 'echo-hit'), 'ghost 1 leaves before you get there');
+  const held = runTake(HOLD_LEVEL, [], [passing]);
+  const at = held.frozenAt[0];
+  assert.ok(at > 0 && at < 80, String(at));
+  assert.deepEqual(held.events.filter((e) => e.kind === 'freeze').map(({ t, echo, by, x, y }) => ({ t, echo, by, x, y })), [{ t: at, echo: 0, by: 1, x: 100, y: 300 }]);
+  const hits = held.events.filter((e) => e.kind === 'echo-hit');
+  assert.ok(hits.length && hits.every((e) => e.t > 80), 'you land on ghost 1 long after its recording moved on');
+  for (let t = 100; t < held.ticks; t++) assert.ok(held.frames[t * 2 + 1] < 300, `tick ${t}: it holds you up`);
+});
+
+test('only a later take freezes: a marble from the held take or earlier does nothing', () => {
+  const through = ghost((t) => (t < 50 ? [100, 120] : [700, 500]));
+  const away = ghost(() => [600, 500]);
+  const pad1 = { ...HOLD_LEVEL, holds: [{ ...HOLD_LEVEL.holds[0], take: 1 }] };
+  const live = { ...pad1, spout: { x: 300, y: 30 } };
+  assert.deepEqual(runTake(live, [], [through, away]).frozenAt, [-1, -1], 'ghost 1 in HOLD 2 does nothing');
+  assert.deepEqual(runTake(live, [], [away, through]).frozenAt, [-1, -1], 'ghost 2 in its own HOLD 2 does nothing');
+  assert.deepEqual(runTake(live, [], [away, away, through]).frozenAt, [-1, 0, -1], 'ghost 3 in HOLD 2 freezes ghost 2');
+  assert.deepEqual(runTake(pad1, [], [away]).frozenAt, [-1], 'take 2 live in HOLD 2: there is no ghost 2 yet');
+  assert.deepEqual(runTake({ ...MUTE_LEVEL, holds: [{ x: 80, y: 200, w: 40, h: 40, take: 0 }] }, [], [away]).frozenAt, [-1], 'a muted ghost cannot be frozen');
+});
+
+test('a frozen ghost keeps pressing its plate and touching glass', () => {
+  const leaving = ghost((t) => (t < 70 ? [400, 300] : [700, 100]));
+  const level = { ...HOLD_LEVEL, plates: [{ id: 'A', x: 380, y: 280, w: 40, h: 40 }], tallies: [{ wall: [380, 314, 420, 314], need: 2 }] };
+  const free = runTake({ ...level, holds: [] }, [], [leaving]);
+  assert.equal(free.platesDown[69], 'A');
+  assert.equal(free.platesDown[70], '');
+  const held = runTake(level, [], [leaving]);
+  assert.ok(held.frozenAt[0] > 0 && held.frozenAt[0] < 70);
+  assert.ok(held.platesDown.every((p) => p === 'A'), 'plate A stays down all run');
+  assert.deepEqual(held.tallyTouches[0], [1], 'it touches the glass once it arms');
+});
+
+test('the hold replays: a take with no new parts is identical, and a later ghost re-freezes at the same tick', () => {
+  const level = { walls: [[20, 400, 780, 560]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, holds: [{ x: 60, y: 180, w: 80, h: 60, take: 0 }] };
+  const recs = runAll(level, [[], []]);
+  assert.ok(recs[1].frozenAt[0] > 0);
+  const same = runTake(level, [], recs);
+  assert.deepEqual(same.frames.slice(0, recs[1].frames.length), recs[1].frames, 'a take with no new parts replays the freezing take exactly');
+  assert.equal(same.frozenAt[0], recs[1].frozenAt[0]);
+  const elsewhere = runTake(level, [{ type: 'long', x: 100, y: 110, angle: 30, take: 2 }], recs);
+  const ev = elsewhere.events.find((e) => e.kind === 'freeze');
+  assert.equal(elsewhere.frozenAt[0], recs[1].frozenAt[0]);
+  assert.equal(ev.by, 1, 'ghost 2 did the freezing, not the live marble');
+});
+
+test('a ghost cannot push you through a wall, even frozen against it', () => {
+  const stuck = ghost(() => [285, 300]);
+  const level = { walls: [[300, 0, 300, 560], [20, 560, 300, 560]], spout: { x: 270, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, holds: [{ x: 250, y: 0, w: 40, h: 60, take: 0 }] };
+  const rec = runTake(level, [], [stuck]);
+  assert.ok(rec.frozenAt[0] >= 0);
+  assert.ok(rec.events.some((e) => e.kind === 'echo-hit'));
+  for (let t = 0; t < rec.ticks; t++) assert.ok(rec.frames[t * 2] < 300, `tick ${t}: x=${rec.frames[t * 2]}`);
+});
+
 const DELAY_LEVEL = { walls: [[20, 560, 780, 560]], spout: { x: 700, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, plates: [{ id: 'A', x: 80, y: 280, w: 40, h: 40 }], gates: [{ wall: [300, 400, 300, 560], opensWhen: ['A'], delay: 60 }] };
 const tap = ghost((t) => (t >= 50 && t < 100 ? [100, 300] : [500, 100]));
 

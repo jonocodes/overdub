@@ -33,10 +33,11 @@ const TOOLS = [
   { id: 'seesaw', label: 'Seesaw', key: 'e', help: 'Click to place a fixed seesaw pivot. Select it to set its arms and angle; R rotates it.', icon: svg('<path d="M12 12.5l-4.5 7.5h9z" fill="#8e97c4"/><rect x="6" y="19.5" width="12" height="1.6" fill="#3a4068"/><line x1="2.5" y1="15.2" x2="21.5" y2="9.2" stroke="#c9cfee" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12.2" r="1.5" fill="#2a2f50"/>') },
   { id: 'portal', label: 'Portal', key: 'o', help: 'Click for one ring, then again for its partner. Up to 2 pairs.', icon: svg('<circle cx="12" cy="12" r="7" fill="#0b0a1f" stroke="#b48cff" stroke-width="2.2"/><path d="M12 5a7 7 0 0 1 7 7" stroke="#eadfff" stroke-width="2.2" fill="none"/>') },
   { id: 'mute', label: 'Mute', key: 'u', help: 'Drag a box for a mute pad. A marble from a later take rolling over it silences a ghost for the rest of the run; select it to pick which.', icon: svg('<rect x="3" y="4.5" width="18" height="15" rx="3" fill="#0b0e1d" stroke="#4fd1ff" stroke-dasharray="2.5 2"/><path d="M6.5 10h2.2l3-2.6v9.2l-3-2.6H6.5z" fill="#4fd1ff"/><path d="M14.2 9.6l4 4.8M18.2 9.6l-4 4.8" stroke="#4fd1ff" stroke-width="1.5" stroke-linecap="round"/>') },
+  { id: 'hold', label: 'Hold', key: 'h', help: 'Drag a box for a hold pad. A marble from a later take rolling over it freezes a ghost where it is, solid, for the rest of the run; select it to pick which.', icon: svg('<rect x="3" y="4.5" width="18" height="15" rx="3" fill="#0b0e1d" stroke="#ff7ad9" stroke-dasharray="2.5 2"/><rect x="8" y="8" width="3" height="8" rx="1" fill="#ff7ad9"/><rect x="13" y="8" width="3" height="8" rx="1" fill="#ff7ad9"/>') },
   { id: 'noBuild', label: 'No parts', key: 'n', help: 'Drag a box where players may not put parts.', icon: svg('<rect x="3.5" y="5.5" width="17" height="13" fill="#ff446618" stroke="#ff4466aa" stroke-dasharray="3 2"/><path d="M6 18l8-12M11 18l8-12" stroke="#ff446666" stroke-width="1.5"/>') },
 ];
 const SINGLE = new Set(['spout', 'star', 'goal']);
-const LISTS = { wall: 'walls', scaffold: 'scaffold', gate: 'gates', glass: 'glass', belt: 'belts', plate: 'plates', noBuild: 'noBuild', fan: 'fans', portal: 'portals', seesaw: 'seesaws', mute: 'mutes' };
+const LISTS = { wall: 'walls', scaffold: 'scaffold', gate: 'gates', glass: 'glass', belt: 'belts', plate: 'plates', noBuild: 'noBuild', fan: 'fans', portal: 'portals', seesaw: 'seesaws', mute: 'mutes', hold: 'holds' };
 const SEGS = { gate: 'gates', glass: 'glass', belt: 'belts', scaffold: 'scaffold', wall: 'walls' };
 const WRAPPED = new Set(['gate', 'glass', 'belt']);
 const CAPS = {
@@ -51,9 +52,10 @@ const CAPS = {
   belt: [LIMITS.belts, 'belts'],
   seesaw: [LIMITS.seesaws, 'seesaws'],
   mute: [LIMITS.mutes, 'mute pads'],
+  hold: [LIMITS.holds, 'hold pads'],
 };
-const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100], fan: [80, 200], mute: [90, 80] };
-const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', scaffold: 'Scaffolding', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone', fan: 'Fan', belt: 'Belt', seesaw: 'Seesaw', mute: 'Mute pad' };
+const DEFAULT_SIZE = { goal: [120, 60], plate: [100, 30], noBuild: [120, 100], fan: [80, 200], mute: [90, 80], hold: [90, 80] };
+const NAMES = { spout: 'Spout', goal: 'Goal', star: 'Star', wall: 'Wall', scaffold: 'Scaffolding', plate: 'Plate', gate: 'Gate', glass: 'Glass pane', portal: 'Portal pair', noBuild: 'No-parts zone', fan: 'Fan', belt: 'Belt', seesaw: 'Seesaw', mute: 'Mute pad', hold: 'Hold pad' };
 const FAN_DIRS = [['↑', 'up', 0, -1], ['↓', 'down', 0, 1], ['←', 'left', -1, 0], ['→', 'right', 1, 0]];
 const FAN_NAMES = ['Light', 'Strong', 'Gale'];
 const BELT_NAMES = ['Slow', 'Medium', 'Fast'];
@@ -249,7 +251,7 @@ export function createEditor(api) {
   }
 
   function rects() {
-    return [...draft.plates.map((r, i) => ({ kind: 'plate', i, r })), { kind: 'goal', r: draft.goal }, ...draft.noBuild.map((r, i) => ({ kind: 'noBuild', i, r })), ...draft.fans.map((r, i) => ({ kind: 'fan', i, r })), ...draft.mutes.map((r, i) => ({ kind: 'mute', i, r }))];
+    return [...draft.plates.map((r, i) => ({ kind: 'plate', i, r })), { kind: 'goal', r: draft.goal }, ...draft.noBuild.map((r, i) => ({ kind: 'noBuild', i, r })), ...draft.fans.map((r, i) => ({ kind: 'fan', i, r })), ...draft.mutes.map((r, i) => ({ kind: 'mute', i, r })), ...draft.holds.map((r, i) => ({ kind: 'hold', i, r }))];
   }
 
   /** Each board seesaw's hard problem, or whether its swing clips a wall. */
@@ -365,7 +367,7 @@ export function createEditor(api) {
       const [w, h] = DEFAULT_SIZE[d.tool];
       r = { x: clamp(a.x - w / 2, 0, W - w), y: clamp(a.y - h / 2, 0, H - h), w, h };
     }
-    if (d.tool === 'mute') return { ...r, take: 0 };
+    if (d.tool === 'mute' || d.tool === 'hold') return { ...r, take: 0 };
     return d.tool === 'fan' ? { ...r, push: [0, -FAN_PUSH[1]], plate: NONE } : r;
   }
 
@@ -859,6 +861,12 @@ export function createEditor(api) {
       const ghosts = Math.max(1, draft.takes - 1);
       el.append(chips('Mutes', Array.from({ length: ghosts }, (_, k) => [`ghost ${k + 1}`, `A marble from take ${k + 2} or later silences ghost ${k + 1}`, m.take === k, () => change(() => (m.take = k))])));
       if (draft.takes < 2) el.append(span('Needs 2 or more takes: only a later take can mute a ghost.', 'ed-note warn'));
+      else if (m.take >= draft.takes - 1) el.append(span(`There's no take after ghost ${m.take + 1} to touch it, so it never fires.`, 'ed-note warn'));
+    } else if (ref.kind === 'hold') {
+      const m = draft.holds[ref.i];
+      const ghosts = Math.max(1, draft.takes - 1);
+      el.append(chips('Holds', Array.from({ length: ghosts }, (_, k) => [`ghost ${k + 1}`, `A marble from take ${k + 2} or later freezes ghost ${k + 1}`, m.take === k, () => change(() => (m.take = k))])));
+      if (draft.takes < 2) el.append(span('Needs 2 or more takes: only a later take can freeze a ghost.', 'ed-note warn'));
       else if (m.take >= draft.takes - 1) el.append(span(`There's no take after ghost ${m.take + 1} to touch it, so it never fires.`, 'ed-note warn'));
     } else if (ref.kind === 'belt') {
       const belt = draft.belts[ref.i];
