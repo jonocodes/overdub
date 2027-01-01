@@ -459,6 +459,9 @@ button { -webkit-tap-highlight-color: transparent; }
   #ed-tools .tool { min-height: 48px; }
 }
 
+/* Switching themes dissolves the old look into the new; the new page is live, so the board keeps moving under it. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; animation-timing-function: ease-in-out; }
+
 /* Small phones held sideways: the sidebar is about 260px wide, too narrow for the title and the board number. */
 @media (max-height: 540px) and (max-width: 800px) and (orientation: landscape) {
   header h1, #board-num { display: none; }

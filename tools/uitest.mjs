@@ -2399,6 +2399,29 @@ await test('haptics: a phone buzzes when a ghost arms and at the goal, but not w
   expect(on.errors.length + muted.errors.length + picker.errors.length === 0, [...on.errors, ...muted.errors, ...picker.errors].join('; '));
 });
 
+await test('themes: picking one crossfades through a view transition, or switches at once under reduced motion', async (open) => {
+  const spy = () => {
+    window.__vt = 0;
+    const real = document.startViewTransition?.bind(document);
+    if (real) document.startViewTransition = (fn) => (window.__vt++, real(fn));
+  };
+  const pick = async (page, id) => {
+    await page.click('#theme-btn');
+    await page.click(`#theme-menu [data-theme="${id}"]`);
+    await page.waitForFunction((id) => document.body.classList.contains(`theme-${id}`), id, { timeout: 3000 }).catch(() => {});
+    return page.evaluate((id) => ({ on: document.body.classList.contains(`theme-${id}`), vt: window.__vt, supported: 'startViewTransition' in document }), id);
+  };
+  const a = await open(`${board('quartet')}&theme=space`, spy);
+  const r = await pick(a.page, 'steampunk');
+  expect(r.on, 'steampunk did not apply');
+  expect(!r.supported || r.vt === 1, `expected one view transition, got ${r.vt}`);
+  const b = await open(`${board('quartet')}&theme=space`, spy);
+  await b.page.emulateMedia({ reducedMotion: 'reduce' });
+  const q = await pick(b.page, 'chalk');
+  expect(q.on && q.vt === 0, `reduced motion: ${JSON.stringify(q)}`);
+  expect(a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

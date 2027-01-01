@@ -2605,8 +2605,10 @@ function renderThemeMenu() {
     b.innerHTML = `<span class="swatch" aria-hidden="true">${t.colors.takes.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span></span>`;
     b.lastChild.textContent = t.name;
     b.onclick = () => {
-      setTheme(t.id);
       closeThemeMenu();
+      const swap = () => setTheme(t.id);
+      if (document.startViewTransition && !calm.matches && t.id !== theme.id) document.startViewTransition(swap);
+      else swap();
     };
     menu.append(b);
   }
