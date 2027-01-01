@@ -384,3 +384,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Offset the dragged part above the finger.
     - Handles could act on pointerup: in emulation, taps lost within ~300 ms of a drag.
     - Tray drag relies on the tray re-rendering during the press (pointer capture lands on the inner span).
+  - Touch follow-ups:
+    - A part dragged from the tray rides 70 board px above the finger (`FINGER_LIFT`). Tap-to-place still lands where you tap.
+    - The rotate/flip/delete handles act on touch pointerup (`onHandle`), which fixes the lost tap straight after a drag. The phone drag test no longer needs its 800 ms sleep.
