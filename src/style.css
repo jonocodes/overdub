@@ -87,13 +87,14 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card.new-board .plus { font-size: 30px; line-height: 1; color: var(--accent); }
 #select-grid, #mine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .board-card {
-  display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;
+  --pad: 8px; --thumb: 0.75;
+  display: flex; flex-direction: column; gap: 6px; padding: var(--pad); text-align: left;
   border-radius: var(--radius-lg); transition: transform 0.12s, box-shadow 0.12s; background: color-mix(in srgb, var(--card) 90.2%, transparent); font-size: 13px;
 }
 @media (hover: hover) {
   .board-card:hover { transform: translateY(-2px); box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 20%, transparent); }
 }
-.board-card img { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); background: var(--panel-deep); display: block; }
+.board-card img { width: 100%; aspect-ratio: 1 / var(--thumb); border-radius: var(--radius); background: var(--panel-deep); display: block; }
 .board-card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .board-card .name { font-weight: 600; }
 .board-card .meta { font-size: 11px; color: var(--dim); }
@@ -102,10 +103,10 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card.current { border-color: var(--accent); }
 .board-card { position: relative; }
 .board-card .card-run { position: absolute; border-radius: var(--radius); pointer-events: none; }
-.board-card .diff { position: absolute; z-index: 1; top: 13px; right: 13px; padding: 1px 5px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 8px; letter-spacing: 1px; color: var(--board-gate); }
+.board-card .diff { position: absolute; z-index: 1; top: calc(var(--pad) + 5px); right: calc(var(--pad) + 5px); padding: 1px 5px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 8px; letter-spacing: 1px; color: var(--board-gate); }
 .board-card .diff .dim { color: color-mix(in srgb, var(--board-gate) 20%, transparent); }
 .board-card { container-type: inline-size; }
-.board-card .new-piece { position: absolute; top: calc(8px + (100cqw - 16px) * 0.75 - 21px); left: 13px; padding: 1px 6px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 10px; color: var(--board-goal); letter-spacing: 0.02em; }
+.board-card .new-piece { position: absolute; top: calc(var(--pad) + 100cqw * var(--thumb) - 5px); left: calc(var(--pad) + 5px); transform: translateY(-100%); padding: 1px 6px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 10px; color: var(--board-goal); letter-spacing: 0.02em; }
 main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; }
 #stage { position: relative; }
 #hud {
@@ -275,8 +276,8 @@ canvas#board.enter { animation: enter 0.35s ease-out; }
   #select { padding-top: 14px; }
   .big-title { font-size: 44px; }
   .title-block { margin: 0 0 10px; }
-  .board-card img { aspect-ratio: 16 / 9; object-fit: cover; }
-  .board-card .new-piece { top: calc(8px + (100cqw - 16px) * 0.5625 - 21px); }
+  .board-card { --thumb: 0.5625; }
+  .board-card img { object-fit: cover; }
 }
 
 #make-board { border-color: color-mix(in srgb, var(--accent) 53.33%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -436,6 +437,7 @@ button { -webkit-tap-highlight-color: transparent; }
     margin: 0 auto; max-width: 560px !important;
     max-height: max(240px, calc(100dvh - 75vw - 110px)) !important;
     padding: 12px 14px; border-radius: var(--radius-sheet); background: var(--panel-deep); box-shadow: 0 -6px 40px color-mix(in srgb, var(--shadow) 80%, transparent);
+    filter: drop-shadow(0 -18px 10px var(--bg));
   }
   #card-buttons button { min-height: 42px; padding: 6px 14px; border-radius: var(--radius-touch); }
   #share-url { min-width: 0; }
@@ -465,9 +467,8 @@ button { -webkit-tap-highlight-color: transparent; }
 
 @media (max-width: 420px) and (orientation: portrait) {
   #select-grid, #mine-grid { grid-template-columns: 1fr 1fr; }
-  .board-card { padding: 6px; font-size: 12px; }
-  .board-card .diff { top: 10px; right: 10px; }
-  .board-card .new-piece { left: 10px; top: calc(6px + (100cqw - 12px) * 0.75 - 21px); font-size: 9px; }
+  .board-card { --pad: 6px; font-size: 12px; }
+  .board-card .new-piece { font-size: 9px; }
   body.watching #status { height: 4lh; -webkit-line-clamp: 4; }
 }
 @media (max-width: 400px) and (orientation: portrait) {

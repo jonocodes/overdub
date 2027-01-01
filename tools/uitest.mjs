@@ -2226,6 +2226,53 @@ await test('chalk: the picker clears the ledge, the story keeps its size and bot
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('the coach hint and the locked-part tag go through the theme labels hook', async (open) => {
+  const spy = async (page) => {
+    await page.evaluate(async () => {
+      const { theme } = await import(new URL('src/themes/index.js', location.href));
+      const draw = theme.draw.labels;
+      window.labelled = new Set();
+      theme.draw.labels = (c, list) => (list.forEach((l) => l.text && window.labelled.add(l.text)), draw(c, list));
+    });
+    await page.waitForTimeout(150);
+    return page.evaluate(() => [...window.labelled]);
+  };
+  const first = await open(board('first-take'));
+  const coach = await spy(first.page);
+  expect(coach.includes('drag a plank here ↓'), `labels drawn: ${coach}`);
+  const { page, errors } = await open(board('hold-the-door'));
+  const part = await page.evaluate(() => {
+    const g = window.game;
+    g.place(g.state.level.solution[0]);
+    g.run();
+    g.finish();
+    g.keep();
+    return g.state.committed[0].parts[0];
+  });
+  const r = await page.locator('#board').boundingBox();
+  await page.mouse.move(r.x + (part.x / 800) * r.width, r.y + (part.y / 600) * r.height);
+  const locked = await spy(page);
+  expect(locked.includes('🔒 locked (take 1)'), `labels drawn: ${locked}`);
+  expect(first.errors.length === 0 && errors.length === 0, [...first.errors, ...errors].join('; '));
+});
+
+await test('picker: every new-piece badge sits inside its thumbnail, at every screen shape', async (open) => {
+  for (const viewport of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 375, height: 667 }, { width: 844, height: 390 }, { width: 1280, height: 800 }])
+    for (const th of ['space', 'chalk']) {
+      const { page, errors } = await open(`?theme=${th}`, null, { viewport });
+      await page.waitForFunction(() => window.game);
+      const off = await page.evaluate(() =>
+        [...document.querySelectorAll('#select-grid .board-card')].flatMap((c) => {
+          const b = c.querySelector('.new-piece')?.getBoundingClientRect();
+          const i = c.querySelector('img').getBoundingClientRect();
+          return b && (b.top < i.top || b.bottom > i.bottom + 0.5) ? [`${c.querySelector('.name').textContent}: badge ${b.top | 0}-${b.bottom | 0}, thumbnail ${i.top | 0}-${i.bottom | 0}`] : [];
+        }),
+      );
+      expect(off.length === 0, `${th} ${viewport.width}x${viewport.height}: ${off.join('; ')}`);
+      expect(errors.length === 0, errors.join('; '));
+    }
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
