@@ -182,6 +182,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
 - Delay gate: agent in a worktree (branch `iter/delay-gate`).
+- Boards Conveyor Loop (portals+belts) and Bellows (plate fan+glass): workflow wf_c4075091-588 (script /tmp/wf-portal-bellows.js). Save each ```js block to /tmp/bs/<id>.level.js / .steps.js, then `just addboard`, `just audit <id>`, `just gallery <id>`.
 
 ## Next (in priority order)
 
