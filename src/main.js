@@ -1338,6 +1338,7 @@ function draw() {
 function drawScene() {
   placedLabels.length = 0;
   for (const p of state.level.plates || []) placedLabels.push({ x: p.x + p.w / 2 - 6, y: p.y - 4, w: 14 });
+  for (const { wall: [ax, ay, bx, by] } of state.level.gates || []) placedLabels.push({ x: (ax + bx) / 2 - 24, y: Math.min(ay, by) - 8, w: 48 });
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);
