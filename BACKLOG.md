@@ -174,6 +174,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 14 (2027-01-01 08:00)
 
 - [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first.
+- [ ] **Counterweight board** (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
 
 ## Idea pool (unscored)
 
