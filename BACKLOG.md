@@ -100,7 +100,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Nothing. Pick from **Next**.
+- 2027-01-01: a 3-agent fresh-eyes review (new player, bug hunt, level design) is running; act on its findings next. If this session died, re-run a similar review.
 
 ## Next (in priority order)
 
