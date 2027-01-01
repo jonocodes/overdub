@@ -174,3 +174,17 @@ test('portals keep speed and direction, and a ghost replaying a jump has no velo
   assert.ok(Math.abs(after - before) < 1, `vertical speed kept: ${before} vs ${after}`);
   assert.ok(two.success);
 });
+
+for (const level of LEVELS) {
+  test(`${level.id}: the golden solution survives small nudges`, () => {
+    const last = level.solution.length - 1;
+    if (!level.solution[last].length) return;
+    let ok = 0;
+    for (const [dx, dy] of [[-10, 0], [10, 0], [0, -10], [0, 10]]) {
+      const takes = level.solution.map((ps, k) => (k === last ? ps.map((p, j) => (j === 0 ? { ...p, x: p.x + dx, y: p.y + dy } : p)) : ps));
+      const recs = runAll(level, takes);
+      if (recs[last].success) ok++;
+    }
+    assert.ok(ok >= 2, `only ${ok}/4 nudges solve`);
+  });
+}
