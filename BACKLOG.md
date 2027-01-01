@@ -409,3 +409,10 @@ This is the handoff doc. Read it first when picking this work up, and update it 
       - The picker ✓ sits outside the ellipsis, and the difficulty dots sit above the hover run.
     - Fresh-eyes review 3 is done.
   - Jono: Poster and Clip are overkill, so both are removed (the card buttons, `drawPoster`/`savePoster`, the recordClip flow, the clip encore caption, the audio MediaStreamDestination tap, their uitests and README paragraphs). The old code is in git history before this commit.
+  - Theme seam (workflow wf_711eba38-9e7, worktree agent):
+    - `src/themes/index.js` registers themes and holds the active one; `src/themes/space.js` is today's look as the default theme, "Space": its colours plus the draw hooks, which are the old `main.js` render functions moved over (and the `atmosphere.js` ones wrapped). A theme overrides any subset and the rest falls back to Space. Applied as `body.theme-<id>` plus `--board-*` custom properties.
+    - `main.js` now only decides what to draw and calls `theme.draw.*`; every canvas colour (also in `atmosphere.js`, the ring highlight and the fx) comes from `theme.colors`. `style.css` reads all colours, fonts, radii and the button look from tokens in one `body` block.
+    - 🎨 in the header opens a theme menu (in the board picker on phones under 430px, where the header has no room). `overdub.theme` remembers the choice and `?theme=<id>` overrides it. Switching flushes the thumbnails and tray icons and redraws at once; the backdrop cache is keyed by theme.
+    - `test-mono` is a hidden colour-only theme for the switching tests; `shots.mjs` and `mobile-shots.mjs` take `--theme <id>`. Four new uitests.
+    - Space is pixel-identical to before apart from the new button: checked with frozen-clock, seeded-random screenshots of every board (build, mid-run, end), the picker and the editor against the previous commit. Recordings unchanged (60/60).
+    - Next: build one of the `prototypes/themes/` mockups as a real theme once Jono picks a direction.

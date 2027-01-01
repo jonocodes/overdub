@@ -86,6 +86,19 @@ Each solved board earns up to three stars: one for reaching the goal, one for us
 
 Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, struck parts glow without shivering, confetti and sparks are thinned, dust motes and the goal's shimmer hold still, and CSS animations are cut short.
 
+## Themes
+
+The whole look can be swapped. The current one is the default theme, **Space**. 🎨 in the header opens a menu of themes (on phones under 430px wide it sits in the board picker instead, since the header is full). The choice is kept in `localStorage` as `overdub.theme`, and `?theme=<id>` overrides it for one visit without replacing it, which is how tests and `tools/shots.mjs --theme <id>` (and `mobile-shots.mjs`) pick one. Switching redraws everything at once, including the cached backdrop, the tray icons, the timeline and the picker thumbnails.
+
+A theme is a plain object registered in `src/themes/index.js`: `{ id, name, hidden?, colors, draw }`. It's applied as a `theme-<id>` class on `<body>`, and every string or array in its `colors` is also set as a `--board-<name>` CSS custom property (`takes` becomes `--board-takes-1`…), so the page's goal green or star gold match the board's. Anything a theme leaves out falls back to Space, so it can override just some colours or hooks.
+
+To add one:
+
+1. Create `src/themes/<id>.js` exporting the object. List only the `colors` you change: the full set, with what each is for, is in `src/themes/space.js`. Keep them `#rrggbb` (hooks append alpha digits to some, and the light pools parse them), apart from the few that are already `rgba()` or 8-digit there.
+2. Add any `draw` hooks you want to redraw. The Space versions in `src/themes/space.js` (and `src/atmosphere.js` for the backdrop, walls and lighting) show the signature and what each one draws. A hook reads colours from the active theme (`theme.colors`) and can call other hooks through `theme.draw`, or reuse the exported `line`, `beam`, `strung` and `rgba` helpers. The hooks are: `backdrop`, `walls`, `atmosphere`, `noBuild`, `goal`, `portal`, `star`, `plate`, `mute`, `gate`, `gateDelay`, `fan`, `belt`, `scaffold`, `glass`, `boardSeesaw`, `spout`, `labels`; one per part type (`plank`, `long`, `seesaw`, `trampoline`, `conveyor`, `bumper`), each given `{ locked, held, hover, invalid, angle, lit }`; `takeBadge`, `marble` (live, armed or unarmed ghost), `mutedMarble`, `trail`, `afterimages`, `comet`, `ghostLabel`, `partIcon` (the tray), `looper`, `lanes` and `takeMark`. Hooks only draw: `main.js` works out the state (which plates are down, when a ghost armed) and passes it in, so a theme can't reach the sim.
+3. Import and `registerTheme()` it in `src/themes/index.js`. `hidden: true` keeps it out of the menu unless the URL asks for it, like the `test-mono` theme the tests use to exercise switching.
+4. Restyle the page with one `body.theme-<id> { --bg: …; --accent: …; }` block at the end of `src/style.css`, plus any extra rules. The tokens (colours, `--font`, the `--radius-*` scale and the `--btn-*` button look) are listed in the `body` block at the top of that file.
+
 ## Sound
 
 Collisions play notes from a per-board scale, pitched by x and panned left to right. A plank, long plank, seesaw or trampoline that a marble (live or ghost) hits is plucked like a string instead: the note is pitched by the length that rings (a seesaw's struck arm), shorter higher, and the part shivers as a decaying standing wave, tinted in the colour of the take that struck it (`src/ring.js`). Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop. Muting a ghost cuts its instrument with a soft thump, like pulling a fader.
@@ -100,9 +113,10 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 |---|---|
 | `src/sim.js` | A deterministic fixed-step physics sim (marble vs. segments and seesaws, ghost replay). It has no DOM, so the browser and the tests both import it. |
 | `src/levels.js` | Board data: walls, seesaws, plates, gates, goal, tray, take limit, and a golden `solution` with demo `notes` per board. |
-| `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
+| `src/main.js` | Input, the take workflow, what to draw each frame (through the active theme's hooks), board picker and sound. |
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
-| `src/atmosphere.js` | The board's lighting and depth: the blueprint backdrop with a soft light and vignette, walls drawn as lit tubes with shadows, a light pool round each marble in its take colour, a beacon over the goal that brightens as the live marble nears, and dust motes that show only in the light. The static layers are cached offscreen per board. |
+| `src/atmosphere.js` | The board's lighting and depth: the blueprint backdrop with a soft light and vignette, walls drawn as lit tubes with shadows, a light pool round each marble in its take colour, a beacon over the goal that brightens as the live marble nears, and dust motes that show only in the light. These are the Space theme's backdrop, walls and atmosphere hooks. The static layers are cached offscreen per board and theme. |
+| `src/themes/` | The theme seam (see Themes): `index.js` is the registry and the active theme, `space.js` the default theme's colours and draw hooks, `test-mono.js` a colour-only theme for tests. |
 | `src/ring.js` | Struck parts ring: which part a hit landed on, its standing-wave shiver and take-coloured glow. Cosmetic only. |
 | `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
 | `src/sweep.js`, `src/estimate.js` | The one-part sweep and the difficulty formula, shared by the solver tools and the editor; `estimate.js` splits a sweep across `estimate-worker.js` workers. |
@@ -112,12 +126,12 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
-| `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece and a delayed gate, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
+| `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece and a delayed gate, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. `--theme <id>` shoots another theme. |
 | `tools/gallery.mjs` | Writes `src/gallery.js`: for boards whose golden last take is one part, it sweeps that part over the golden earlier takes and keeps up to 4 solutions far from the golden and from each other. Rerun it (`just gallery`, or `just gallery <id>`) after changing a board; a unit test fails if a stored finish stops solving. |
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `prototypes/themes/` | Throwaway visual-theme mockups (workshop, steampunk, studio, papercraft, chalk). Each renders the real Quartet board mid-run from `src/levels.js` and `src/sim.js` in its own style, at desktop and phone landscape (`?layout=phone`). `index.html` compares them side by side. Screenshots live in the git-ignored `shots/`. Not used by the game. |
-| `tools/mobile-shots.mjs` | Screenshots the picker, a build, a selected part, a run, the miss and result cards and the editor at phone (portrait and landscape) and tablet sizes with touch emulation, and reports page errors and horizontal overflow. |
-| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating, malicious `#custom/` links, the board lighting, and touch play on a phone viewport (drag from the tray, handles, no overflow, the card fits, the picker). `just check` runs it. |
+| `tools/mobile-shots.mjs` | Screenshots the picker, a build, a selected part, a run, the miss and result cards and the editor at phone (portrait and landscape) and tablet sizes with touch emulation, and reports page errors and horizontal overflow. `--theme <id>` shoots another theme. |
+| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating, malicious `#custom/` links, the board lighting, theme switching (the 🎨 menu, persistence, `?theme`, redrawn thumbnails), and touch play on a phone viewport (drag from the tray, handles, no overflow, the card fits, the picker). `just check` runs it. |
 
 ## Designing a board
 

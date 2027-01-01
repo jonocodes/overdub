@@ -1,14 +1,24 @@
 // Screenshots the game on touch devices (portrait phone, landscape phone, tablet):
 // the picker, a build, a selected part, a run, the miss and result cards, and the editor.
-// Usage: node tools/mobile-shots.mjs [url] [outdir]
+// Usage: node tools/mobile-shots.mjs [url] [outdir] [--theme <id>]
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
 const { chromium } = await import(`${pwPath}/index.mjs`);
-const url = process.argv[2] || 'http://127.0.0.1:8123/';
-const out = process.argv[3] || 'shots-mobile';
+const args = process.argv.slice(2);
+const themeAt = args.indexOf('--theme');
+const theme = themeAt >= 0 ? args.splice(themeAt, 2)[1] : null;
+/** Opens pages in the theme asked for with `--theme <id>`, through `?theme=`. */
+const themed = (u) => {
+  if (!theme) return u;
+  const x = new URL(u);
+  x.searchParams.set('theme', theme);
+  return x.href;
+};
+const url = themed(args[0] || 'http://127.0.0.1:8123/');
+const out = args[1] || 'shots-mobile';
 mkdirSync(out, { recursive: true });
 
 const DEVICES = {

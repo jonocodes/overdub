@@ -1946,6 +1946,104 @@ await test('atmosphere: dust motes drift in the light, and hold still under redu
   expect(errors.length === 0, errors.join('; '));
 });
 
+const themeState = (page) => page.evaluate(() => ({
+  body: [...document.body.classList].filter((c) => c.startsWith('theme-')),
+  stored: localStorage.getItem('overdub.theme'),
+  menu: [...document.querySelectorAll('#theme-menu button')].map((b) => `${b.dataset.theme}${b.getAttribute('aria-checked') === 'true' ? '*' : ''}`),
+}));
+const boardPixel = (page, x, y) =>
+  page.evaluate(([x, y]) => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const cv = document.getElementById('board');
+    const k = cv.width / 800;
+    res([...cv.getContext('2d').getImageData(x * k, y * k, 1, 1).data].slice(0, 3).join());
+  }))), [x, y]);
+
+await test('themes: the 🎨 menu lists Space alone, and test-mono only when asked for', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.click('#theme-btn');
+  let t = await themeState(page);
+  expect(t.body.join() === 'theme-space', `default theme is ${t.body}`);
+  expect(t.menu.join() === 'space*', `menu lists ${t.menu}`);
+  expect(await page.evaluate(() => document.activeElement?.dataset.theme) === 'space', 'the checked item is not focused');
+  await page.keyboard.press('Escape');
+  expect(await page.locator('#theme-menu').isHidden(), 'Esc did not close the menu');
+  expect(await page.evaluate(() => document.activeElement?.id) === 'theme-btn', 'focus did not return to the 🎨 button');
+  expect(await page.evaluate(() => game.state.mode) === 'build', 'Esc in the menu reached the game');
+  const p2 = await open(`${board('first-take')}&theme=test-mono`);
+  await p2.page.click('#theme-btn');
+  t = await themeState(p2.page);
+  expect(t.body.join() === 'theme-test-mono', `?theme=test-mono gave ${t.body}`);
+  expect(t.menu.join() === 'space,test-mono*', `menu lists ${t.menu}`);
+  expect(t.stored === null, '?theme should not be remembered by itself');
+  const p3 = await open(`${board('first-take')}&theme=nope`);
+  expect((await themeState(p3.page)).body.join() === 'theme-space', 'an unknown ?theme did not fall back to Space');
+  expect(errors.length + p2.errors.length + p3.errors.length === 0, [...errors, ...p2.errors, ...p3.errors].join('; '));
+});
+
+await test('themes: picking a theme switches it at once and persists across a reload; ?theme overrides it', async (open) => {
+  const { page, errors } = await open(`${board('hold-the-door')}&theme=test-mono`);
+  const mono = await boardPixel(page, 5, 5);
+  const icon = () => page.evaluate(() => document.querySelector('#tray img').src);
+  const monoIcon = await icon();
+  await page.click('#theme-btn');
+  await page.click('#theme-menu [data-theme="space"]');
+  let t = await themeState(page);
+  expect(t.body.join() === 'theme-space' && t.stored === 'space', `after picking Space: ${JSON.stringify(t)}`);
+  expect(await page.locator('#theme-menu').isHidden(), 'the menu stayed open after a pick');
+  const space = await boardPixel(page, 5, 5);
+  expect(space !== mono, `the board did not redraw: ${mono} -> ${space}`);
+  expect((await icon()) !== monoIcon, 'the tray icons were not redrawn');
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#run')).backgroundColor);
+  const spaceBg = await bg();
+  await page.click('#theme-btn');
+  await page.click('#theme-menu [data-theme="test-mono"]');
+  expect((await bg()) !== spaceBg, 'the page chrome did not restyle');
+  await page.goto(new URL(board('hold-the-door'), page.url()).href);
+  await page.waitForFunction(() => window.game);
+  t = await themeState(page);
+  expect(t.body.join() === 'theme-test-mono' && t.stored === 'test-mono', `after a reload: ${JSON.stringify(t)}`);
+  expect((await boardPixel(page, 5, 5)) === mono, 'the reloaded board is not in the stored theme');
+  await page.goto(new URL(`${board('hold-the-door')}&theme=space`, page.url()).href);
+  await page.waitForFunction(() => window.game);
+  t = await themeState(page);
+  expect(t.body.join() === 'theme-space' && t.stored === 'test-mono', `?theme=space: ${JSON.stringify(t)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('themes: switching redraws the picker thumbnails, your machine and your boards', async (open) => {
+  const draft = { name: 'Straight down', takes: 1, tray: { plank: 1 }, spout: { x: 100, y: 60 }, goal: { x: 50, y: 480, w: 100, h: 96 }, walls: [[20, 580, 780, 580]] };
+  const { page, errors } = await open(board('first-take'), `localStorage.setItem('overdub.draft', ${JSON.stringify(JSON.stringify(draft))})`);
+  await playGolden(page);
+  await page.evaluate(() => game.finish());
+  await page.evaluate(() => game.openSelect());
+  expect(await page.locator('#mine-grid img').count() === 1, 'your board is not listed');
+  expect(await page.locator('#select-grid .has-machine').count() === 1, 'no machine thumbnail for the solved board');
+  const srcs = () => page.evaluate(() => [...document.querySelectorAll('#select-grid img, #mine-grid img')].map((i) => i.src));
+  const before = await srcs();
+  await page.evaluate(() => game.setTheme('test-mono'));
+  const after = await srcs();
+  expect(before.length === after.length && before.length >= LEVELS.length, `thumbnail count changed: ${before.length} -> ${after.length}`);
+  const same = after.filter((s, i) => s === before[i]).length;
+  expect(same === 0, `${same} of ${after.length} thumbnails were not redrawn`);
+  expect(await page.evaluate(() => game.theme()) === 'test-mono', 'setTheme did not switch');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('themes: on a narrow phone the 🎨 lives in the board picker', async (open) => {
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+  const { page, errors } = await open('?theme=test-mono', null, phone);
+  expect(await page.locator('#theme-btn').isHidden(), 'the header 🎨 should make room on a narrow phone');
+  const first = () => page.evaluate(() => document.querySelector('#select-grid img').src);
+  const before = await first();
+  await page.locator('#theme-btn-picker').tap();
+  expect((await themeState(page)).menu.join() === 'space,test-mono*', 'the menu did not open from the picker');
+  await page.locator('#theme-menu [data-theme="space"]').tap();
+  expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
+  expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');
+  expect((await first()) !== before, 'the picker thumbnails were not redrawn');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);
