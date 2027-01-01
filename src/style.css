@@ -232,7 +232,7 @@ canvas#board.enter { animation: enter 0.35s ease-out; }
 #editor { display: none; }
 body.editing #editor { display: block; }
 body.editing aside > :not(#editor) { display: none; }
-body.editing #prev-btn, body.editing #next-btn, body.editing #timeline, body.editing #handles { visibility: hidden; }
+body.editing #prev-btn, body.editing #next-btn, body.editing #timeline, body.editing #handles, body.editing #tip { visibility: hidden; }
 body.picking.editing aside { display: none; }
 #editor h2 { margin: 12px 0 6px; }
 .ed-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }

@@ -1,5 +1,5 @@
 import { LEVELS } from './levels.js';
-import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState } from './fx.js';
+import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes } from './custom.js';
 import { createEditor } from './editor.js';
@@ -90,7 +90,9 @@ function startLevel(level, i, custom, attract = false) {
   state.lastRec = null;
   state.misses = 0;
   state.hint = null;
+  state.notice = null;
   state.tip = attract ? null : pickTip(level);
+  Object.assign(partsHistory, { key: null, last: null, undo: [], redo: [] });
   toBuild();
 }
 
@@ -121,6 +123,7 @@ function toBuild() {
   state.tick = 0;
   state.peek = null;
   state.peekPlaying = false;
+  state.hover = state.lockedHover = null;
   hideCard();
   if (planning()) buildPlanTimeline();
   renderChrome();
@@ -259,7 +262,10 @@ function finishRun(allowEncore = true) {
       [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake], hintOffer()],
     );
   } else {
-    if (!state.rec.scripted) state.misses++;
+    if (!state.rec.scripted && !state.rec.counted) {
+      state.rec.counted = true;
+      state.misses++;
+    }
     showCard(
       `<b>${state.level.takes > 1 ? 'Out of takes.' : 'Missed.'}</b> ${missReason()}<br>${state.level.takes > 1 ? 'Redo this take, or undo a ghost to change an earlier take.' : 'Move your parts and try again.'}`,
       [['↺ Redo take', redoTake, true], state.committed.length ? ['⤺ Undo last ghost', undoEcho] : null, hintOffer()],
@@ -353,13 +359,33 @@ function partAt(x, y) {
 }
 
 function pickFromTray(type) {
-  if (state.mode !== 'build') toBuild();
+  if (state.mode !== 'build') redoTake();
   if (used(type) >= (state.level.tray[type] || 0)) return;
   dropHeld();
   const part = { id: state.nextId++, type, x: snap(state.mouse.x || W / 2), y: snap(state.mouse.y || H / 2), angle: 0 };
   state.current.push(part);
   state.held = { part, isNew: true, from: null, dx: 0, dy: 0 };
   renderChrome();
+}
+
+/** Keyboard placement: the nearest free spot to the middle of the board, selected so arrows and Q/E work on it. */
+function placeFromKeyboard(type) {
+  pickFromTray(type);
+  const part = state.held?.part;
+  if (!part) return;
+  const spots = [];
+  for (let x = 40; x < W; x += 20) for (let y = 40; y < H; y += 20) spots.push([x, y]);
+  spots.sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - H / 2) - Math.hypot(b[0] - W / 2, b[1] - H / 2));
+  const spot = spots.find(([x, y]) => Object.assign(part, { x, y }) && placeable(part));
+  if (!spot) return dropHeld(true);
+  dropHeld();
+}
+
+/** Arrow keys nudge the selected part one grid step, if it may go there. */
+function nudge(part, dx, dy) {
+  const from = { x: part.x, y: part.y };
+  Object.assign(part, { x: part.x + dx, y: part.y + dy });
+  if (!placeable(part)) Object.assign(part, from);
 }
 
 function dropHeld(cancel = false) {
@@ -390,25 +416,32 @@ function sameTake(parts, golden) {
   return parts.length === golden.length && golden.every((g) => parts.some((p) => p.type === g.type && Math.hypot(p.x - g.x, p.y - g.y) < 40));
 }
 
+/** The first take where the player's route leaves the golden one. */
+function hintTake() {
+  const sol = state.level.solution;
+  const j = state.committed.slice(0, sol.length).findIndex((t, i) => !sameTake(t.parts, sol[i]));
+  return j < 0 ? Math.min(takeIndex(), sol.length - 1) : j;
+}
+
 function hintOffer() {
   const sol = state.level.solution;
   if (state.misses < HINT_AFTER || !sol?.length || state.demo) return null;
-  if (state.hint?.level === 2) return null;
-  return [state.hint ? '💡 Show the part' : '💡 Nudge', giveHint];
+  const level = state.hint?.take === hintTake() ? state.hint.level : 0;
+  if (level === 2) return null;
+  return [level ? '💡 Show the part' : '💡 Nudge', giveHint];
 }
 
-/** Points at the maker's part for the first take where the player's route leaves the golden one. */
+/** Points at the maker's part for the take where the player's route leaves the golden one. */
 function giveHint() {
   const sol = state.level.solution;
-  let j = state.committed.findIndex((t, i) => !sameTake(t.parts, sol[i] || []));
-  if (j < 0) j = Math.min(takeIndex(), sol.length - 1);
+  const j = hintTake();
   const n = sol[j].length;
   const level = state.hint?.take === j || !n ? 2 : 1;
   state.hint = { take: j, level };
   redoTake();
   const away = j < takeIndex() ? ` Your ghost ${j + 1} went another way, so ⤺ undo back to take ${j + 1} to follow it.` : '';
   if (!n) notify(`💡 The maker's take ${j + 1} uses no parts at all: run it empty and keep it as ghost ${j + 1}.${away}`, 9000);
-  else if (level === 1) notify(`💡 The maker's take ${j + 1} part${n > 1 ? 's go' : ' goes'} somewhere in the glow.${away}`, 9000);
+  else if (level === 1) notify(`💡 The maker's take ${j + 1} ${n > 1 ? 'parts go' : `${PART_TYPES[sol[j][0].type].label.toLowerCase()} goes`} somewhere in the glow.${away}`, 9000);
   else notify(`💡 The dashed outline is exactly where the maker put ${n > 1 ? 'them' : 'it'}.${away}`, 9000);
 }
 
@@ -455,6 +488,8 @@ function placeable(part) {
   return !problemFor(part);
 }
 
+const editable = (p) => (p && state.current.includes(p) ? p : null);
+
 function removePart(part) {
   state.current = state.current.filter((p) => p !== part);
   if (state.selected === part) state.selected = null;
@@ -484,9 +519,16 @@ function restoreParts(from, to) {
   trackParts();
   const h = partsHistory;
   if (!from.length) return;
+  const parts = JSON.parse(from.at(-1));
+  const kept = state.committed.flatMap((t) => t.parts);
+  const fits = parts.every((p, i) => {
+    const others = kept.concat(parts.filter((_, k) => k !== i));
+    return validPlacement(state.level, p, others) && [...kept, ...parts].filter((q) => q.type === p.type).length <= (state.level.tray[p.type] || 0);
+  });
+  if (!fits) return notify("Can't undo that far: those parts no longer fit this board.");
   to.push(h.last);
   h.last = from.pop();
-  state.current = JSON.parse(h.last);
+  state.current = parts;
   state.selected = null;
   state.hover = null;
   renderChrome();
@@ -537,7 +579,7 @@ canvas.addEventListener('pointerdown', (e) => {
     else dropHeld();
     return;
   }
-  if (state.mode !== 'build') toBuild();
+  if (state.mode !== 'build') redoTake();
   const p = partAt(state.mouse.x, state.mouse.y);
   state.selected = p;
   if (p) state.held = { part: p, isNew: false, from: { x: p.x, y: p.y, angle: p.angle }, dx: state.mouse.x - p.x, dy: state.mouse.y - p.y };
@@ -562,7 +604,7 @@ canvas.addEventListener('contextmenu', (e) => {
 canvas.addEventListener(
   'wheel',
   (e) => {
-    const p = state.held?.part || state.hover;
+    const p = editable(state.held?.part || state.hover);
     if (!p || state.mode !== 'build' || state.demo || editor.active) return;
     e.preventDefault();
     rotate(p, e.deltaY > 0 ? 1 : -1);
@@ -572,13 +614,13 @@ canvas.addEventListener(
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
-  if (e.target instanceof HTMLInputElement) return;
+  if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || /^(Arrow|Home|End|Page)/.test(e.key))) return;
+  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return;
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
   }
   if (editor.active) return e.key === 'm' || e.key === 'M' ? audio.setMuted(!audio.muted) : editor.onKey(e);
-  if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
   if (state.encore) {
     e.preventDefault();
     endEncore();
@@ -591,7 +633,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     return e.shiftKey || e.key === 'y' ? redoParts() : undoParts();
   }
-  const target = state.held?.part || state.selected || state.hover;
+  const target = editable(state.held?.part || state.selected || state.hover);
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -614,6 +656,16 @@ window.addEventListener('keydown', (e) => {
     case 'f':
     case 'F':
       state.fast = true;
+      break;
+    case 'ArrowLeft':
+    case 'ArrowRight':
+    case 'ArrowUp':
+    case 'ArrowDown':
+      if (target && state.mode === 'build' && !state.held) {
+        e.preventDefault();
+        const step = e.shiftKey ? 50 : 10;
+        nudge(target, { ArrowLeft: -step, ArrowRight: step }[e.key] || 0, { ArrowUp: -step, ArrowDown: step }[e.key] || 0);
+      }
       break;
     case 'p':
     case 'P':
@@ -641,6 +693,7 @@ window.addEventListener('keydown', (e) => {
       break;
   }
 });
+document.addEventListener('click', (e) => e.detail > 0 && e.target.closest?.('button')?.blur());
 window.addEventListener('keyup', (e) => {
   if (e.key === 'f' || e.key === 'F') state.fast = false;
 });
@@ -666,12 +719,14 @@ function stopDemo() {
 }
 
 function snapshot() {
-  return { committed: state.committed.slice(), current: state.current.map((p) => ({ ...p })) };
+  return { committed: state.committed.slice(), current: state.current.map((p) => ({ ...p })), misses: state.misses, hint: state.hint };
 }
 
 function restore(saved) {
   state.committed = saved.committed;
   state.current = saved.current;
+  state.misses = saved.misses;
+  state.hint = saved.hint;
   state.lastRec = null;
   toBuild();
 }
@@ -708,11 +763,12 @@ async function watchSolution({ takes = state.level.solution, notes = state.level
     }
   }
   if (!alive()) return;
-  state.demo = null;
+  demo.done = true;
+  demo.caption = 'That was the whole machine.';
   if (outro) outro(saved);
   else
     showCard('<b>That\'s one solution.</b><br>Your turn.', [
-      ['Back to my attempt', () => restore(saved), true],
+      ['Back to my attempt', stopDemo, true],
       ['Start fresh', restartLevel],
     ]);
   renderChrome();
@@ -729,8 +785,11 @@ function offerShared(takes) {
       outro: (saved) =>
         showCard('<b>That\'s their machine.</b><br>Now build your own, or start from theirs.', [
           ['✎ Build my own', restartLevel, true],
-          ['Start from theirs', () => restore(saved)],
-          ['↺ Watch again', watch],
+          ['Start from theirs', stopDemo],
+          ['↺ Watch again', () => {
+            stopDemo();
+            watch();
+          }],
         ]),
     });
   showCard(`<b>Someone sent you a machine.</b><br>${takes.length} take${takes.length > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}, and it reaches the goal.`, [
@@ -743,7 +802,7 @@ function offerShared(takes) {
 // ---------- chrome ----------
 
 function statusText() {
-  if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'} (Esc to stop)`;
+  if (state.demo) return `▶ ${state.demo.caption || 'Watching a solution…'} (Esc ${state.demo.done ? 'to go back' : 'to stop'})`;
   if (state.notice && performance.now() < state.notice.until) return state.notice.text;
   const lv = state.level;
   const k = takeIndex();
@@ -795,6 +854,7 @@ function renderChrome() {
       pickFromTray(type);
       state.trayDrag = true;
     };
+    b.onclick = (e) => !e.detail && !state.demo && placeFromKeyboard(type);
     $('tray').append(b);
   }
   const canKeep = state.mode === 'result' && !state.rec.success && takesLeft() > 0;
@@ -838,7 +898,7 @@ function starString(n, total = 3) {
 }
 
 function showCard(html, buttons) {
-  if (state.demo) return;
+  if (state.demo && !state.demo.done) return;
   $('card-text').innerHTML = html;
   $('card-buttons').innerHTML = '';
   for (const btn of buttons.filter(Boolean)) {
@@ -1092,7 +1152,7 @@ function drawBase(c, t, thumb = false) {
     for (const gt of lv.gates || []) {
       const { x, y, align } = gateLabelAt(gt.wall);
       c.textAlign = align;
-      c.fillText(`gate: ${gt.opensWhen.join('+')}`, x, y);
+      c.fillText(gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open', x, y);
     }
     c.textAlign = 'left';
   }
@@ -1120,7 +1180,7 @@ function drawPhased(c, walls = [], present, color, text, thumb) {
       if (!thumb) {
         c.save();
         c.setLineDash([6, 8]);
-        c.lineDashOffset = -performance.now() / 80;
+        c.lineDashOffset = calm.matches ? 0 : -performance.now() / 80;
         line(c, ax, ay, bx, by, 2, '#ffffffaa');
         c.restore();
       }
@@ -1768,14 +1828,19 @@ function drawScene() {
 const mid = ([ax, ay, bx, by]) => [(ax + bx) / 2, (ay + by) / 2];
 const TIPS = [
   ['scaffold', (lv) => [...mid(lv.scaffold[0]), 'Scaffolding stands in take 1 only. Later takes fall through it, but ghost 1 still rolls along it.']],
-  ['fans', (lv) => [lv.fans[0].x + lv.fans[0].w / 2, lv.fans[0].y + lv.fans[0].h / 2, lv.fans[0].when ? `Moving air pushes marbles. This fan only blows while plate ${lv.fans[0].when.join(' + ')} is pressed.` : 'Moving air pushes marbles along.']],
+  ['fans', (lv) => [lv.fans[0].x + lv.fans[0].w / 2, lv.fans[0].y + lv.fans[0].h / 2, lv.fans[0].when?.length ? `Moving air pushes marbles. This fan only blows while plate ${lv.fans[0].when.join(' + ')} is pressed.` : 'Moving air pushes marbles along.']],
   ['portals', (lv) => [lv.portals[0].a[0], lv.portals[0].a[1], 'Roll into a ring and you come out of its partner at the same speed. Ghosts use them too.']],
   ['tallies', (lv) => [...mid(lv.tallies[0].wall), `Glass breaks once ${lv.tallies[0].need} different marbles have touched it. Each ghost counts as one.`]],
   ['belts', (lv) => [...mid(lv.belts[0].wall), 'A belt carries whatever lands on it along its chevrons. Ghosts ride it too.']],
   ['seesaws', (lv) => [lv.seesaws[0].x, lv.seesaws[0].y, 'Land on one end of a seesaw and the other end flings up. A ghost landing on it slams it just as hard.']],
   ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
-  ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, `Plate ${lv.plates[0].id}: while a marble or a ghost sits on it, gate ${lv.plates[0].id} stays open.`]],
+  ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, plateTip(lv, lv.plates[0].id)]],
 ];
+
+function plateTip(lv, id) {
+  const drives = [(lv.gates || []).some((g) => g.opensWhen.includes(id)) && 'a gate stays open', (lv.fans || []).some((f) => f.when?.includes(id)) && 'a fan blows'].filter(Boolean);
+  return `Plate ${id}: while a marble or a ghost sits on it, ${drives.length ? drives.join(' and ') : 'it counts as pressed'}.`;
+}
 
 function pickTip(lv) {
   const entry = TIPS.find(([key]) => lv[key]?.length && !state.tipsSeen.includes(key));
@@ -1795,20 +1860,23 @@ function dismissTip() {
 function placeTip() {
   const el = $('tip');
   const t = state.tip;
-  const show = !!t && state.mode === 'build' && !state.demo && !state.attract && $('card').hidden;
+  const show = !!t && state.mode === 'build' && !state.demo && !state.attract && !state.held && !editor.active && $('card').hidden;
   el.hidden = !show;
   if (!show) return;
-  if (el.dataset.key !== t.key) {
-    el.dataset.key = t.key;
+  if (el.dataset.text !== t.text) {
+    el.dataset.text = t.text;
     $('tip-text').textContent = t.text;
   }
   const r = canvas.getBoundingClientRect();
   const stage = $('stage').getBoundingClientRect();
   const below = t.y < 150;
   el.classList.toggle('below', below);
-  el.style.left = `${r.left - stage.left + (Math.max(140, Math.min(W - 140, t.x)) / W) * r.width}px`;
+  const half = Math.min(el.offsetWidth / 2, r.width / 2);
+  const px = (t.x / W) * r.width;
+  const cx = Math.max(half, Math.min(r.width - half, px));
+  el.style.left = `${r.left - stage.left + cx}px`;
   el.style.top = `${r.top - stage.top + ((t.y + (below ? 16 : -16)) / H) * r.height}px`;
-  el.style.setProperty('--arrow', `${((t.x - Math.max(140, Math.min(W - 140, t.x))) / W) * r.width}px`);
+  el.style.setProperty('--arrow', `${px - cx}px`);
 }
 $('tip-ok').onclick = dismissTip;
 
@@ -1911,7 +1979,7 @@ const VOICES = [
 const audio = {
   ctx: null,
   out: null,
-  muted: localStorage.getItem('overdub.muted') === '1',
+  muted: load('overdub.muted', 0, (v) => v === 0 || v === 1) === 1,
   unlock() {
     if (this.ctx) return;
     this.ctx = new AudioContext();
@@ -1939,9 +2007,10 @@ const audio = {
   },
   setMuted(m) {
     this.muted = m;
-    localStorage.setItem('overdub.muted', m ? '1' : '0');
+    save('overdub.muted', m ? 1 : 0);
     $('mute').textContent = m ? '🔇' : '🔊';
     if (m) this.bedStop(0.2);
+    else if (state.mode === 'run' && !state.paused) this.bedSync(state.tick);
   },
   /** A low drone in the board's key under a run; each ghost that arms adds a tone and opens it up. */
   bedStart() {
@@ -1957,7 +2026,7 @@ const audio = {
     lp.type = 'lowpass';
     lp.frequency.value = 380;
     lp.connect(gain).connect(this.out);
-    this.bed = { gain, lp, oscs: [], root, scale: SCALES[k % SCALES.length], layers: 0 };
+    this.bed = { gain, lp, oscs: [], root, scale: SCALES[k % SCALES.length], armed: new Set() };
     this.bedTone(root, 'sine', 1);
     this.bedTone(root * 1.003, 'triangle', 0.4);
     this.bedTone(root * 1.5, 'sine', 0.35);
@@ -1979,12 +2048,21 @@ const audio = {
   },
   bedArm(i) {
     const b = this.bed;
-    if (!b) return;
+    if (!b || b.armed.has(i)) return;
     const now = this.ctx.currentTime;
-    b.layers++;
+    b.armed.add(i);
     this.bedTone(b.root * Math.pow(2, (b.scale[(2 + 2 * i) % 5] + 12) / 12), 'sine', 0.5, 0.8);
-    b.lp.frequency.setTargetAtTime(380 + 320 * b.layers, now, 0.4);
-    b.gain.gain.setTargetAtTime(BED_GAIN * (1 + 0.3 * b.layers), now, 0.5);
+    b.lp.frequency.setTargetAtTime(380 + 320 * b.armed.size, now, 0.4);
+    b.gain.gain.setTargetAtTime(BED_GAIN * (1 + 0.3 * b.armed.size), now, 0.5);
+  },
+  /** Rebuilds the bed for a run resumed at tick t: the drone plus every ghost armed and unmuted by then. */
+  bedSync(t) {
+    if (state.encore || !state.rec) return;
+    this.bedStart();
+    state.committed.forEach((_, i) => {
+      const at = state.rec.armedAt[i];
+      if (at >= 0 && at <= t && !(mutedAt(i) >= 0 && t > mutedAt(i))) this.bedArm(i);
+    });
   },
   bedStop(fade = 0.8) {
     const b = this.bed;
@@ -2082,6 +2160,7 @@ $('mute').onclick = () => {
 };
 audio.setMuted(audio.muted);
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+document.addEventListener('visibilitychange', () => (document.hidden ? audio.ctx?.suspend() : audio.ctx?.resume()));
 
 const fxCooldown = new Map();
 function fxReady(key, t, gap = 12) {
@@ -2091,7 +2170,10 @@ function fxReady(key, t, gap = 12) {
   return true;
 }
 
+let fxLastT = -1;
 function playEvents(t) {
+  if (t < fxLastT) fxCooldown.clear();
+  fxLastT = t;
   const emit = (ev, gain, color = LIVE, src = 'live') => {
     if (!fxReady(`${src}:${ev.kind}:${ev.echo ?? ""}`, t)) return;
     if (state.attract) pulseTitle(ev.x, src === 'live' ? TAKE_COLORS[takeIndex()] : color);
@@ -2195,7 +2277,7 @@ function stepEncore(now) {
   e.last = tick;
   state.tick = tick;
   const ease = (v) => v * v * (3 - 2 * v);
-  e.zoom = ease(Math.min(1, secs / 0.6)) * ease(Math.max(0, Math.min(1, (e.to - tick) / 18)));
+  e.zoom = calm.matches ? 0 : ease(Math.min(1, secs / 0.6)) * ease(Math.max(0, Math.min(1, (e.to - tick) / 18)));
   if (tick >= e.to) endEncore();
 }
 
@@ -2267,7 +2349,8 @@ function drawPoster(c) {
   c.fillStyle = '#ffd16633';
   c.fillText('★'.repeat(3 - stars), W - 24, H + 34);
   c.textAlign = 'left';
-  let x = 250;
+  c.font = '700 22px system-ui';
+  let x = Math.max(250, 48 + c.measureText(state.level.name).width);
   paths.forEach((_, i) => {
     const last = i === paths.length - 1;
     const color = last ? LIVE : TAKE_COLORS[i];
@@ -2467,6 +2550,8 @@ function togglePlay() {
     state.paused = false;
     hideCard();
   } else state.paused = !state.paused;
+  if (state.paused) audio.bedStop(0.3);
+  else if (state.tick > 0) audio.bedSync(state.tick);
   renderChrome();
 }
 
@@ -2537,9 +2622,16 @@ function loadShare(hash) {
 function showShare(url = shareLink(), title = state.custom ? 'Share this board' : 'Share these takes') {
   if (!url) return;
   navigator.clipboard?.writeText(url).catch(() => {});
-  showCard(`<b>${title}</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', hideCard, true]]);
+  const under = $('card').hidden ? null : { html: $('card-text').innerHTML, buttons: [...$('card-buttons').children] };
+  const close = () => {
+    if (!under) return hideCard();
+    $('card-text').innerHTML = under.html;
+    $('card-buttons').replaceChildren(...under.buttons);
+    placeCard();
+  };
+  showCard(`<b>${title}</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', close, true]]);
   const input = $('share-url');
-  input.onkeydown = (e) => e.key === 'Escape' && hideCard();
+  input.onkeydown = (e) => e.key === 'Escape' && close();
   input.focus();
   input.select();
 }
@@ -2622,6 +2714,12 @@ function machineThumbnail(i, machine) {
 
 function openSelect() {
   if (state.demo) stopDemo();
+  if (state.encore) endEncore();
+  if (state.mode === 'run' && !state.paused) {
+    state.paused = true;
+    audio.bedStop(0.3);
+    renderChrome();
+  }
   const grid = $('select-grid');
   grid.innerHTML = '';
   LEVELS.forEach((l, i) => {
@@ -2648,6 +2746,17 @@ function openSelect() {
   document.body.classList.add('picking');
 }
 
+const mineThumbs = new Map();
+function mineThumbnail(slot, level) {
+  const sig = JSON.stringify({ ...level, name: 0, par: 0, tray: 0 });
+  const hit = mineThumbs.get(slot);
+  if (hit?.sig === sig) return hit.url;
+  const url = thumbnailOf(level, 'mine');
+  thumbs.delete('mine');
+  mineThumbs.set(slot, { sig, url });
+  return url;
+}
+
 function renderMine() {
   const mine = editor.boards().filter((b) => !b.blank);
   $('select-mine').hidden = !mine.length;
@@ -2657,7 +2766,7 @@ function renderMine() {
     const card = document.createElement('button');
     card.className = 'board-card mine' + (b.solved ? ' solved' : '');
     card.title = `Edit ${b.name}`;
-    card.innerHTML = `<img src="${thumbnailOf(b.level, `custom:${JSON.stringify(b.level)}`)}" alt="" draggable="false"><div class="row"><span class="name"></span></div><div class="row meta"><span>${b.level.takes} take${b.level.takes > 1 ? 's' : ''} · par ${b.level.par}</span><span>${b.solved ? '✓ ready to share' : 'draft'}</span></div>`;
+    card.innerHTML = `<img src="${mineThumbnail(b.i, b.level)}" alt="" draggable="false"><div class="row"><span class="name"></span></div><div class="row meta"><span>${b.level.takes} take${b.level.takes > 1 ? 's' : ''} · par ${b.level.par}</span><span>${b.solved ? '✓ ready to share' : 'draft'}</span></div>`;
     card.querySelector('.name').textContent = b.name;
     card.onclick = () => editor.openBoard(b.i);
     grid.append(card);
@@ -2679,14 +2788,13 @@ function closeSelect() {
   }
 }
 
-const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The attract run plays the title: the letter above each hit lights up in that take's colour. */
 function pulseTitle(x, color) {
   if ($('select').hidden) return;
   const letters = document.querySelectorAll('.big-title span');
   const el = letters[Math.max(0, Math.min(letters.length - 1, Math.floor((x / W) * letters.length)))];
-  const lift = calmMotion.matches ? 'none' : 'translateY(-6px) scale(1.08)';
+  const lift = calm.matches ? 'none' : 'translateY(-6px) scale(1.08)';
   const glow = { color, textShadow: `0 0 22px ${color}`, transform: lift };
   el.animate([glow, { ...glow, offset: 0.3 }, { color: getComputedStyle(el).getPropertyValue('--c'), textShadow: `0 0 22px ${color}00`, transform: 'none' }], { duration: 600, easing: 'ease-out' });
 }

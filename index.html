@@ -23,7 +23,7 @@
       <div id="hud">
         <div>
           <div id="title"></div>
-          <div id="status"></div>
+          <div id="status" aria-live="polite"></div>
         </div>
         <div id="takes"></div>
       </div>
@@ -45,7 +45,7 @@
       </div>
       <div id="tip" hidden role="note"><p id="tip-text"></p><button id="tip-ok">Got it</button></div>
       <div id="card" hidden>
-        <div id="card-text"></div>
+        <div id="card-text" aria-live="polite"></div>
         <div id="card-buttons"></div>
       </div>
     </section>
@@ -84,7 +84,7 @@
         <ul>
           <li>Drag a part from the tray onto the board, or click it then click the board</li>
           <li>Click a part you placed this take to select it, then use its ⟲ ⟳ ⇄ ✕ buttons, or drag it</li>
-          <li>Shortcuts: scroll / Q / E / R rotate, Delete removes, Ctrl+Z / Ctrl+Shift+Z undo and redo</li>
+          <li>Shortcuts: scroll / Q / E / R rotate, arrows nudge, Delete removes, Ctrl+Z / Ctrl+Shift+Z undo and redo</li>
           <li>Space runs (or redoes after a run), Enter keeps the take</li>
           <li>Hold F while running to fast-forward. P pauses; drag the timeline (or , and .) to scrub</li>
           <li>B opens the board picker, M mutes</li>

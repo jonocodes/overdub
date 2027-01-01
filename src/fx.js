@@ -7,7 +7,7 @@ const add = (p) => {
 let shake = 0;
 let flash = 0;
 let flashColor = '#ffffff';
-const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+export const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 export function sparks(x, y, color, n = 8, speed = 160) {
   if (calm.matches) n = Math.ceil(n / 2);

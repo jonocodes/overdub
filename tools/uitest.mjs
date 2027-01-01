@@ -64,12 +64,17 @@ async function playGolden(page, { keepLast = false } = {}) {
 
 await test('watching a solution does not count as solving', async (open) => {
   const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => game.place([{ type: 'plank', x: 600, y: 300, angle: 0 }]));
   await page.click('#watch');
-  await page.waitForFunction(() => !window.game.state.demo, null, { timeout: 30000 });
-  await page.keyboard.press('p');
-  await page.waitForFunction(() => window.game.state.mode === 'result', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game.state.demo?.done, null, { timeout: 30000 });
+  await page.keyboard.press(' ');
+  await page.keyboard.press(' ');
+  await page.mouse.click(400, 300);
   const s = await storage(page);
   expect(!s.solved?.includes('first-take'), `solved=${s.solved}`);
+  await page.keyboard.press('Escape');
+  const st = await page.evaluate(() => ({ mode: game.state.mode, demo: !!game.state.demo, current: game.state.current.map((p) => `${p.x},${p.y}`) }));
+  expect(st.mode === 'build' && !st.demo && st.current.join() === '600,300', `Esc did not return to the attempt: ${JSON.stringify(st)}`);
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -255,7 +260,7 @@ await test('ambient bed: a drone under each run, a layer per armed ghost, gone a
       g.run();
       let most = -1;
       await new Promise((res) => (function poll() {
-        if (g.audio.bed) most = Math.max(most, g.audio.bed.layers);
+        if (g.audio.bed) most = Math.max(most, g.audio.bed.armed.size);
         g.state.mode === 'run' ? requestAnimationFrame(poll) : res();
       })());
       layers.push(most);
@@ -421,8 +426,9 @@ await test('custom link: plays, watches the maker solution, saves nothing, and r
   expect(st.label === 'Custom' && st.title === 'Tiny First Take' && !st.watch && st.remix === '✎ Remix' && !st.share, JSON.stringify(st));
   expect(!(await picking(page)), 'picker opened over a custom link');
   await page.click('#watch');
-  await page.waitForFunction(() => !game.state.demo && game.state.mode === 'result', null, { timeout: 30000 });
+  await page.waitForFunction(() => game.state.demo?.done && game.state.mode === 'result', null, { timeout: 30000 });
   expect(await page.evaluate(() => game.state.rec.success), 'the maker solution missed');
+  await page.keyboard.press('Escape');
   await page.evaluate(() => { game.state.level.solution.forEach((t) => game.place(t)); game.run(); game.finish(); });
   await page.evaluate(() => { game.run(); game.finish(); });
   const s = await storage(page);
@@ -964,7 +970,7 @@ await test('build undo: Ctrl+Z steps back through placing, moving and removing, 
   const { page, errors } = await open(board('hold-the-door'));
   const parts = () => page.evaluate(() => JSON.stringify(game.state.current.map(({ x, y, angle }) => [x, y, angle])));
   const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => game.place([{ type: 'plank', x: 300, y: 120, angle: 15 }]));
+  await page.evaluate(() => game.place([{ type: 'long', x: 300, y: 120, angle: 15 }]));
   await settle();
   await page.evaluate(() => { game.state.current[0].x = 340; game.state.current[0].angle = 30; });
   await settle();
@@ -1031,6 +1037,96 @@ await test('solved cards show your own winning machine; a machine that no longer
   await page.evaluate(() => { game.loadLevel(0); game.place(game.state.level.solution[0]); game.run(); game.finish(); });
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.best'))['first-take'].machine);
   expect(JSON.stringify(stored) === JSON.stringify(LEVELS[0].solution), JSON.stringify(stored));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: a kept part under a resting mouse cannot be turned or deleted', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await page.evaluate(() => game.place([{ type: 'long', x: 350, y: 120, angle: 150 }]));
+  const box = await page.locator('#board').boundingBox();
+  await page.mouse.move(box.x + (350 / 800) * box.width, box.y + (120 / 600) * box.height);
+  await page.keyboard.press(' ');
+  await page.evaluate(() => game.finish());
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('e');
+  await page.mouse.wheel(0, 100);
+  const a = await page.evaluate(() => game.state.committed[0]?.parts[0].angle);
+  expect(a === 150, `locked part turned to ${a}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: Enter on a keyboard-focused button presses it instead of a shortcut', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await page.evaluate(() => { game.place([{ type: 'long', x: 350, y: 120, angle: 150 }]); game.run(); game.finish(); });
+  await page.focus('#card-buttons button:nth-child(2)');
+  await page.keyboard.press('Enter');
+  const st = await page.evaluate(() => ({ mode: game.state.mode, committed: game.state.committed.length }));
+  expect(st.mode === 'build' && st.committed === 0, `Enter on Redo did: ${JSON.stringify(st)}`);
+  await page.focus('#tray button');
+  await page.keyboard.press('Enter');
+  const held = await page.evaluate(() => ({ n: game.state.current.length, held: !!game.state.held }));
+  expect(held.n === 2 && !held.held, `Enter on a tray button: ${JSON.stringify(held)}`);
+  const before = await page.evaluate(() => game.state.selected && { x: game.state.selected.x, y: game.state.selected.y });
+  await page.keyboard.press('ArrowLeft');
+  const after = await page.evaluate(() => game.state.selected && { x: game.state.selected.x, y: game.state.selected.y });
+  expect(before && after && after.x === before.x - 10 && after.y === before.y, `arrow nudge: ${JSON.stringify([before, after])}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: shortcuts still work after touching the timeline', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => { game.place([{ type: 'plank', x: 600, y: 300, angle: 0 }]); game.run(); game.finish(); });
+  await page.click('#scrub');
+  await page.keyboard.press(' ');
+  expect((await page.evaluate(() => game.state.mode)) === 'build', 'Space after the scrubber did not redo');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: Ctrl+Z does not bring back parts from before Reset or from another board', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => game.place([{ type: 'plank', x: 600, y: 300, angle: 0 }]));
+  await page.waitForTimeout(100);
+  await page.click('#reset');
+  await page.keyboard.press('Control+z');
+  expect((await page.evaluate(() => game.state.current.length)) === 0, 'undo crossed Reset');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: the hint ladder moves on to the next take', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const miss = () => page.evaluate(() => { game.run(); game.finish(); });
+  await page.evaluate(() => game.place(game.state.level.solution[0]));
+  await miss();
+  await page.evaluate(() => game.keep());
+  for (let i = 0; i < 3; i++) {
+    await miss();
+    if (i < 2) await page.keyboard.press(' ');
+  }
+  const labels = () => page.evaluate(() => [...document.querySelectorAll('#card-buttons button')].map((b) => b.textContent));
+  expect((await labels()).includes('💡 Nudge'), JSON.stringify(await labels()));
+  await page.locator('#card-buttons button', { hasText: 'Nudge' }).click();
+  expect((await page.evaluate(() => game.state.hint)).take === 1, 'hint not on take 2');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: the game still starts when localStorage throws', async (open) => {
+  const { page, errors } = await open(board('first-take'), () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }));
+  expect(await page.evaluate(() => !!window.game), 'no game');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('review 2: replaying a solve fires its goal burst again', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  await page.evaluate(() => { game.place(game.state.level.solution[0]); });
+  await page.keyboard.press(' ');
+  await page.waitForFunction(() => game.state.mode === 'result' || game.state.encore, null, { timeout: 30000 });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => game.state.mode === 'result', null, { timeout: 30000 });
+  const before = await page.evaluate(() => game.fx().spawned);
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => game.state.mode === 'result', null, { timeout: 30000 });
+  const after = await page.evaluate(() => game.fx().spawned);
+  expect(after - before > 40, `replay spawned only ${after - before}`);
   expect(errors.length === 0, errors.join('; '));
 });
 

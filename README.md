@@ -28,7 +28,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Making boards
 
-**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, scaffolding, goal, spout, star, plates, gates, glass, fans, belts, seesaws, portals, mute pads, no-parts zones), the rules (takes and par) and the parts tray. You can keep up to 20 boards: the list at the top of the editor switches between them, **＋ New** starts another and 🗑 deletes the open one. Boards you've built also appear under **Your boards** at the end of the picker. They're saved in `localStorage` (`overdub.boards`, which takes over a single board saved under the older `overdub.draft`) as you go, and Ctrl+Z undoes within the open board. While the editor is open the URL is `#edit`, so a reload comes back to it. Mute pads have no palette tool yet, but drafts and `#custom/` links carry them.
+**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, scaffolding, goal, spout, star, plates, gates, glass, fans, belts, seesaws, portals, mute pads, no-parts zones), the rules (takes and par) and the parts tray. You can keep up to 20 boards: the list at the top of the editor switches between them, **＋ New** starts another and 🗑 deletes the open one. Boards you've built also appear under **Your boards** at the end of the picker. They're saved in `localStorage` (`overdub.boards`, which takes over a single board saved under the older `overdub.draft`) as you go, and Ctrl+Z undoes within the open board. While the editor is open the URL is `#edit`, so a reload comes back to it. Selecting a mute pad picks which ghost it silences.
 
 - **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
 - **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again (renaming and par don't, since they can't make it unsolvable). Par left on auto is your solution's part count, or the tray size before you solve it. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor as a new board, or into the open one if it's still the untouched starter.
@@ -58,7 +58,9 @@ The first board you open with scaffolding, a fan, portals, glass, a belt, a fixe
 
 ## Parts
 
-Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo placing, moving, turning and removing parts in the take you're building. A whole drag is one step, and kept takes are out of reach.
+Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo placing, moving, turning and removing parts in the take you're building. A whole drag is one step, and kept takes are out of reach. Undo never crosses a board start or Reset, and refuses a step whose parts no longer fit.
+
+From the keyboard, Tab to a tray button and press Enter to drop that part at the nearest free spot to the middle. Arrow keys nudge the selected part 10px (50 with Shift), and Q/E turn it. A button focused from the keyboard takes Enter and Space itself, and the shortcuts apply everywhere else, including after you touch the timeline.
 
 - **Plank / long plank:** fixed segments. Rotate them in 15° steps. No part may cut through a board wall, though it may touch one.
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
