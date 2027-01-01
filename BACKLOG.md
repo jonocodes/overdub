@@ -123,6 +123,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
 - [x] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
 
+### Queue 7 (scored 2027-01-01 04:30: fun, fits ghosts, looks cool, cheapness)
+
+- [ ] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
+- [ ] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
+- [ ] **Encore zoom** (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
+- [ ] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
+- [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -133,7 +141,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Nothing. Queue 4 is next (Daily remix, Tick medals), then Queue 5.
+- Boards for the new pieces: workflow wf_21473b52-374 designing Memory Lane, Crosswind, Belt Relay (integrate with /tmp/bs/integrate.py when it lands).
+- Queue 7 next, top first.
 
 ## Next (in priority order)
 
