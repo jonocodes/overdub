@@ -36,6 +36,8 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - A board seesaw may rest against a wall but not cut through one. Its swing is shaded red while it can't stand where it is, and ▶ Test won't start until it has room. Amber means the swing passes through a wall, which Catapult does on purpose, so it's only a warning.
 - Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A seesaw that can't stand where it is gets dropped, and so does a solution that doesn't fit the tray or doesn't reach the goal in the sim. A link that won't decode falls back to the picker with a notice.
 
+The first board you open with scaffolding, a fan, portals, glass, a belt, a fixed seesaw or plates shows a one-time tip pointing at that piece. **Got it** or running a take dismisses it, and seen tips are kept in `overdub.tips`.
+
 ## The ghost rules
 
 - A ghost replays its take's marble exactly and acts with infinite mass. It can push you and slam seesaws, but nothing pushes it.

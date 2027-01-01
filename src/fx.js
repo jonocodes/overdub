@@ -1,4 +1,9 @@
 const particles = [];
+let spawned = 0;
+const add = (p) => {
+  spawned++;
+  particles.push(p);
+};
 let shake = 0;
 let flash = 0;
 let flashColor = '#ffffff';
@@ -9,7 +14,7 @@ export function sparks(x, y, color, n = 8, speed = 160) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.4 + Math.random() * 0.8);
-    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, life: 0.35 + Math.random() * 0.25, age: 0, color, size: 1.5 + Math.random() * 1.5, g: 400, kind: 'spark' });
+    add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, life: 0.35 + Math.random() * 0.25, age: 0, color, size: 1.5 + Math.random() * 1.5, g: 400, kind: 'spark' });
   }
 }
 
@@ -18,12 +23,12 @@ export function confetti(x, y, colors, n = 70) {
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
     const v = 250 + Math.random() * 350;
-    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.4 + Math.random() * 0.8, age: 0, color: colors[i % colors.length], size: 3 + Math.random() * 3, g: 520, kind: 'confetti', spin: Math.random() * 10, rot: Math.random() * 6 });
+    add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.4 + Math.random() * 0.8, age: 0, color: colors[i % colors.length], size: 3 + Math.random() * 3, g: 520, kind: 'confetti', spin: Math.random() * 10, rot: Math.random() * 6 });
   }
 }
 
 export function ring(x, y, color, radius = 40) {
-  particles.push({ x, y, vx: 0, vy: 0, life: 0.45, age: 0, color, size: radius, g: 0, kind: 'ring' });
+  add({ x, y, vx: 0, vy: 0, life: 0.45, age: 0, color, size: radius, g: 0, kind: 'ring' });
 }
 
 export function kick(amount, color = '#ffffff', flashAmount = 0) {
@@ -65,7 +70,7 @@ export function stepFx(dt) {
 }
 
 export function fxState() {
-  return { shake, flash, particles: particles.length };
+  return { shake, flash, particles: particles.length, spawned };
 }
 
 export function shakeOffset() {

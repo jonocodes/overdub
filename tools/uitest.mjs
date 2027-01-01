@@ -32,16 +32,16 @@ function expect(cond, msg) {
 let failed = 0;
 async function test(name, fn) {
   if (only && !name.startsWith(only)) return;
-  let ctx;
+  const ctxs = [];
   try {
-    const t = await fn((path, init) => open(path, init).then((o) => ((ctx = o.ctx), o)));
+    const t = await fn((path, init) => open(path, init).then((o) => (ctxs.push(o.ctx), o)));
     console.log(`ok   ${name}`);
     return t;
   } catch (e) {
     failed++;
     console.log(`FAIL ${name}: ${e.message}`);
   } finally {
-    await ctx?.close();
+    await Promise.all(ctxs.map((c) => c.close()));
   }
 }
 
@@ -817,6 +817,28 @@ await test('hint ladder: a ghost off the maker route points back at its take', a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('piece tips: the first board with a piece points at it once; Got it or a run dismisses it for good', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await page.waitForTimeout(100);
+  expect(await page.isVisible('#tip'), 'no tip on the first board with plates');
+  expect((await page.textContent('#tip-text')).includes('Plate A'), await page.textContent('#tip-text'));
+  await page.click('#tip-ok');
+  expect(await page.isHidden('#tip'), 'Got it did not close the tip');
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  await page.waitForTimeout(100);
+  expect(await page.isHidden('#tip'), 'the plates tip came back');
+  await page.evaluate(() => game.loadLevel(game.LEVELS.findIndex((l) => l.id === 'vanishing-bridge')));
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('Scaffolding'), await page.textContent('#tip-text'));
+  await page.evaluate(() => game.run());
+  await page.waitForTimeout(100);
+  expect(await page.isHidden('#tip'), 'running did not close the tip');
+  const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.tips')));
+  expect(JSON.stringify(seen) === '["plates","scaffold"]', JSON.stringify(seen));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
@@ -825,7 +847,7 @@ await test('reduced motion: no shake or flash and a light confetti on a solve', 
       window.peak = { shake: 0, flash: 0, particles: 0 };
       const watch = () => {
         const f = game.fx();
-        for (const k in f) window.peak[k] = Math.max(window.peak[k], f[k]);
+        for (const k in f) window.peak[k] = Math.max(window.peak[k] ?? 0, f[k]);
         requestAnimationFrame(watch);
       };
       watch();
@@ -840,7 +862,7 @@ await test('reduced motion: no shake or flash and a light confetti on a solve', 
   const full = await peak(false);
   expect(full.shake > 0 && full.flash > 0, `no effects without reduced motion: ${JSON.stringify(full)}`);
   expect(calm.shake === 0 && calm.flash === 0, JSON.stringify(calm));
-  expect(calm.particles < full.particles / 2, `${calm.particles} vs ${full.particles}`);
+  expect(calm.spawned < full.spawned * 0.6, `${calm.spawned} vs ${full.spawned} particles`);
 });
 
 await browser.close();

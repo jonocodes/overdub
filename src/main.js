@@ -46,6 +46,7 @@ const state = {
   fast: false,
   paused: false,
   solved: new Set(load('overdub.solved', [], Array.isArray)),
+  tipsSeen: load('overdub.tips', [], Array.isArray),
   best: load('overdub.best', {}, (v) => v && typeof v === 'object' && !Array.isArray(v)),
   nextId: 1,
   lastRec: null,
@@ -89,6 +90,7 @@ function startLevel(level, i, custom, attract = false) {
   state.lastRec = null;
   state.misses = 0;
   state.hint = null;
+  state.tip = attract ? null : pickTip(level);
   toBuild();
 }
 
@@ -122,6 +124,7 @@ function toBuild() {
 
 function runCurrent({ scripted = !!state.demo } = {}) {
   if (state.mode === 'run') return;
+  if (!scripted) dismissTip();
   dropHeld();
   state.rec = runTake(state.level, allParts(), state.committed.map((t) => t.rec));
   state.rec.scripted = scripted;
@@ -1574,6 +1577,52 @@ function drawScene() {
   drawMarble(ctx, x, y, LIVE, 'live', spinAt(rec, t));
 }
 
+const mid = ([ax, ay, bx, by]) => [(ax + bx) / 2, (ay + by) / 2];
+const TIPS = [
+  ['scaffold', (lv) => [...mid(lv.scaffold[0]), 'Scaffolding stands in take 1 only. Later takes fall through it, but ghost 1 still rolls along it.']],
+  ['fans', (lv) => [lv.fans[0].x + lv.fans[0].w / 2, lv.fans[0].y + lv.fans[0].h / 2, lv.fans[0].when ? `Moving air pushes marbles. This fan only blows while plate ${lv.fans[0].when.join(' + ')} is pressed.` : 'Moving air pushes marbles along.']],
+  ['portals', (lv) => [lv.portals[0].a[0], lv.portals[0].a[1], 'Roll into a ring and you come out of its partner at the same speed. Ghosts use them too.']],
+  ['tallies', (lv) => [...mid(lv.tallies[0].wall), `Glass breaks once ${lv.tallies[0].need} different marbles have touched it. Each ghost counts as one.`]],
+  ['belts', (lv) => [...mid(lv.belts[0].wall), 'A belt carries whatever lands on it along its chevrons. Ghosts ride it too.']],
+  ['seesaws', (lv) => [lv.seesaws[0].x, lv.seesaws[0].y, 'Land on one end of a seesaw and the other end flings up. A ghost landing on it slams it just as hard.']],
+  ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, `Plate ${lv.plates[0].id}: while a marble or a ghost sits on it, gate ${lv.plates[0].id} stays open.`]],
+];
+
+function pickTip(lv) {
+  const entry = TIPS.find(([key]) => lv[key]?.length && !state.tipsSeen.includes(key));
+  if (!entry) return null;
+  const [x, y, text] = entry[1](lv);
+  return { key: entry[0], x, y, text };
+}
+
+function dismissTip() {
+  if (!state.tip) return;
+  state.tipsSeen.push(state.tip.key);
+  save('overdub.tips', state.tipsSeen);
+  state.tip = null;
+  $('tip').hidden = true;
+}
+
+function placeTip() {
+  const el = $('tip');
+  const t = state.tip;
+  const show = !!t && state.mode === 'build' && !state.demo && !state.attract && $('card').hidden;
+  el.hidden = !show;
+  if (!show) return;
+  if (el.dataset.key !== t.key) {
+    el.dataset.key = t.key;
+    $('tip-text').textContent = t.text;
+  }
+  const r = canvas.getBoundingClientRect();
+  const stage = $('stage').getBoundingClientRect();
+  const below = t.y < 150;
+  el.classList.toggle('below', below);
+  el.style.left = `${r.left - stage.left + (Math.max(140, Math.min(W - 140, t.x)) / W) * r.width}px`;
+  el.style.top = `${r.top - stage.top + ((t.y + (below ? 16 : -16)) / H) * r.height}px`;
+  el.style.setProperty('--arrow', `${((t.x - Math.max(140, Math.min(W - 140, t.x))) / W) * r.width}px`);
+}
+$('tip-ok').onclick = dismissTip;
+
 function placeHandles() {
   const el = $('handles');
   const p = state.selected;
@@ -1630,6 +1679,7 @@ function frame() {
   }
   draw();
   placeHandles();
+  placeTip();
   syncTimeline();
 }
 
