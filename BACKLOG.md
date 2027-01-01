@@ -152,6 +152,10 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **Harder mute board** (5,5,3,2 = 15): a second mute board where the pad is off the path or a trap, or ghost 2 replays a mute of ghost 1. Next board workflow.
 - [x] **Living title** (1,3,4,4 = 12): the OVERDUB title on the picker pulses with the ambient bed / attract run's hits, like a level meter.
 
+### Queue 11 (2027-01-01 09:00)
+
+- [ ] **Fresh-eyes review 2** (workflow wf_6253bc23-073): 4 reviewers (play UX, editor, visuals/audio/a11y, code) + adversarial verifiers over tonight's features; fix the confirmed findings, high first.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -164,7 +168,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
 - Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract to /tmp/bs, integrate.py with the full order (25 boards + new), add STEPS, move extracted files to /tmp/bs/old.
-- Queue 11: generate.
+- Queue 11: fresh-eyes review running; fix its confirmed findings when it lands.
 
 ## Next (in priority order)
 
