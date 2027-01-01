@@ -210,3 +210,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Loop-pedal layers: per-take voices (`VOICES` in main.js), stereo pan by x, ghosts louder and include bounces/bumps, master limiter. Not quantised (it would lag the visuals). Unverified by ear; checked by uitest (3 voices heard on Relay) and an offline render for levels.
   - Loop-pedal layers, Scaffolding + Vanishing Bridge (board 4: take 2 364 solutions, cheese 0), parts may not cut through walls (Relay's take-3 golden moved to plank 130,300,0).
   - Audit after the wall rule: first-take 555, boing 193, hold-the-door 181/2420, catapult 81, billiards 58, uphill 62, pinball 7, knock-twice 697/198, third-time 72, wormhole 531, relay 58/278, playground 337/974; every cheese line still 0.
+  - Pinball par 1; star at (380,240) needs the higher bumper spot (190,390/400).
