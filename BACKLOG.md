@@ -120,7 +120,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [ ] **Boards for the new pieces** (5,5,4,2 = 16): Memory Lane (ghost 1 rides vanished scaffolding and knocks you), Crosswind (a plate-powered sideways fan), Belt Relay (a conveyor and a ghost). Designed by a 3-agent workflow, solver-checked.
 - [x] **Encore video export** (4,3,5,3 = 15): record the encore with `canvas.captureStream()` + MediaRecorder and offer a .webm download, so a machine can be shared as a clip.
-- [ ] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
+- [x] **Take lanes** (3,5,4,3 = 15): after a solve, a strip under the board with one lane per take and its hits as notes — the loop-pedal layers made visible.
 - [ ] **Accessibility** (3,2,2,4 = 11): colour-blind-safe take colours (shape or pattern per take), `prefers-reduced-motion` turns off shake/flash.
 
 ## Idea pool (unscored)
@@ -242,3 +242,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Tick medals: solved card shows ⏱ time, new best / best, and the maker's (golden) time; best time saved in `overdub.best[id].time`.
   - Hold the Door: no-parts band (y 200–470) so take 2 has to catch the marble above take 1's plank. take 1 -> A 181→106, take 2 2419→335, cheese 0.
   - 🎞 Clip: records replay + encore (with game audio via a MediaStreamDestination tap) to `overdub-<board>.webm`; checked with ffprobe (vp9+opus, 800×600, ~9.5 s on Catapult) and frame grabs.
+  - Take lanes: canvas behind the timeline scrubber, one lane per take in its colour, a dot per hit/bounce/bump/portal/glass touch sized by impact, faint until that ghost arms; dots <4px apart skipped so rolling reads as a dotted line. Scrub track thinned to 2px so the middle lane shows.
