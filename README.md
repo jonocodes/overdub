@@ -80,7 +80,7 @@ From the keyboard, Tab to a tray button and press Enter to drop that part at the
 
 Under 900px wide (portrait) the sidebar stacks under the board: the board fills the width, the take buttons (Run, Keep, Redo, Undo ghost) sit in a bar right under it, then the parts tray, the board hint and the secondary buttons. "How it works" starts collapsed there. On a landscape phone (540px tall or less) the board fills the height and the header, buttons and tray share a column beside it. The result card becomes a sheet over the controls instead of covering the board. It's all CSS media queries, so the desktop layout is unchanged.
 
-On touch, drag a part from the tray onto the board, or tap it in the tray and then tap the board. Tap a placed part to get its ⟲ ⟳ ⇄ ✕ handles, which grow to finger size on coarse pointers, as do the timeline scrubber's thumb and the buttons. The board has `touch-action: none`, so dragging a part never scrolls the page, and double-tap zoom is off for the controls. `tools/mobile-shots.mjs` screenshots a portrait phone, a landscape phone and a tablet with touch emulation.
+On touch, drag a part from the tray onto the board (it rides a little above your finger so you can see where it lands), or tap it in the tray and then tap the board. Tap a placed part to get its ⟲ ⟳ ⇄ ✕ handles, which grow to finger size on coarse pointers, as do the timeline scrubber's thumb and the buttons. The board has `touch-action: none`, so dragging a part never scrolls the page, and double-tap zoom is off for the controls. `tools/mobile-shots.mjs` screenshots a portrait phone, a landscape phone and a tablet with touch emulation.
 
 ## Stars
 

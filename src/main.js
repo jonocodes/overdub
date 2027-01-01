@@ -611,14 +611,18 @@ function mousePos(e) {
   return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
 }
 
+const FINGER_LIFT = 70;
+
 function moveHeld() {
+  const lift = state.trayDrag && state.touch ? FINGER_LIFT : 0;
   state.held.part.x = snap(state.mouse.x - state.held.dx);
-  state.held.part.y = snap(state.mouse.y - state.held.dy);
+  state.held.part.y = snap(state.mouse.y - state.held.dy - lift);
 }
 
 window.addEventListener('pointermove', (e) => {
   if (editor.active) return;
   state.mouse = mousePos(e);
+  state.touch = e.pointerType === 'touch';
   if (!state.held && e.target !== canvas) return;
   if (state.held) moveHeld();
   else if (state.mode === 'build') {

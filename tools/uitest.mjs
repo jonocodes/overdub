@@ -1662,9 +1662,9 @@ async function touchDrag(page, from, to) {
   await touch('touchEnd');
 }
 
-await test('phone: drag a part from the tray onto the board by touch, turn it with a handle, and run', async (open) => {
+await test('phone: drag a part from the tray onto the board by touch (it rides above the finger), turn it with a handle, and run', async (open) => {
   const { page, errors } = await open(board('first-take'), null, PHONE);
-  await touchDrag(page, await centre(page, '#tray button'), await onBoard(page, 160, 120));
+  await touchDrag(page, await centre(page, '#tray button'), await onBoard(page, 160, 190));
   const placed = await page.evaluate(() => game.state.current.map((p) => `${p.type}@${p.x},${p.y}`));
   expect(placed.join() === 'plank@160,120', `placed ${placed}`);
   await page.waitForTimeout(800);
