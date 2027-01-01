@@ -1942,6 +1942,169 @@ await test('studio: picking it from the 🎨 menu restyles the page and redraws 
   expect(errors.length === 0, errors.join('; '));
 });
 
+const chalkPixel = (page, x, y) =>
+  page.evaluate(([x, y]) => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const cv = document.getElementById('board');
+    const k = cv.width / 800;
+    res([...cv.getContext('2d').getImageData(x * k, y * k, 1, 1).data].slice(0, 3).join());
+  }))), [x, y]);
+
+await test('chalk: every board renders built, mid-run and solved with no page errors', async (open) => {
+  const { page, errors } = await open(`${board('first-take')}&theme=chalk`);
+  const bad = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const spread = () => {
+      const cv = document.getElementById('board');
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let lo = 765;
+      let hi = 0;
+      for (let i = 0; i < d.length; i += 4 * 97) {
+        const v = d[i] + d[i + 1] + d[i + 2];
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      return hi - lo;
+    };
+    const out = [];
+    for (let i = 0; i < g.LEVELS.length; i++) {
+      g.loadLevel(i);
+      const sol = g.state.level.solution;
+      sol.forEach((take, k) => {
+        g.place(take);
+        if (k < sol.length - 1) {
+          g.run();
+          g.finish();
+          g.keep();
+        }
+      });
+      await frame();
+      if (spread() < 200) out.push(`${g.LEVELS[i].id} build looks blank`);
+      g.run();
+      g.state.paused = true;
+      g.state.tick = Math.floor(g.state.rec.ticks * 0.6);
+      await frame();
+      if (spread() < 200) out.push(`${g.LEVELS[i].id} mid-run looks blank`);
+      g.finish();
+      await frame();
+      if (!g.state.rec.success) out.push(`${g.LEVELS[i].id} golden did not solve`);
+    }
+    return out;
+  });
+  expect(await page.evaluate(() => game.theme()) === 'chalk', 'chalk is not active');
+  expect(bad.length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('chalk: the chalk wobble is seeded, so a paused frame redraws identically', async (open) => {
+  const { page, errors } = await open(`${board('quartet')}&theme=chalk`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const same = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => {
+      g.place(take);
+      if (k < sol.length - 1) {
+        g.run();
+        g.finish();
+        g.keep();
+      }
+    });
+    g.run();
+    g.state.paused = true;
+    g.state.tick = Math.floor(g.state.rec.ticks * 0.6);
+    await new Promise((r) => setTimeout(r, 1500));
+    const grab = () => {
+      const cv = document.getElementById('board');
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let h = 0;
+      for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) | 0;
+      return h;
+    };
+    await frame();
+    await frame();
+    const a = grab();
+    await frame();
+    return a === grab();
+  });
+  expect(same, 'two frames of the same paused tick differ');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('chalk: every part in every state, the picker, the editor and phones render with no page errors', async (open) => {
+  const { page, errors } = await open(`${board('billiards')}&theme=chalk`);
+  const drawn = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const types = ['plank', 'long', 'seesaw', 'trampoline', 'conveyor', 'bumper'];
+    g.state.level = { ...g.state.level, takes: 3, tray: Object.fromEntries(types.map((t) => [t, 9])) };
+    g.place(types.map((type, i) => ({ type, x: 90 + i * 125, y: 470, angle: -10 })));
+    g.run();
+    g.finish();
+    g.keep();
+    const [ax, ay, bx, by] = g.state.level.walls[0];
+    const states = [];
+    for (const [i, type] of types.entries()) {
+      g.state.current = [];
+      g.place([{ type, x: 90 + i * 125, y: 400, angle: 0 }, { type, x: Math.round((ax + bx) / 2), y: Math.round((ay + by) / 2), angle: 45 }]);
+      const [ok, bad] = g.state.current;
+      for (const look of ['hover', 'held', 'invalid']) {
+        g.state.hover = look === 'hover' ? ok : null;
+        g.state.held = look === 'held' ? { part: ok } : look === 'invalid' ? { part: bad } : null;
+        await frame();
+        states.push(`${type}:${look}`);
+      }
+    }
+    g.state.held = null;
+    g.state.hover = null;
+    g.run();
+    await frame();
+    return states.length;
+  });
+  expect(drawn === 18, `drew ${drawn} part states`);
+  expect((await page.evaluate(() => document.querySelectorAll('#tray img').length)) === 6, 'a tray icon is missing');
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Chancery') || getComputedStyle(document.body).fontFamily.includes('Chalk')), 'the page is not in the handwriting font');
+  const C = await page.evaluate(() => {
+    const s = getComputedStyle(document.documentElement);
+    return { invalid: s.getPropertyValue('--board-invalid').trim(), takes: [1, 2, 3, 4].map((i) => s.getPropertyValue(`--board-takes-${i}`).trim()) };
+  });
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const near = C.takes.filter((t) => Math.hypot(...rgb(t).map((v, i) => v - rgb(C.invalid)[i])) < 110);
+  expect(near.length === 0, `the invalid colour ${C.invalid} looks like take ${near}`);
+  await page.evaluate(() => game.openSelect());
+  await page.click('#make-board');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.body.classList.contains('editing')), 'the editor did not open');
+  for (const device of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 780 }]) {
+    const phone = await open(`${board('quartet')}&theme=chalk`, null, { viewport: device, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    await phone.page.evaluate(() => {
+      const g = window.game;
+      g.place(g.state.level.solution[0]);
+      g.run();
+    });
+    await phone.page.waitForTimeout(300);
+    const w = await phone.page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+    expect(w[1] <= w[0], `${device.width}px: the page overflows sideways (${w})`);
+    expect(phone.errors.length === 0, phone.errors.join('; '));
+  }
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('chalk: picking it from the 🎨 menu restyles the page and redraws the board', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const space = await chalkPixel(page, 5, 5);
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#run')).backgroundImage);
+  const spaceBg = await bg();
+  await page.click('#theme-btn');
+  await page.click('#theme-menu [data-theme="chalk"]');
+  const t = await page.evaluate(() => ({ body: [...document.body.classList].filter((c) => c.startsWith('theme-')), stored: localStorage.getItem('overdub.theme') }));
+  expect(t.body.join() === 'theme-chalk' && t.stored === 'chalk', `after picking Chalkboard: ${JSON.stringify(t)}`);
+  expect((await chalkPixel(page, 5, 5)) !== space, 'the board did not redraw');
+  expect((await bg()) !== spaceBg, 'the Run button did not turn to chalk');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -2118,7 +2281,7 @@ await test('themes: the 🎨 menu lists Space and Steampunk, and test-mono only 
   await page.click('#theme-btn');
   let t = await themeState(page);
   expect(t.body.join() === 'theme-space', `default theme is ${t.body}`);
-  expect(t.menu.join() === 'space*,steampunk,studio', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space*,steampunk,studio,chalk', `menu lists ${t.menu}`);
   expect(await page.evaluate(() => document.activeElement?.dataset.theme) === 'space', 'the checked item is not focused');
   await page.keyboard.press('Escape');
   expect(await page.locator('#theme-menu').isHidden(), 'Esc did not close the menu');
@@ -2128,7 +2291,7 @@ await test('themes: the 🎨 menu lists Space and Steampunk, and test-mono only 
   await p2.page.click('#theme-btn');
   t = await themeState(p2.page);
   expect(t.body.join() === 'theme-test-mono', `?theme=test-mono gave ${t.body}`);
-  expect(t.menu.join() === 'space,steampunk,studio,test-mono*', `menu lists ${t.menu}`);
+  expect(t.menu.join() === 'space,steampunk,studio,chalk,test-mono*', `menu lists ${t.menu}`);
   expect(t.stored === null, '?theme should not be remembered by itself');
   const p3 = await open(`${board('first-take')}&theme=nope`);
   expect((await themeState(p3.page)).body.join() === 'theme-space', 'an unknown ?theme did not fall back to Space');
@@ -2191,7 +2354,7 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   const first = () => page.evaluate(() => document.querySelector('#select-grid img').src);
   const before = await first();
   await page.locator('#theme-btn-picker').tap();
-  expect((await themeState(page)).menu.join() === 'space,steampunk,studio,test-mono*', 'the menu did not open from the picker');
+  expect((await themeState(page)).menu.join() === 'space,steampunk,studio,chalk,test-mono*', 'the menu did not open from the picker');
   await page.locator('#theme-menu [data-theme="space"]').tap();
   expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
   expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');

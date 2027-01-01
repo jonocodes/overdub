@@ -2,6 +2,7 @@
 import space from './space.js';
 import steampunk from './steampunk.js';
 import studio from './studio.js';
+import chalk from './chalk.js';
 import testMono from './test-mono.js';
 
 const KEY = 'overdub.theme';
@@ -67,5 +68,6 @@ function initial() {
 registerTheme(space);
 registerTheme(steampunk);
 registerTheme(studio);
+registerTheme(chalk);
 registerTheme(testMono);
 apply(registry.get(initial()));
