@@ -54,7 +54,7 @@ export const LEVELS = [
   {
     id: 'vanishing-bridge',
     name: 'Vanishing Bridge',
-    hint: 'The blue bridge exists in take 1 only. Later takes fall straight through it, but ghost 1 still rolls across.',
+    hint: 'The scaffolding bridge exists in take 1 only. Later takes fall straight through it, but ghost 1 still rolls across.',
     takes: 2,
     difficulty: 2,
     spout: { x: 100, y: 30 },
@@ -331,7 +331,7 @@ export const LEVELS = [
   {
     id: 'brittle',
     name: 'Brittle',
-    hint: 'Glass breaks for two different marbles. The blue scaffolding is gone after take 1, but ghost 1 still rides it.',
+    hint: 'Glass breaks for two different marbles. The scaffolding is gone after take 1, but ghost 1 still rides it.',
     takes: 2,
     difficulty: 2,
     spout: { x: 700, y: 30 },

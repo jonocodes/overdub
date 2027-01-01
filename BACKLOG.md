@@ -445,5 +445,5 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Desktop p95 is 6.8–8.9 ms (Space: 4.3–6.8). `just check` is green, and recordings are unchanged.
     - Open items:
       - Editor overlays and timeline lanes still use the default drawing.
-      - The Vanishing Bridge hint says "blue bridge", but take 1 is verdigris in Steampunk. Hints shouldn't name colours.
+      - Hints no longer name colours (Vanishing Bridge and Brittle fixed).
       - The 🔊 button overflows at 360px in both themes.
