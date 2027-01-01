@@ -1,5 +1,6 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
+import { struck, strike, stringLength, bendFor, strokeBent, tintUnder, tintOver, clearRings, ringState } from './ring.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
@@ -1056,9 +1057,12 @@ function line(c, ax, ay, bx, by, width, color) {
 
 const SHADOW = 'rgba(0,0,0,0.38)';
 
-function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, shine = 0.35 } = {}) {
-  if (shadow) line(c, ax + 3, ay + 5, bx + 3, by + 5, width, SHADOW);
-  line(c, ax, ay, bx, by, width, color);
+function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, shine = 0.35, bend = null } = {}) {
+  const seg = { ax, ay, bx, by };
+  const stroke = (f0, f1, ox, oy, w, col) =>
+    bend ? strokeBent(c, seg, bend, { f0, f1, ox, oy, width: w, color: col }) : line(c, ax + (bx - ax) * f0 + ox, ay + (by - ay) * f0 + oy, ax + (bx - ax) * f1 + ox, ay + (by - ay) * f1 + oy, w, col);
+  if (shadow) stroke(0, 1, 3, 5, width, SHADOW);
+  stroke(0, 1, 0, 0, width, color);
   const L = Math.hypot(bx - ax, by - ay) || 1;
   let nx = -(by - ay) / L;
   let ny = (bx - ax) / L;
@@ -1070,14 +1074,10 @@ function beam(c, ax, ay, bx, by, width, color, { shadow = true, grain = false, s
   if (grain) {
     c.save();
     c.globalAlpha = 0.28;
-    for (const [k, a, b] of [[0.18, 0.08, 0.6], [-0.2, 0.35, 0.95], [0.02, 0.55, 0.85]]) {
-      const ox = -nx * width * k;
-      const oy = -ny * width * k;
-      line(c, ax + (bx - ax) * a + ox, ay + (by - ay) * a + oy, ax + (bx - ax) * b + ox, ay + (by - ay) * b + oy, 1, '#000');
-    }
+    for (const [k, a, b] of [[0.18, 0.08, 0.6], [-0.2, 0.35, 0.95], [0.02, 0.55, 0.85]]) stroke(a, b, -nx * width * k, -ny * width * k, 1, '#000');
     c.restore();
   }
-  if (shine) line(c, ax + nx * o, ay + ny * o, bx + nx * o, by + ny * o, Math.max(1, width * 0.28), `rgba(255,255,255,${shine})`);
+  if (shine) stroke(0, 1, nx * o, ny * o, Math.max(1, width * 0.28), `rgba(255,255,255,${shine})`);
 }
 
 function recAt(t) {
@@ -1113,16 +1113,18 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
   c.fillStyle = '#3a4068';
   c.fillRect(p.x - 13, p.y + 17, 26, 3);
   if (glow) line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 8, color + '44');
-  beam(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 1, color, { grain: true });
-  if (left !== right) {
+  const seg = { ax: p.x - cs * left, ay: p.y - sn * left, bx: p.x + cs * right, by: p.y + sn * right };
+  strung(c, p, seg, PLANK_H * 2 + 1, (bend) => {
+    beam(c, seg.ax, seg.ay, seg.bx, seg.by, PLANK_H * 2 + 1, color, { grain: true, bend });
+    if (left === right) return;
     const k = (left > right ? right : -left) * 0.7;
     c.save();
     c.translate(p.x + cs * k, p.y + sn * k);
     c.rotate(a);
     c.fillStyle = color;
-    c.fillRect(-8, PLANK_H, 16, 7);
+    c.fillRect(-8, PLANK_H + (bend ? bend((left + k) / (left + right)) : 0), 16, 7);
     c.restore();
-  }
+  });
   c.fillStyle = '#d8ddf5';
   c.beginPath();
   c.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
@@ -1632,14 +1634,28 @@ function drawBumper(c, p, col, t, glow) {
   c.stroke();
 }
 
-function drawTrampoline(c, s, col) {
+/** Draws a part a marble can strike through `body(bend)`, shivering and glowing while a strike rings on it. */
+function strung(c, key, seg, width, body) {
+  if (c !== ctx) return body(null);
+  const bend = bendFor(key);
+  tintUnder(c, seg, width, key, bend);
+  body(bend);
+  tintOver(c, seg, width, key, bend);
+}
+
+function drawTrampoline(c, s, col, key) {
+  strung(c, key, s, PLANK_H * 2, (bend) => trampoline(c, s, col, bend));
+}
+
+function trampoline(c, s, col, bend) {
   const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
   const flip = s.bx - s.ax < 0 ? -1 : 1;
   const nx = (-(s.by - s.ay) / L) * flip;
   const ny = ((s.bx - s.ax) / L) * flip;
   const fx = (f, k) => [s.ax + (s.bx - s.ax) * f + nx * k, s.ay + (s.by - s.ay) * f + ny * k];
+  const give = (f, k) => (bend ? bend(f) * flip * (1 - k / 11) : 0);
   line(c, ...fx(0.1, 11).map((v, i) => v + (i ? 5 : 3)), ...fx(0.9, 11).map((v, i) => v + (i ? 5 : 3)), 4, SHADOW);
-  for (const f of [0.12, 0.88]) line(c, ...fx(f, 0), ...fx(f, 11), 3, '#6b7299');
+  for (const f of [0.12, 0.88]) line(c, ...fx(f, give(f, 0)), ...fx(f, 11), 3, '#6b7299');
   line(c, ...fx(0.08, 11), ...fx(0.92, 11), 3, '#555c8a');
   c.strokeStyle = col;
   c.lineWidth = 1.5;
@@ -1647,11 +1663,16 @@ function drawTrampoline(c, s, col) {
   for (let i = 0; i <= 8; i++) {
     const f = 0.15 + (0.7 * i) / 8;
     const k = i % 2 ? 7 : 3;
-    c.lineTo(s.ax + (s.bx - s.ax) * f + nx * k, s.ay + (s.by - s.ay) * f + ny * k);
+    c.lineTo(...fx(f, k + give(f, k)));
   }
   c.stroke();
-  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
-  line(c, s.ax, s.ay, s.bx, s.by, 2, '#ffffffaa');
+  if (bend) {
+    strokeBent(c, s, bend, { width: PLANK_H * 2, color: col });
+    strokeBent(c, s, bend, { width: 2, color: '#ffffffaa' });
+  } else {
+    line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2, col);
+    line(c, s.ax, s.ay, s.bx, s.by, 2, '#ffffffaa');
+  }
 }
 
 function drawPart(c, p, color, t, { locked = false, held = false, hover = false, invalid = false } = {}) {
@@ -1659,14 +1680,17 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   if (PART_TYPES[p.type].seesaw) return drawSeesaw(c, p, seesawAngle(p.id, p.angle, t), col, { glow: held || hover });
   const s = partSegment(p);
   if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
-  if (p.type === 'trampoline') return drawTrampoline(c, s, col);
+  if (p.type === 'trampoline') return drawTrampoline(c, s, col, p);
   if (s.kick) return drawBumper(c, p, col, t, held || hover);
   if (s.belt) return drawConveyor(c, s, col);
-  beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held });
-  c.fillStyle = '#0a0d1c';
-  c.beginPath();
-  c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
-  c.fill();
+  strung(c, p, s, PLANK_H * 2 + 1, (bend) => {
+    beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held, bend });
+    const d = bend ? bend(0.5) / PART_TYPES[p.type].len : 0;
+    c.fillStyle = '#0a0d1c';
+    c.beginPath();
+    c.arc(p.x - (s.by - s.ay) * d, p.y + (s.bx - s.ax) * d, 2.5, 0, Math.PI * 2);
+    c.fill();
+  });
 }
 
 /** An undone ghost rewinds: it runs back along its path as the trail retracts, over half a second. */
@@ -2405,36 +2429,65 @@ const audio = {
     const xs = down ? [0.3, 0.55, 0.75] : [0.75, 0.55, 0.3];
     xs.forEach((x, k) => setTimeout(() => this.note(W * x, 0.5, { voice: i, gain: 0.6 }), 80 * k));
   },
-  note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
+  /** A note in the take's voice, pitched by x; a struck part (`len`, its ringing length in px) plucks it like a string instead, shorter ringing higher. */
+  note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex(), len = 0 } = {}) {
     if (!this.ctx || this.muted || state.attract) return;
+    const c = this.ctx;
     const vc = VOICES[voice % VOICES.length];
     const k = Math.max(0, state.levelIndex);
     const scale = SCALES[k % SCALES.length];
     const root = ROOTS[k % ROOTS.length];
-    const step = Math.floor((1 - x / W) * 10);
+    const step = len ? Math.max(0, Math.min(9, 2 + Math.round(5 * Math.log2(150 / len)))) : Math.floor((1 - x / W) * 10);
     const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave + vc.octave);
     const f = root * Math.pow(2, semis / 12) * (bright ? 2 : 1);
-    const now = this.ctx.currentTime;
+    const now = c.currentTime;
     const v = Math.min(0.2, velocity / 2500) * gain;
-    const env = this.ctx.createGain();
+    const env = c.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(v + 0.0001, now + 0.006);
-    const decay = bright ? Math.max(1.1, vc.decay) : vc.decay;
+    env.gain.exponentialRampToValueAtTime(v + 0.0001, now + (len ? 0.003 : 0.006));
+    const decay = (bright ? Math.max(1.1, vc.decay) : vc.decay) * (len ? Math.max(0.8, Math.min(1.3, Math.sqrt(len / 90))) : 1);
     env.gain.exponentialRampToValueAtTime(0.0001, now + decay);
-    const lp = this.ctx.createBiquadFilter();
+    const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = bright ? vc.lp * 1.9 : vc.lp;
-    const pan = this.ctx.createStereoPanner();
+    const cutoff = bright ? vc.lp * 1.9 : vc.lp;
+    lp.frequency.value = cutoff;
+    if (len) {
+      lp.frequency.setValueAtTime(Math.min(14000, cutoff * 3.5), now);
+      lp.frequency.setTargetAtTime(cutoff, now + 0.004, 0.06);
+    }
+    const pan = c.createStereoPanner();
     pan.pan.value = Math.max(-0.8, Math.min(0.8, (x / W) * 1.6 - 0.8));
     for (const [type, mult, amp] of vc.partials) {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
+      const o = c.createOscillator();
+      const g = c.createGain();
       o.type = type;
       o.frequency.value = f * mult;
+      if (len) {
+        o.frequency.setValueAtTime(f * mult * 1.02, now);
+        o.frequency.exponentialRampToValueAtTime(f * mult, now + 0.045);
+      }
       g.gain.value = amp;
       o.connect(g).connect(lp);
       o.start(now);
       o.stop(now + decay + 0.1);
+    }
+    if (len) {
+      if (!this.pick) {
+        const n = Math.floor(c.sampleRate * 0.015);
+        this.pick = c.createBuffer(1, n, c.sampleRate);
+        const d = this.pick.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      }
+      const src = c.createBufferSource();
+      src.buffer = this.pick;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = Math.min(9000, f * 3);
+      bp.Q.value = 3;
+      const pg = c.createGain();
+      pg.gain.value = 0.6;
+      src.connect(bp).connect(pg).connect(lp);
+      src.start(now);
     }
     lp.connect(env).connect(pan).connect(this.bus(voice));
   },
@@ -2534,15 +2587,47 @@ function fxReady(key, t, gap = 12) {
 }
 
 let fxLastT = -1;
+const STRUNG = new Set(['plank', 'long', 'seesaw', 'trampoline']);
+
+/** The parts a marble from take `who` can strike at tick t, placed as they stood in `rec`. */
+function strings(who, rec, t) {
+  const out = [];
+  const add = (p, id) => {
+    const type = p.type || 'seesaw';
+    if (!STRUNG.has(type)) return;
+    if (type !== 'seesaw') return out.push({ key: p, type, seg: partSegment(p) });
+    const [left, right] = seesawArms(p);
+    const s = rec.seesaws.find((x) => x.id === id);
+    const a = s ? s.angles[Math.min(t, s.angles.length - 1)] : (p.angle * Math.PI) / 180;
+    const cs = Math.cos(a);
+    const sn = Math.sin(a);
+    out.push({ key: p, type, pivot: left / (left + right), seg: { ax: p.x - cs * left, ay: p.y - sn * left, bx: p.x + cs * right, by: p.y + sn * right } });
+  };
+  state.committed.forEach((take, i) => i <= who && take.parts.forEach((p) => add(p, p.id)));
+  if (who >= state.committed.length) state.current.forEach((p) => add(p, p.id));
+  (state.level.seesaws || []).forEach((p, i) => add(p, `L${i}`));
+  return out;
+}
+
 function playEvents(t) {
-  if (t < fxLastT) fxCooldown.clear();
+  if (t < fxLastT) {
+    fxCooldown.clear();
+    clearRings();
+  }
   fxLastT = t;
   const emit = (ev, gain, color = LIVE, src = 'live') => {
     if (!fxReady(`${src}:${ev.kind}:${ev.echo ?? ""}`, t)) return;
     if (state.attract) pulseTitle(ev.x, src === 'live' ? TAKE_COLORS[takeIndex()] : color);
     const voice = src === 'live' ? takeIndex() : src;
+    const pluck = (who, rec, types) => {
+      const cand = struck(ev.x, ev.y, strings(who, rec, ev.t).filter((s) => types.includes(s.type)));
+      if (!cand) return 0;
+      strike(cand, ev.x, ev.y, ev.v, TAKE_COLORS[who]);
+      return stringLength(cand, ev.x, ev.y);
+    };
+    const ownRec = src === 'live' ? state.rec : state.committed[src].rec;
     if (ev.kind === 'hit') {
-      audio.note(ev.x, ev.v, { gain, voice });
+      audio.note(ev.x, ev.v, { gain, voice, len: pluck(voice, ownRec, ['plank', 'long', 'seesaw']) });
       sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
     } else if (ev.kind === 'echo-hit') {
       audio.note(ev.x, 900, { bright: true, gain, voice: ev.echo });
@@ -2551,13 +2636,14 @@ function playEvents(t) {
       ring(ev.x, ev.y, c, 50);
       kick(Math.min(9, 3 + ev.v / 150), c, 0.5);
     } else if (ev.kind === 'ghost-seesaw') {
-      audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo });
+      audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo, len: pluck(ev.echo, state.rec, ['seesaw']) });
       const c = TAKE_COLORS[ev.echo];
       sparks(ev.x, ev.y, c, 20, 320);
       ring(ev.x, ev.y, c, 60);
       kick(Math.min(10, 4 + ev.v / 120), c, 0.45);
     } else if (ev.kind === 'bounce') {
-      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain, voice });
+      const len = pluck(voice, ownRec, ['trampoline']);
+      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: len ? 0 : 1, gain, voice, len });
       sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
       ring(ev.x, ev.y, '#ff9fe0', 30);
     } else if (ev.kind === 'portal') {
@@ -3359,6 +3445,7 @@ window.game = {
   audio,
   editor,
   fx: fxState,
+  rings: ringState,
 };
 
 $('how').open = !state.solved.has('hold-the-door') && !matchMedia('(max-width: 900px), (max-height: 540px) and (max-width: 1000px)').matches;

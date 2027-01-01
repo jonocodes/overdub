@@ -88,11 +88,11 @@ Each solved board earns up to three stars: one for reaching the goal, one for us
 
 ## Accessibility
 
-Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, confetti and sparks are thinned, dust motes and the goal's shimmer hold still, and CSS animations are cut short.
+Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, Takes never rely on colour alone. Every locked part has a badge with its take number, a ghost marble has one notch for each take number, and each take's timeline lane uses its own dot shape (circle, square, triangle, diamond). With `prefers-reduced-motion`, screen shake and flashes are off, struck parts glow without shivering, confetti and sparks are thinned, dust motes and the goal's shimmer hold still, and CSS animations are cut short.
 
 ## Sound
 
-Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop. Muting a ghost cuts its instrument with a soft thump, like pulling a fader.
+Collisions play notes from a per-board scale, pitched by x and panned left to right. A plank, long plank, seesaw or trampoline that a marble (live or ghost) hits is plucked like a string instead: the note is pitched by the length that rings (a seesaw's struck arm), shorter higher, and the part shivers as a decaying standing wave, tinted in the colour of the take that struck it (`src/ring.js`). Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop. Muting a ghost cuts its instrument with a soft thump, like pulling a fader.
 
 Under each run an ambient bed drones on the board's root and fifth. Each ghost that arms adds a scale tone and opens the filter, so a 3-take run swells as the layers join; it rings out after a solve.
 
@@ -107,6 +107,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
 | `src/atmosphere.js` | The board's lighting and depth: the blueprint backdrop with a soft light and vignette, walls drawn as lit tubes with shadows, a light pool round each marble in its take colour, a beacon over the goal that brightens as the live marble nears, and dust motes that show only in the light. The static layers are cached offscreen per board. |
+| `src/ring.js` | Struck parts ring: which part a hit landed on, its standing-wave shiver and take-coloured glow. Cosmetic only. |
 | `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
 | `src/sweep.js`, `src/estimate.js` | The one-part sweep and the difficulty formula, shared by the solver tools and the editor; `estimate.js` splits a sweep across `estimate-worker.js` workers. |
 | `src/editor.js` | The board editor UI. `main.js` creates it with the few functions it needs (draw a level, play a custom level, show the share card) and routes input to it while it's open. |

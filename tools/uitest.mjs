@@ -422,6 +422,40 @@ await test('a muted ghost falls silent: its voice is cut and it plays no more no
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('struck parts ring in the colour of the take that hit them, and pluck by length', async (open) => {
+  const { page, errors } = await open(board('quartet'));
+  const got = await page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const lens = new Set();
+    const note = g.audio.note.bind(g.audio);
+    g.audio.note = (x, v, opts = {}) => {
+      if (opts.len) lens.add(Math.round(opts.len));
+      note(x, v, opts);
+    };
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => {
+      g.place(take);
+      if (k < sol.length - 1) {
+        g.run();
+        g.finish();
+        g.keep();
+      }
+    });
+    g.state.fast = true;
+    g.run();
+    const colors = new Set();
+    await new Promise((res) => (function poll() {
+      g.rings().colors.forEach((c) => colors.add(c));
+      g.state.mode === 'run' ? requestAnimationFrame(poll) : res();
+    })());
+    return { colors: [...colors], lens: [...lens], total: g.rings().total };
+  });
+  expect(got.colors.length >= 3, `want strikes from 3 takes, got ${JSON.stringify(got)}`);
+  expect(got.lens.length >= 2, `want plucks of different lengths, got ${JSON.stringify(got.lens)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 // ---------- editor and #custom/ links ----------
 
 const FIRST_TAKE = {
