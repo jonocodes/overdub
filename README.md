@@ -16,6 +16,8 @@ The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips 
 
 **🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one.
 
+**🖼 Poster** on the solved card saves a PNG (1600×1368) of the machine as one still: the board at the winning run's last tick with every take's whole path in its colour, plus the name, stars, parts and time.
+
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
 The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. It shows where takes meet in time.

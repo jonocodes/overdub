@@ -706,6 +706,21 @@ await test('editor: a seesaw that cuts through a wall blocks Test and says why',
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('🖼 Poster saves a PNG of the whole machine', async (open) => {
+  const { page, errors } = await open(board('relay'));
+  await playGolden(page);
+  await page.waitForFunction(() => game.state.encore || document.querySelector('#card-buttons')?.textContent.includes('Poster'), null, { timeout: 60000 });
+  if (await page.evaluate(() => !!game.state.encore)) await page.keyboard.press('Escape');
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.locator('#card-buttons button', { hasText: 'Poster' }).click()]);
+  expect(download.suggestedFilename() === 'overdub-relay.png', download.suggestedFilename());
+  const { readFileSync, copyFileSync } = await import('node:fs');
+  const png = readFileSync(await download.path());
+  copyFileSync(await download.path(), '/tmp/overdub-poster.png');
+  expect(png.readUInt32BE(0) === 0x89504e47, 'not a PNG');
+  expect(png.readUInt32BE(16) === 1600 && png.readUInt32BE(20) === 1368, `size ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('my boards: New, switch, rename, delete, and they survive a reload', async (open) => {
   const { page, errors } = await open('', withDraft(DROP));
   await page.click('#make-board');

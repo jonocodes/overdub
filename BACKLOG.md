@@ -125,7 +125,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 7 (scored 2027-01-01 04:30: fun, fits ghosts, looks cool, cheapness)
 
-- [ ] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
+- [x] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
 - [ ] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
 - [ ] **Encore zoom** (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
 - [ ] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
@@ -255,3 +255,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Editor new pieces (agent, `iter/editor-pieces`): scaffolding (A), fans (F: direction, Light/Strong/Gale, always or while a plate), belts (C: speed, reverse) and fixed seesaws (E: arms, angle) in the palette, sanitizer and `#custom/` codec. All 18 built-ins now round-trip draft → link → level with bit-identical recordings. Seesaw rule split: red (blocks Test) if it leaves the board, reaches the spout, cuts a wall at rest or overlaps another swing; amber warning if only the swing passes through a wall (Catapult and Echo of an Echo do that on purpose). 121 unit, 52 uitest.
   - Accessibility: take-number badge on locked parts, ghost marbles get one spin notch per take number, lane dots are circle/square/triangle/diamond per take; `prefers-reduced-motion` skips shake/flash, quarters confetti, halves sparks, cuts CSS animations. uitest compares peak fx with and without reduced motion (`game.fx`).
   - Editor my boards: up to 20 boards in `overdub.boards` ({current, list}; migrates the old single `overdub.draft`). Switcher select + ＋ New + 🗑 Delete (asks unless untouched) at the top of the editor; undo is per board; Remix adds a new board instead of asking to replace yours; picker entry reads "✎ Your boards (N)".
+  - Machine poster: 🖼 Poster on the solved card saves a 1600×1368 PNG: board at the last tick, every take's full path glowing in its colour, locked-part badges, marbles where they ended, and a footer (OVERDUB, name, take legend with lane shapes, stars, takes · parts · time). uitest checks PNG magic and size.

@@ -192,6 +192,7 @@ function finishRun(allowEncore = true) {
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
       clipSupported() ? ['🎞 Clip', recordClip] : null,
+      ['🖼 Poster', savePoster],
       stars < 3 ? ['↺ Retry', redoTake] : null,
       ...(state.custom ? state.custom.buttons() : [last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true]]),
     ]);
@@ -1774,6 +1775,88 @@ const CLIP_TYPE = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', '
 
 function clipSupported() {
   return !!(CLIP_TYPE && canvas.captureStream);
+}
+
+const POSTER_FOOT = 84;
+
+/** The solved machine as one still: the board at the winning run's last tick with every take's whole path. */
+function drawPoster(c) {
+  const { n, takes, stars } = score();
+  const rec = state.rec;
+  const t = rec.ticks - 1;
+  placedLabels.length = 0;
+  drawBase(c, t);
+  state.committed.forEach((take, i) => {
+    for (const p of take.parts) {
+      drawPart(c, p, TAKE_COLORS[i], t, { locked: true });
+      takeBadge(c, p.x, p.y, i);
+    }
+  });
+  for (const p of state.current) drawPart(c, p, TAKE_COLORS[takeIndex()], t);
+  const paths = state.committed.map((take, i) => [take.rec, TAKE_COLORS[i]]).concat([[rec, LIVE]]);
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (const [r, color] of paths) {
+    c.shadowColor = color;
+    c.shadowBlur = 8;
+    drawTrail(c, r, r.ticks, color, 0.85);
+  }
+  c.restore();
+  paths.forEach(([r, color], i) => {
+    const [x, y] = recPos(r, r.ticks);
+    if (i < paths.length - 1) drawMarble(c, x, y, color, 'armed', 0, i + 1);
+    else drawMarble(c, x, y, LIVE, 'live');
+  });
+  c.fillStyle = '#070914';
+  c.fillRect(0, H, W, POSTER_FOOT);
+  c.fillStyle = '#2e3566';
+  c.fillRect(0, H, W, 1);
+  c.fillStyle = '#e8ebff';
+  c.font = '800 15px system-ui';
+  c.fillText('O V E R D U B', 24, H + 32);
+  c.font = '700 22px system-ui';
+  c.fillText(state.level.name, 24, H + 62);
+  const seconds = (rec.successTick * DT).toFixed(2);
+  const facts = `${takes} take${takes > 1 ? 's' : ''}  ·  ${n} part${n === 1 ? '' : 's'}  ·  ${seconds}s`;
+  c.textAlign = 'right';
+  c.font = '600 14px system-ui';
+  c.fillStyle = '#aab3e0';
+  c.fillText(facts, W - 24, H + 62);
+  c.font = '700 20px system-ui';
+  c.fillStyle = '#ffd166';
+  c.fillText('★'.repeat(stars), W - 24 - 18 * (3 - stars), H + 34);
+  c.fillStyle = '#ffd16633';
+  c.fillText('★'.repeat(3 - stars), W - 24, H + 34);
+  c.textAlign = 'left';
+  let x = 250;
+  paths.forEach((_, i) => {
+    const last = i === paths.length - 1;
+    const color = last ? LIVE : TAKE_COLORS[i];
+    c.fillStyle = color;
+    takeMark(c, x, H + 57, 4.5, i);
+    c.font = '600 12px system-ui';
+    const text = last ? (paths.length > 1 ? `take ${i + 1} (live)` : 'the marble') : `ghost ${i + 1}`;
+    c.fillText(text, x + 9, H + 61);
+    x += c.measureText(text).width + 30;
+  });
+}
+
+function savePoster() {
+  const out = document.createElement('canvas');
+  out.width = W * 2;
+  out.height = (H + POSTER_FOOT) * 2;
+  const c = out.getContext('2d');
+  c.scale(2, 2);
+  drawPoster(c);
+  out.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `overdub-${state.custom ? 'custom' : state.level.id}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    notify('Poster saved.');
+  }, 'image/png');
 }
 
 /** Records the winning take replayed in full, then its encore, and downloads it as a .webm. */
