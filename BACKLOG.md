@@ -163,7 +163,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Queue 10 next, top first.
+- Muffle (harder mute) + Quartet (4-take finale): workflow wf_169168d7-ef9. Extract to /tmp/bs, integrate.py with the full order (25 boards + new), add STEPS, move extracted files to /tmp/bs/old.
+- Queue 10 next: Living title.
 
 ## Next (in priority order)
 
