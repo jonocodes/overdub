@@ -11,8 +11,8 @@ const base = args[0]?.startsWith('http') ? args.shift() : 'http://127.0.0.1:8123
 const only = args[0];
 const browser = await chromium.launch({ executablePath: chrome });
 
-async function open(path, init) {
-  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 }, acceptDownloads: true });
+async function open(path, init, device) {
+  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 }, acceptDownloads: true, ...device });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
@@ -36,7 +36,7 @@ async function test(name, fn) {
   if (only && !name.startsWith(only)) return;
   const ctxs = [];
   try {
-    const t = await fn((path, init) => open(path, init).then((o) => (ctxs.push(o.ctx), o)));
+    const t = await fn((path, init, device) => open(path, init, device).then((o) => (ctxs.push(o.ctx), o)));
     console.log(`ok   ${name}`);
     return t;
   } catch (e) {
@@ -1547,6 +1547,91 @@ await test('reduced motion: no shake or flash and a light confetti on a solve', 
   expect(full.shake > 0 && full.flash > 0, `no effects without reduced motion: ${JSON.stringify(full)}`);
   expect(calm.shake === 0 && calm.flash === 0, JSON.stringify(calm));
   expect(calm.spawned < full.spawned * 0.6, `${calm.spawned} vs ${full.spawned} particles`);
+});
+
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const centre = async (page, sel) => {
+  const b = await page.locator(sel).first().boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+const onBoard = async (page, x, y) => {
+  const b = await page.locator('#board').boundingBox();
+  return { x: b.x + (x / 800) * b.width, y: b.y + (y / 600) * b.height };
+};
+async function touchDrag(page, from, to) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  await touch('touchStart', from);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+  await touch('touchEnd');
+}
+
+await test('phone: drag a part from the tray onto the board by touch, turn it with a handle, and run', async (open) => {
+  const { page, errors } = await open(board('first-take'), null, PHONE);
+  await touchDrag(page, await centre(page, '#tray button'), await onBoard(page, 160, 120));
+  const placed = await page.evaluate(() => game.state.current.map((p) => `${p.type}@${p.x},${p.y}`));
+  expect(placed.join() === 'plank@160,120', `placed ${placed}`);
+  await page.waitForTimeout(800);
+  const size = await page.locator('#h-right').boundingBox();
+  expect(size, `no handles: ${JSON.stringify(await page.evaluate(() => ({ sel: game.state.selected?.id, held: !!game.state.held, mode: game.state.mode })))}`);
+  expect(size.width >= 40 && size.height >= 40, `handle is ${size.width}x${size.height}`);
+  await page.locator('#h-right').tap();
+  const turned = await page.evaluate(() => game.state.current.map((p) => `${p.x},${p.y},${p.angle}`).join());
+  expect(turned === '160,120,15', `after the ⟳ handle: ${turned}`);
+  await page.locator('#run').tap();
+  expect(await page.evaluate(() => game.state.mode) === 'run', 'Run did not start');
+  await page.evaluate(() => game.finish());
+  expect(await page.evaluate(() => game.state.rec.success), 'the golden plank placed by touch did not solve the board');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('phone: tap a tray part, then tap the board to place it; tap it again to select it', async (open) => {
+  const { page, errors } = await open(board('first-take'), null, PHONE);
+  await page.locator('#tray button').first().tap();
+  const at = await onBoard(page, 400, 200);
+  await page.touchscreen.tap(at.x, at.y);
+  expect(await page.evaluate(() => game.state.current.map((p) => `${p.x},${p.y}`).join()) === '400,200', 'tap did not place the part');
+  await page.touchscreen.tap(10, 10);
+  await page.touchscreen.tap(at.x, at.y);
+  expect(await page.locator('#handles').isVisible(), 'tapping the part did not show its handles');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+for (const [label, device] of [['portrait', PHONE], ['landscape', PHONE_LANDSCAPE]]) {
+  await test(`phone ${label}: nothing is wider than the screen, and the result card fits on it`, async (open) => {
+    const { page, errors } = await open(board('hold-the-door'), null, device);
+    expect(await overflow(page) <= 0, `build view overflows by ${await overflow(page)}px`);
+    await playGolden(page);
+    await page.evaluate(() => game.finish());
+    await page.waitForFunction(() => game.state.mode === 'result' && !document.getElementById('card').hidden);
+    await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => {
+      const r = document.getElementById('card').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('#card-buttons button')].map((b) => b.getBoundingClientRect());
+      const inside = (q) => q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight;
+      return { card: inside(r), buttons: buttons.every(inside) || document.getElementById('card').scrollHeight > document.getElementById('card').clientHeight };
+    });
+    expect(fit.card && fit.buttons, `card does not fit: ${JSON.stringify(fit)}`);
+    expect(await overflow(page) <= 0, `result view overflows by ${await overflow(page)}px`);
+    await page.click('#boards-btn');
+    expect(await overflow(page) <= 0, `picker overflows by ${await overflow(page)}px`);
+    await page.locator('#make-board').tap();
+    expect(await overflow(page) <= 0, `editor overflows by ${await overflow(page)}px`);
+    expect(errors.length === 0, errors.join('; '));
+  });
+}
+
+await test('phone: the picker shows 2 columns and a tap opens a board', async (open) => {
+  const { page, errors } = await open('', null, PHONE);
+  await page.waitForFunction(() => !document.getElementById('select').hidden);
+  const cols = await page.evaluate(() => getComputedStyle(document.getElementById('select-grid')).gridTemplateColumns.split(' ').length);
+  expect(cols === 2, `${cols} columns`);
+  await page.locator('#select-grid .board-card').nth(2).tap();
+  const st = await page.evaluate(() => ({ picking: !document.getElementById('select').hidden, level: game.state.levelIndex }));
+  expect(!st.picking && st.level === 2, JSON.stringify(st));
+  expect(errors.length === 0, errors.join('; '));
 });
 
 await browser.close();

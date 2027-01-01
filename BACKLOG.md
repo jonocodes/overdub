@@ -117,7 +117,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Editor: new pieces** (4,4,3,3 = 14). Scaffolding, fans, fixed seesaws and belts in the editor palette (format, sanitizer, codec, tools).
 - [x] **Editor: my boards** (3,3,3,3 = 12). A list of saved drafts instead of one.
 - [x] **Hold the Door tightening** (3,3,2,4 = 12). Take 2 has ~2400 solutions; a roof or no-build strip so "catch it above the old plank" actually has to be learned.
-- [ ] **Mobile pass** (4,2,3,2 = 11, Later per Jono). Touch drag from tray, tap-to-rotate handles, layout under 900px.
+- [x] **Mobile pass** (4,2,3,2 = 11). Stacked portrait layout with a take bar under the board, landscape side column, result card as a sheet, finger-size handles and scrubber, touch drag and tap-to-place from the tray; phone uitests and `tools/mobile-shots.mjs`. Still to do: a check on real phones through `http://lute:8123`, and status text that still names keys (Space, F, P) on touch.
 
 ### Queue 6 (scored 2027-01-01 02:05)
 
@@ -209,11 +209,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## Later
 
-- **Mobile support.** The board and tray already use pointer events, and `touch-action: none` is set. Still to do:
-  - Select-then-edit handles exist (DOM buttons over the canvas), but they need bigger touch sizes.
-  - A portrait layout with the board on top and the tray and controls as a bottom bar.
-  - Bigger touch targets.
-  - A check on real phones through `http://lute:8123`.
 - **Art pass.** Proper part icons and materials. The current icons are drawn by the board renderer.
 - More parts from BRAINSTORM.md: Sustain pads that freeze a ghost. (Glass and Mute pads are in.)
 - **Mute pads in the editor palette.** The draft format and `#custom/` codec already carry `mutes` (`mu` in links); it needs a tool, an inspector for which ghost, and a shots/uitest case.

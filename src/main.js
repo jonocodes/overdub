@@ -611,14 +611,17 @@ function mousePos(e) {
   return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
 }
 
+function moveHeld() {
+  state.held.part.x = snap(state.mouse.x - state.held.dx);
+  state.held.part.y = snap(state.mouse.y - state.held.dy);
+}
+
 window.addEventListener('pointermove', (e) => {
   if (editor.active) return;
   state.mouse = mousePos(e);
   if (!state.held && e.target !== canvas) return;
-  if (state.held) {
-    state.held.part.x = snap(state.mouse.x - state.held.dx);
-    state.held.part.y = snap(state.mouse.y - state.held.dy);
-  } else if (state.mode === 'build') {
+  if (state.held) moveHeld();
+  else if (state.mode === 'build') {
     state.hover = partAt(state.mouse.x, state.mouse.y);
   }
   state.lockedHover = !state.held && !state.hover && state.mode === 'build' ? lockedPartAt(state.mouse.x, state.mouse.y) : null;
@@ -630,7 +633,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (editor.active) return;
   if (state.encore) return endEncore();
   if (e.button !== 0 || state.demo) return;
+  state.mouse = mousePos(e);
   if (state.held) {
+    moveHeld();
     const problem = problemFor(state.held.part);
     if (problem) notify(`Can't put it there: ${problem}.`);
     else dropHeld();
@@ -2147,7 +2152,8 @@ function placeHandles() {
   const stage = $('stage').getBoundingClientRect();
   const s = partSegment(p);
   const top = Math.min(s.ay, s.by, p.y) - 26;
-  const x = r.left - stage.left + (p.x / W) * r.width;
+  const half = el.offsetWidth / 2;
+  const x = r.left - stage.left + Math.max(half, Math.min(r.width - half, (p.x / W) * r.width));
   const y = r.top - stage.top + (Math.max(top, 30) / H) * r.height;
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
@@ -3336,7 +3342,7 @@ window.game = {
   fx: fxState,
 };
 
-$('how').open = !state.solved.has('hold-the-door');
+$('how').open = !state.solved.has('hold-the-door') && !matchMedia('(max-width: 900px), (max-height: 540px) and (max-width: 1000px)').matches;
 const params = new URLSearchParams(location.search);
 const game = window.game;
 if (!(location.hash.length > 1 && loadShare(location.hash))) {

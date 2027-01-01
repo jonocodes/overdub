@@ -76,6 +76,12 @@ From the keyboard, Tab to a tray button and press Enter to drop that part at the
 - **Bumper:** a round pad that kicks the marble straight away from it at 600 px/s or more, so like the conveyor it can lift a marble above its start.
 - **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm.
 
+## Phones and tablets
+
+Under 900px wide (portrait) the sidebar stacks under the board: the board fills the width, the take buttons (Run, Keep, Redo, Undo ghost) sit in a bar right under it, then the parts tray, the board hint and the secondary buttons. "How it works" starts collapsed there. On a landscape phone (540px tall or less) the board fills the height and the header, buttons and tray share a column beside it. The result card becomes a sheet over the controls instead of covering the board. It's all CSS media queries, so the desktop layout is unchanged.
+
+On touch, drag a part from the tray onto the board, or tap it in the tray and then tap the board. Tap a placed part to get its ⟲ ⟳ ⇄ ✕ handles, which grow to finger size on coarse pointers, as do the timeline scrubber's thumb and the buttons. The board has `touch-action: none`, so dragging a part never scrolls the page, and double-tap zoom is off for the controls. `tools/mobile-shots.mjs` screenshots a portrait phone, a landscape phone and a tablet with touch emulation.
+
 ## Stars
 
 Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. On boards with ghosts the solved card also tells what each ghost did in the winning run (held a plate and for how long, slammed a seesaw, knocked you, touched the glass, was muted), in time order. The solved card shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.
@@ -111,7 +117,8 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, screenshots the editor (empty, built, the inspector for each newer piece and a delayed gate, test, share, opened link), and reports page errors. It uses the Nix-store Chromium. |
 | `tools/gallery.mjs` | Writes `src/gallery.js`: for boards whose golden last take is one part, it sweeps that part over the golden earlier takes and keeps up to 4 solutions far from the golden and from each other. Rerun it (`just gallery`, or `just gallery <id>`) after changing a board; a unit test fails if a stored finish stops solving. |
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
-| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating and malicious `#custom/` links. `just check` runs it. |
+| `tools/mobile-shots.mjs` | Screenshots the picker, a build, a selected part, a run, the miss and result cards and the editor at phone (portrait and landscape) and tablet sizes with touch emulation, and reports page errors and horizontal overflow. |
+| `tools/uitest.mjs` | Browser regression tests for the UI: saving solves, share links, bad URLs and storage, keyboard shortcuts, the editor, share gating, malicious `#custom/` links, and touch play on a phone viewport (drag from the tray, handles, no overflow, the card fits, the picker). `just check` runs it. |
 
 ## Designing a board
 
