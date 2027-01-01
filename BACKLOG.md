@@ -176,6 +176,15 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first.
 - [ ] **Counterweight board** (4,5,3,3 = 15): a board built on the emergent pin, where ghost 1 rests on a fixed seesaw arm so take 2 gets a fixed ramp. Workflow wf_a9a74352-86d (script /tmp/wf-counterweight.js); add it with `just addboard`, then audit and gallery.
 
+### Queue 15 (ideation workflow wf_1b43be6d-0bd, judged 2027-01-01 09:00: fun, fits ghosts, looks cool, cheapness; full build plans in /tmp/queue15.json)
+
+- [ ] **Hold pad: freeze an old ghost mid-flight** (5,5,4,3 = 17): This is the Sustain pad from the Later list and the starred BRAINSTORM idea, finally built. It keeps the ghost rule, and the mute pad gives an almost line-for-line template (mutedAt at sim.js:295/440/477, mutedAt(k) at main.js:1319), so it is the strongest new mechanic that fits in an hour.
+- [ ] **Tape-echo sends: older takes sound further away** (2,5,4,5 = 16): It's the 'echoes replay through a tape-delay filter' line from BRAINSTORM, which was never built (main.js has no createDelay). It changes audio only and makes every existing board sound like an overdub stack without touching the sim or the hashes.
+- [ ] **Tape-reverse takes** (4,5,5,2 = 16): It's the boldest take on the loop-pedal theme: a ghost runs backwards, starts where it ended and holds a plate at tick 0. It adds a new lever with no duplicate in the backlog. The sim seam is small because echoVel derives velocity from frame differences, though main.js plumbing and the board make it tight.
+- [ ] **Toggle plates: every arrival flips the door** (4,5,3,3 = 15): Parity across takes makes each added ghost matter in a new way, since a helpful ghost can shut your door. It reuses the plate, gate and fan pipeline as it is, fits the ghost rule through the unarmed-entry exclusion, and no one has tried it yet.
+- [ ] **Varispeed takes: double-time and half-time ghosts** (4,5,4,2 = 15): It's the loop pedal's octave switch, and a principled way past the Findings' dead end that a ghost knock can't lift you above the spout. It shares the playback seam with Tape-reverse, so it is cheap if that lands first and about an hour if it doesn't.
+- [ ] **Struck parts ring: planks and seesaws shiver like plucked strings** (3,3,5,3 = 14): It's render and audio only, so the hashes are untouched, and it answers Jono's 'make it look cool' directly. A 3-take machine reads as an instrument being played in each take's colour. It narrowly beats Wobble fan, which risks showing mostly red strands on fragile goldens.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
