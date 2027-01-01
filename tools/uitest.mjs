@@ -2312,6 +2312,25 @@ await test('labels: no wall, gate or pane crosses a no-parts or fan label on any
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('the icon, manifest and link-preview image all resolve, and the manifest icons exist', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const bad = await page.evaluate(async () => {
+    const urls = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')].map((l) => l.href);
+    const manifest = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json();
+    urls.push(...manifest.icons.map((i) => new URL(i.src, document.querySelector('link[rel="manifest"]').href).href));
+    urls.push(new URL('docs/og.jpg', location.href).href);
+    const out = [];
+    for (const u of urls) {
+      const r = await fetch(u);
+      if (!r.ok) out.push(`${r.status} ${u}`);
+    }
+    if (manifest.start_url !== './' || manifest.display !== 'standalone') out.push('manifest start_url/display');
+    return out;
+  });
+  expect(bad.length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
