@@ -131,6 +131,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
 - [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
 
+### Queue 8 (scored 2027-01-01 05:30: fun, fits ghosts, looks cool, cheapness)
+
+- [ ] **Hint ladder** (4,3,3,4 = 14): after 3 misses on a take, the miss card offers 💡 Nudge: a soft glow over the area where the golden solution puts this take's part (not the exact spot). A second ask shows the part's outline. Keeps boards from being too hard without spoiling them.
+- [ ] **New-piece tips** (3,3,4,4 = 14): the first board with scaffolding, fans, belts, portals, glass or plates shows a one-time tip card about that piece, pointing at it on the board.
+- [ ] **Ambient bed** (3,3,4,3 = 13): a quiet drone pad per board that swells in the take's key when ghosts arm, so the loop-pedal sound has a floor.
+- [ ] **Chapters in the picker** (2,2,3,4 = 11): group boards under headers (Basics, Ghosts, Plates & gates, Air & belts, Finale).
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -142,7 +149,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Mute pad: background agent on `iter/mute-pad` (sim, render, sound, one board). Rebase, check, merge when it reports.
-- Queue 7 next, top first.
+- Playground seesaw star: background agent on `iter/playground-seesaw`.
+- Queue 8 next, top first.
 
 ## Next (in priority order)
 
