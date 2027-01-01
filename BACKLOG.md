@@ -103,8 +103,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 4 (scored 2027-01-01: fun, fits ghosts, looks/sounds cool, cheapness; each 1–5)
 
 - [x] **Loop-pedal layers** (4,5,5,4 = 18). Each take gets its own instrument (live = soft piano, ghost 1 = marimba an octave down, ghost 2 = glassy bell, ghost 3 = plucked bass), panned by x. Ghost hits play at full voice once armed, quantised lightly to a per-board pulse, so a 3-take solve plays back as a layered loop. The name finally pays off.
-- [ ] **Scaffolding** (5,5,4,3 = 17; replaces "ghost glass", which can't work: a ghost replays its live path, so a ghost-only wall would be passed through while recording). Board walls that exist only in take 1 (`scaffold`), and walls that only arrive from take 2 (`later`). Ghost 1 keeps bouncing off scaffolding that's gone; later walls block you but not the ghosts recorded before them.
-- [ ] **Fan zone** (3,3,4,3 = 13). A rectangular air current that pushes marbles one way. Visible streamlines. Ghosts get pushed identically (they replay), so it's a pure board piece.
+- [x] **Scaffolding** (5,5,4,3 = 17; replaces "ghost glass", which can't work: a ghost replays its live path, so a ghost-only wall would be passed through while recording). Board walls that exist only in take 1 (`scaffold`), and walls that only arrive from take 2 (`later`). Ghost 1 keeps bouncing off scaffolding that's gone; later walls block you but not the ghosts recorded before them.
+- [x] **Fan zone** (3,3,4,3 = 13). A rectangular air current that pushes marbles one way. Visible streamlines. Ghosts get pushed identically (they replay), so it's a pure board piece.
 - [ ] **Daily remix** (3,3,3,3 = 12). A date seed picks a board and shuffles its tray; share your parts count.
 - [ ] **Tick medals** (2,2,2,5 = 11). Show the solve time in ticks on the card; a per-board gold time.
 
@@ -211,3 +211,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Loop-pedal layers, Scaffolding + Vanishing Bridge (board 4: take 2 364 solutions, cheese 0), parts may not cut through walls (Relay's take-3 golden moved to plank 130,300,0).
   - Audit after the wall rule: first-take 555, boing 193, hold-the-door 181/2420, catapult 81, billiards 58, uphill 62, pinball 7, knock-twice 697/198, third-time 72, wormhole 531, relay 58/278, playground 337/974; every cheese line still 0.
   - Pinball par 1; star at (380,240) needs the higher bumper spot (190,390/400).
+  - Fans powered by plates + Updraft board (take 1 -> A 168, take 2 177, cheese 0). `later` walls (arrive in take 2) are a cheap follow-up to scaffolding if a board wants them.
