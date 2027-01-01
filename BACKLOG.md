@@ -145,6 +145,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Build-mode undo** (3,2,1,4 = 10): Ctrl+Z / Ctrl+Shift+Z for placing, moving, rotating and removing parts in the current take.
 - [x] **Difficulty dots** (2,1,3,4 = 10): ●●○○○ on picker cards from the audit's key-step counts (fewer solutions = harder), so players can pick their level of challenge.
 
+### Queue 10 (scored 2027-01-01 08:00: fun, fits ghosts, looks cool, cheapness)
+
+- [ ] **Editor: mute pad tool** (4,4,3,4 = 15): the draft format already carries `mutes`; add the palette tool (box, pick which ghost it mutes) so player boards can use it.
+- [ ] **Machine story** (3,5,3,4 = 15): the solved card tells what the ghosts did, from the run's events: "ghost 1 held plate A for 2.3 s · ghost 2 knocked you at 4.1 s · glass broke at 5.0 s".
+- [ ] **Harder mute board** (5,5,3,2 = 15): a second mute board where the pad is off the path or a trap, or ghost 2 replays a mute of ghost 1. Next board workflow.
+- [ ] **Living title** (1,3,4,4 = 12): the OVERDUB title on the picker pulses with the ambient bed / attract run's hits, like a level meter.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -156,8 +163,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!). The order now includes step-aside (before playground).
-- Queue 10: generate.
+- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!). The order now includes step-aside (before playground). New boards need a `difficulty` (the unit test requires it): run `node tools/audit.mjs <id>` and use its suggestion.
+- Queue 10 next, top first.
 
 ## Next (in priority order)
 
