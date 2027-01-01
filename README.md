@@ -20,7 +20,7 @@ The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips 
 
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
-The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
+The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. A muted ghost's lane goes quiet from the mute. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
 
 After three misses on a board, the miss card offers **💡 Nudge**: a glow near where the board's golden solution puts a part, for the first take where your ghosts leave the golden route. Asking again gives **💡 Show the part**, a dashed outline of the exact spot.
 
@@ -28,7 +28,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 ## Making boards
 
-**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, scaffolding, goal, spout, star, plates, gates, glass, fans, belts, seesaws, portals, no-parts zones), the rules (takes and par) and the parts tray. You can keep up to 20 boards: the list at the top of the editor switches between them, **＋ New** starts another and 🗑 deletes the open one. Boards you've built also appear under **Your boards** at the end of the picker. They're saved in `localStorage` (`overdub.boards`, which takes over a single board saved under the older `overdub.draft`) as you go, and Ctrl+Z undoes within the open board. While the editor is open the URL is `#edit`, so a reload comes back to it.
+**✎ Make a board** in the picker opens the editor. It draws your draft with the same renderer as the real boards and swaps the sidebar for a tool palette (walls, scaffolding, goal, spout, star, plates, gates, glass, fans, belts, seesaws, portals, no-parts zones), the rules (takes and par) and the parts tray. You can keep up to 20 boards: the list at the top of the editor switches between them, **＋ New** starts another and 🗑 deletes the open one. Boards you've built also appear under **Your boards** at the end of the picker. They're saved in `localStorage` (`overdub.boards`, which takes over a single board saved under the older `overdub.draft`) as you go, and Ctrl+Z undoes within the open board. While the editor is open the URL is `#edit`, so a reload comes back to it. Mute pads have no palette tool yet, but drafts and `#custom/` links carry them.
 
 - **▶ Test** turns the draft into a level and plays it in the normal play UI; **✎ Edit board** goes back. Player-made boards never touch your solved boards or best scores.
 - **🔗 Share** stays locked until you solve the current draft in Test, and any change to the board locks it again (renaming and par don't, since they can't make it unsolvable). Par left on auto is your solution's part count, or the tray size before you solve it. The link (`#custom/<base64url JSON>`) carries the board and your winning takes, so anyone who opens it can **Watch a solution**. **✎ Remix** copies a shared board into your editor as a new board, or into the open one if it's still the untouched starter.
@@ -36,7 +36,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - A board seesaw may rest against a wall but not cut through one. Its swing is shaded red while it can't stand where it is, and ▶ Test won't start until it has room. Amber means the swing passes through a wall, which Catapult does on purpose, so it's only a warning.
 - Links are untrusted input. Every number is clamped to the board and every list is capped before the board is built. A seesaw that can't stand where it is gets dropped, and so does a solution that doesn't fit the tray or doesn't reach the goal in the sim. A link that won't decode falls back to the picker with a notice.
 
-The first board you open with scaffolding, a fan, portals, glass, a belt, a fixed seesaw or plates shows a one-time tip pointing at that piece. **Got it** or running a take dismisses it, and seen tips are kept in `overdub.tips`.
+The first board you open with scaffolding, a fan, portals, glass, a belt, a fixed seesaw, a mute pad or plates shows a one-time tip pointing at that piece. **Got it** or running a take dismisses it, and seen tips are kept in `overdub.tips`.
 
 ## The ghost rules
 
@@ -45,6 +45,7 @@ The first board you open with scaffolding, a fan, portals, glass, a belt, a fixe
 - A ghost only touches things that existed in its own take. It passes through parts you added later.
 - Ghosts press plates, and plates open gates.
 - A ghost can't push you through a wall. If its push would carry you across one, you stay put instead.
+- A muted ghost (see Mute pads) does nothing for the rest of the run: no collisions, plates, glass or ★.
 
 ## Board pieces
 
@@ -53,6 +54,7 @@ The first board you open with scaffolding, a fan, portals, glass, a belt, a fixe
 - **Scaffolding** (`scaffold`): walls that exist in take 1 only. Later takes fall through where they stood, but ghost 1 still replays rolling along them. So take invariance holds from take 2 on for these boards.
 - **Fans** (`fans: [{ x, y, w, h, push: [ax, ay], when }]`): a rectangle of air that accelerates any live marble inside it by `push` px/s², but only while every plate in `when` is pressed.
 - **Glass** (`tallies` in board data): a pane that shatters once `need` *different* marbles have touched it in one run. Solid ghosts count, but a ghost still overlapping you doesn't, so a replayed take can't break glass by itself.
+- **Mute pads** (`mutes: [{ x, y, w, h, take }]`, drawn as "MUTE k+1"): when a marble from a later take than `take` (you, or a later ghost) enters the box, that ghost is muted for the rest of the run. It stops colliding, pressing plates, touching glass and counting for the ★, and fades to a faint outline. Marbles from that take or earlier do nothing there. A ghost replays its muting at the same tick as when it was live, so the ghost rule holds. Parts may overlap a pad, since it isn't a wall.
 
 ## Parts
 
@@ -72,7 +74,7 @@ Takes never rely on colour alone. Every locked part has a badge with its take nu
 
 ## Sound
 
-Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop.
+Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop. Muting a ghost cuts its instrument with a soft thump, like pulling a fader.
 
 Under each run an ambient bed drones on the board's root and fifth. Each ghost that arms adds a scale tone and opens the filter, so a 3-take run swells as the layers join; it rings out after a solve.
 
@@ -97,6 +99,6 @@ Under each run an ambient bed drones on the board's root and fifth. Each ghost t
 ## Designing a board
 
 1. Sketch the walls in `src/levels.js`, then run `just solve <id> <part> '<prior takes>'`. It prints how many single-part placements solve the board. Zero means the board is impossible. Thousands means it's trivial. Adding `catapult` as the goal argument counts only solutions where a ghost slams a seesaw.
-2. To check for cheese, run the same command with fewer takes. For example, `billiards` and `catapult` must have no solution in a single take.
+2. To check for cheese, run the same command with fewer takes. For example, `billiards` and `catapult` must have no solution in a single take. For `just audit`, add the key steps and cheese lines to `STEPS` in `tools/audit.mjs`; a step's `level` overrides board keys, so `level: { mutes: [] }` checks that Step Aside can't be solved without its mute pad.
 3. Add a `solution` and `just test` keeps it working.
 4. Set `par` (usually the golden solution's part count) and place the `star`: `node tools/starfind.mjs <id> <part> <prior takes | golden:N>` lists spots that 4–30% of the key step's solutions pass through. Add a `starSolution` that collects it within par; the tests check it.

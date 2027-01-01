@@ -27,6 +27,15 @@ export function confetti(x, y, colors, n = 70) {
   }
 }
 
+/** Soft clouds that swell and drift up, for a ghost being muted. */
+export function puff(x, y, color, n = 7) {
+  if (calm.matches) n = Math.ceil(n / 2);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    particles.push({ x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, vx: Math.cos(a) * 28, vy: Math.sin(a) * 18 - 30, life: 0.7 + Math.random() * 0.3, age: 0, color, size: 7 + Math.random() * 4, g: -20, kind: 'puff' });
+  }
+}
+
 export function ring(x, y, color, radius = 40) {
   add({ x, y, vx: 0, vy: 0, life: 0.45, age: 0, color, size: radius, g: 0, kind: 'ring' });
 }
@@ -90,6 +99,12 @@ export function drawFx(c, w, h) {
       c.beginPath();
       c.arc(p.x, p.y, p.size * (1 - k * k) + 6, 0, Math.PI * 2);
       c.stroke();
+    } else if (p.kind === 'puff') {
+      c.globalAlpha = k * 0.35;
+      c.fillStyle = p.color;
+      c.beginPath();
+      c.arc(p.x, p.y, p.size * (1.8 - k), 0, Math.PI * 2);
+      c.fill();
     } else if (p.kind === 'confetti') {
       c.globalCompositeOperation = 'source-over';
       c.save();

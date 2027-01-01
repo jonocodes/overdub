@@ -1,5 +1,5 @@
 import { LEVELS } from './levels.js';
-import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx, fxState } from './fx.js';
+import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState } from './fx.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
 import { encodeTakes, decodeTakes } from './custom.js';
 import { createEditor } from './editor.js';
@@ -238,6 +238,13 @@ function missReason() {
   const y = f[f.length - 1];
   if (!allParts().length && lv.solution.flat().length) return 'Drag a part from the tray onto the board first.';
   if (y > H || x < 0 || x > W) return 'The marble left the board.';
+  const inTheWay = (k) => {
+    if (!state.committed[k] || rec.mutedAt[k] >= 0) return false;
+    const [gx, gy] = recPos(state.committed[k].rec, rec.ticks);
+    return Math.hypot(gx - x, gy - y) < 3 * R;
+  };
+  const blocker = (lv.mutes || []).find((m) => inTheWay(m.take));
+  if (blocker) return `Ghost ${blocker.take + 1} was in your way. Touch MUTE ${blocker.take + 1} and it's gone for the rest of the run.`;
   const hitShut = (g, i) => rec.gateOpen.some((mask, t) => !(mask & (1 << i)) && segDistance(f[2 * t], f[2 * t + 1], wallSegment(g.wall)) < R + WALL_H + 2);
   const gate = (lv.gates || []).find(hitShut);
   if (gate) return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
@@ -960,6 +967,7 @@ function drawBase(c, t, thumb = false) {
     c.font = '700 13px system-ui';
     c.fillText(p.id, p.x + p.w / 2 - 4, p.y - 4);
   }
+  for (const m of lv.mutes || []) drawMute(c, m, t, thumb);
   (lv.gates || []).forEach((gt, i) => {
     const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
     const [ax, ay, bx, by] = gt.wall;
@@ -1032,6 +1040,63 @@ function drawPhased(c, walls = [], present, color, text, thumb) {
     if (len > 80) c.fillText(present ? text.toUpperCase() : `${text} (not now)`, 0, -10);
     c.restore();
   }
+}
+
+/** The tick ghost `k` was muted in the run on screen, or -1. */
+function mutedAt(k) {
+  return state.rec?.mutedAt?.[k] ?? -1;
+}
+
+function drawMute(c, m, t, thumb) {
+  const col = TAKE_COLORS[m.take % TAKE_COLORS.length];
+  const at = t == null ? -1 : mutedAt(m.take);
+  const done = at >= 0 && t >= at;
+  const flash = done ? Math.max(0, 1 - (t - at) / 40) : 0;
+  c.save();
+  c.fillStyle = '#04050dd0';
+  c.beginPath();
+  c.roundRect(m.x, m.y, m.w, m.h, 6);
+  c.fill();
+  if (flash) {
+    c.fillStyle = col;
+    c.globalAlpha = flash * 0.35;
+    c.fill();
+    c.globalAlpha = 1;
+  }
+  c.strokeStyle = done ? col : `${col}99`;
+  c.lineWidth = thumb ? 4 : 1.5;
+  c.setLineDash(done || thumb ? [] : [5, 4]);
+  c.stroke();
+  c.setLineDash([]);
+  const s = thumb ? Math.min(m.w, m.h) / 44 : Math.min(1.2, Math.min(m.w, m.h) / 40);
+  c.translate(m.x + m.w / 2, thumb ? m.y + m.h / 2 : m.y + 16 * s);
+  c.scale(s, s);
+  c.fillStyle = col;
+  c.strokeStyle = col;
+  c.lineWidth = 2.2;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-14, -4);
+  c.lineTo(-9, -4);
+  c.lineTo(-2, -10);
+  c.lineTo(-2, 10);
+  c.lineTo(-9, 4);
+  c.lineTo(-14, 4);
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.moveTo(4, -6);
+  c.lineTo(14, 6);
+  c.moveTo(14, -6);
+  c.lineTo(4, 6);
+  c.stroke();
+  c.restore();
+  if (thumb) return;
+  c.fillStyle = col;
+  c.font = '700 11px system-ui';
+  c.textAlign = 'center';
+  c.fillText(`MUTE ${m.take + 1}`, m.x + m.w / 2, m.y + 42);
+  c.textAlign = 'left';
 }
 
 const AIR = '#8ff0ff';
@@ -1512,6 +1577,7 @@ function draw() {
 function drawScene() {
   placedLabels.length = 0;
   for (const p of state.level.plates || []) placedLabels.push({ x: p.x + p.w / 2 - 6, y: p.y - 4, w: 14 });
+  for (const m of state.level.mutes || []) placedLabels.push({ x: m.x + m.w / 2 - 24, y: m.y + 42, w: 48 });
   for (const { wall } of state.level.gates || []) {
     const { x, y, align } = gateLabelAt(wall);
     placedLabels.push({ x: align === 'center' ? x - 24 : x - 48, y, w: 48 });
@@ -1578,9 +1644,15 @@ function drawScene() {
 
   const rec = state.rec;
   state.committed.forEach((take, i) => {
-    drawTrail(ctx, take.rec, t, TAKE_COLORS[i], 0.35);
+    const mt = mutedAt(i);
+    const muted = mt >= 0 && t >= mt;
+    drawTrail(ctx, take.rec, muted ? mt : t, TAKE_COLORS[i], 0.35);
     const [x, y] = recPos(take.rec, t);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
+    if (muted) {
+      drawMutedGhost(ctx, x, y, i, t - mt, spinAt(take.rec, t));
+      return;
+    }
     if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
     drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t), i + 1);
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
@@ -1599,6 +1671,7 @@ const TIPS = [
   ['tallies', (lv) => [...mid(lv.tallies[0].wall), `Glass breaks once ${lv.tallies[0].need} different marbles have touched it. Each ghost counts as one.`]],
   ['belts', (lv) => [...mid(lv.belts[0].wall), 'A belt carries whatever lands on it along its chevrons. Ghosts ride it too.']],
   ['seesaws', (lv) => [lv.seesaws[0].x, lv.seesaws[0].y, 'Land on one end of a seesaw and the other end flings up. A ghost landing on it slams it just as hard.']],
+  ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
   ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, `Plate ${lv.plates[0].id}: while a marble or a ghost sits on it, gate ${lv.plates[0].id} stays open.`]],
 ];
 
@@ -1636,6 +1709,19 @@ function placeTip() {
   el.style.setProperty('--arrow', `${((t.x - Math.max(140, Math.min(W - 140, t.x))) / W) * r.width}px`);
 }
 $('tip-ok').onclick = dismissTip;
+
+/** A muted ghost fades to a faint dashed outline that keeps replaying but touches nothing. */
+function drawMutedGhost(c, x, y, i, since, spin = 0) {
+  const fade = Math.min(1, since / 24);
+  if (fade < 1) {
+    c.globalAlpha = 1 - fade;
+    drawMarble(c, x, y, TAKE_COLORS[i], 'armed', spin, i + 1);
+  }
+  c.globalAlpha = 0.35 * fade;
+  drawMarble(c, x, y, TAKE_COLORS[i], 'unarmed');
+  c.globalAlpha = 1;
+  if (since < 90) label(c, x, y, `ghost ${i + 1} muted`, TAKE_COLORS[i]);
+}
 
 function placeHandles() {
   const el = $('handles');
@@ -1837,7 +1923,54 @@ const audio = {
       o.start(now);
       o.stop(now + decay + 0.1);
     }
-    lp.connect(env).connect(pan).connect(this.out);
+    lp.connect(env).connect(pan).connect(this.bus(voice));
+  },
+  /** One gain per voice between its notes and the mix, so a muted ghost's voice can be cut. */
+  bus(voice) {
+    this.buses ||= [];
+    if (!this.buses[voice]) {
+      this.buses[voice] = this.ctx.createGain();
+      this.buses[voice].connect(this.out);
+    }
+    return this.buses[voice];
+  },
+  /** Cuts a voice mid-note with a soft thump and a falling blip, then lets it back in for later runs. */
+  cut(x, voice) {
+    if (!this.ctx || this.muted || state.attract) return;
+    const c = this.ctx;
+    const now = c.currentTime;
+    const g = this.bus(voice).gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + 0.05);
+    g.setValueAtTime(0, now + 0.6);
+    g.linearRampToValueAtTime(1, now + 0.7);
+    const pan = c.createStereoPanner();
+    pan.pan.value = Math.max(-0.8, Math.min(0.8, (x / W) * 1.6 - 0.8));
+    pan.connect(this.out);
+    const o = c.createOscillator();
+    const env = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(420, now);
+    o.frequency.exponentialRampToValueAtTime(70, now + 0.18);
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(0.12, now + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    o.connect(env).connect(pan);
+    o.start(now);
+    o.stop(now + 0.25);
+    const noise = c.createBufferSource();
+    const len = Math.floor(c.sampleRate * 0.12);
+    noise.buffer = c.createBuffer(1, len, c.sampleRate);
+    const d = noise.buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    const ng = c.createGain();
+    ng.gain.value = 0.1;
+    noise.connect(lp).connect(ng).connect(pan);
+    noise.start(now);
   },
 };
 $('mute').onclick = () => {
@@ -1902,6 +2035,14 @@ function playEvents(t) {
       for (let k = 0; k <= 6; k++) sparks(ax + ((bx - ax) * k) / 6, ay + ((by - ay) * k) / 6, k % 2 ? '#ffffff' : GLASS, 7, 260);
       ring(ev.x, ev.y, GLASS, 70);
       kick(7, GLASS, 0.5);
+    } else if (ev.kind === 'mute') {
+      const c = TAKE_COLORS[ev.echo];
+      audio.cut(ev.x, ev.echo);
+      puff(ev.x, ev.y, c);
+      ring(ev.x, ev.y, c, 34);
+      sparks(ev.x, ev.y, c, 8, 90);
+      const m = (state.level.mutes || []).find((p) => p.take === ev.echo);
+      if (m) ring(m.x + m.w / 2, m.y + m.h / 2, c, Math.max(m.w, m.h) / 2 + 10);
     } else if (ev.kind === 'goal') {
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;
@@ -1915,6 +2056,7 @@ function playEvents(t) {
   state.committed.forEach((take, i) => {
     const armedAt = state.rec.armedAt[i];
     if (armedAt < 0 || t < armedAt) return;
+    if (mutedAt(i) >= 0 && t > mutedAt(i)) return;
     if (t === armedAt) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, TAKE_COLORS[i], 28);
@@ -1927,7 +2069,7 @@ function playEvents(t) {
 // ---------- encore ----------
 
 function decisiveMoment(rec) {
-  return rec.events.find((e) => (e.kind === 'echo-hit' || e.kind === 'ghost-seesaw' || e.kind === 'break') && e.t <= rec.successTick);
+  return rec.events.find((e) => (e.kind === 'echo-hit' || e.kind === 'ghost-seesaw' || e.kind === 'break' || e.kind === 'mute') && e.t <= rec.successTick);
 }
 
 function startEncore() {
@@ -1984,20 +2126,21 @@ function drawPoster(c) {
     }
   });
   for (const p of state.current) drawPart(c, p, TAKE_COLORS[takeIndex()], t);
-  const paths = state.committed.map((take, i) => [take.rec, TAKE_COLORS[i]]).concat([[rec, LIVE]]);
+  const paths = state.committed.map((take, i) => [take.rec, TAKE_COLORS[i], mutedAt(i) >= 0 ? mutedAt(i) : take.rec.ticks]).concat([[rec, LIVE, rec.ticks]]);
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  for (const [r, color] of paths) {
+  for (const [r, color, upto] of paths) {
     c.shadowColor = color;
     c.shadowBlur = 8;
-    drawTrail(c, r, r.ticks, color, 0.85);
+    drawTrail(c, r, upto, color, 0.85);
   }
   c.restore();
-  paths.forEach(([r, color], i) => {
-    const [x, y] = recPos(r, r.ticks);
-    if (i < paths.length - 1) drawMarble(c, x, y, color, 'armed', 0, i + 1);
-    else drawMarble(c, x, y, LIVE, 'live');
+  paths.forEach(([r, color, upto], i) => {
+    const [x, y] = recPos(r, upto);
+    if (i === paths.length - 1) drawMarble(c, x, y, LIVE, 'live');
+    else if (upto < r.ticks) drawMarble(c, x, y, color, 'unarmed');
+    else drawMarble(c, x, y, color, 'armed', 0, i + 1);
   });
   c.fillStyle = '#070914';
   c.fillRect(0, H, W, POSTER_FOOT);
@@ -2124,9 +2267,10 @@ function drawLanes() {
     c.fillStyle = `${color}22`;
     c.fillRect(0, y - 0.5, w, 1);
     const from = !plan && k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
+    const until = !plan && k < recs.length - 1 && mutedAt(k) >= 0 ? mutedAt(k) : span;
     let lastX = -Infinity;
     for (const ev of r.events) {
-      if (!LANE_KINDS.has(ev.kind) || ev.t > span) continue;
+      if (!LANE_KINDS.has(ev.kind) || ev.t > until) continue;
       const x = (ev.t / span) * w;
       if (x - lastX < 4) continue;
       lastX = x;
@@ -2163,6 +2307,7 @@ function buildTimeline() {
     if (ev.kind === 'echo-hit') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} hits you`);
     else if (ev.kind === 'ghost-seesaw') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} slams a seesaw`);
     else if (ev.kind === 'break') add(ev.t, GLASS, '', 'glass breaks');
+    else if (ev.kind === 'mute') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} muted`);
     else if (ev.kind === 'star') add(ev.t, GOLD, '', 'star');
     else if (ev.kind === 'goal') add(ev.t, '#7dff9a', '', 'goal');
     else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], '', 'portal');

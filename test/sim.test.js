@@ -233,3 +233,76 @@ test('a bumper sends the marble off faster than it arrived', () => {
   const vyOut = rec.frames[t * 2 + 3] - rec.frames[t * 2 + 1];
   assert.ok(-vyOut > vyIn * 1.2, `in ${vyIn}, out ${vyOut}`);
 });
+
+/** A fake ghost recording that sits at `pos(t)`, for driving mute pads by hand. */
+function ghost(pos, ticks = 900) {
+  const frames = [];
+  for (let t = 0; t < ticks; t++) frames.push(...pos(t));
+  return { ticks, frames, events: [] };
+}
+
+const MUTE_LEVEL = { walls: [[20, 560, 780, 560]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, mutes: [{ x: 80, y: 100, w: 40, h: 40, take: 0 }] };
+
+test('a muted ghost stops colliding: the live marble falls straight through it', () => {
+  const rest = ghost(() => [100, 300]);
+  const blocked = runTake({ ...MUTE_LEVEL, mutes: [] }, [], [rest]);
+  assert.ok(blocked.events.some((e) => e.kind === 'echo-hit'));
+  const muted = runTake(MUTE_LEVEL, [], [rest]);
+  assert.ok(muted.mutedAt[0] > 0);
+  assert.ok(!muted.events.some((e) => e.kind === 'echo-hit'));
+  assert.ok(muted.frames[2 * (muted.ticks - 1) + 1] > 500, 'it lands on the floor below the ghost');
+  assert.deepEqual(muted.events.filter((e) => e.kind === 'mute').map(({ t, echo, by }) => ({ t, echo, by })), [{ t: muted.mutedAt[0], echo: 0, by: 1 }]);
+});
+
+test('a muted ghost stops pressing plates, touching glass and grabbing the star', () => {
+  const late = ghost((t) => (t < 100 ? [700, 100] : [400, 300]));
+  const level = {
+    ...MUTE_LEVEL,
+    plates: [{ id: 'A', x: 380, y: 280, w: 40, h: 40 }],
+    tallies: [{ wall: [380, 314, 420, 314], need: 2 }],
+    star: { x: 400, y: 300 },
+  };
+  const heard = runTake({ ...level, mutes: [] }, [], [late]);
+  assert.equal(heard.platesDown[150], 'A');
+  assert.equal(heard.tallyTouches[0][0], 100, 'the ghost touches the glass');
+  assert.equal(heard.starAt, 100);
+  const muted = runTake(level, [], [late]);
+  assert.ok(muted.mutedAt[0] > 0 && muted.mutedAt[0] < 100);
+  assert.ok(muted.platesDown.every((p) => p === ''));
+  assert.deepEqual(muted.tallyTouches[0], []);
+  assert.equal(muted.starAt, -1);
+});
+
+test('only a later take mutes: a marble from the muted take or earlier does nothing', () => {
+  const through = ghost((t) => (t < 50 ? [100, 120] : [700, 500]));
+  const away = ghost(() => [600, 500]);
+  const pad1 = { ...MUTE_LEVEL, mutes: [{ ...MUTE_LEVEL.mutes[0], take: 1 }] };
+  const live = { ...pad1, spout: { x: 300, y: 30 } };
+  assert.deepEqual(runTake(live, [], [through, away]).mutedAt, [-1, -1], 'ghost 1 in MUTE 2 does nothing');
+  assert.deepEqual(runTake(live, [], [away, through]).mutedAt, [-1, -1], 'ghost 2 in its own MUTE 2 does nothing');
+  assert.deepEqual(runTake(live, [], [away, away, through]).mutedAt, [-1, 0, -1], 'ghost 3 in MUTE 2 mutes ghost 2');
+  assert.deepEqual(runTake(pad1, [], [away]).mutedAt, [-1], 'take 2 live in MUTE 2: there is no ghost 2 yet');
+});
+
+test('a ghost mutes at the same tick it muted when it was live', () => {
+  const level = LEVELS.find((l) => l.id === 'step-aside');
+  const recs = runAll(level, level.solution);
+  const parts = level.solution.flatMap((ps, take) => ps.map((p) => ({ ...p, take })));
+  const elsewhere = runTake(level, parts.concat([{ type: 'long', x: 140, y: 70, angle: 15, take: 2 }]), recs);
+  assert.ok(recs[1].mutedAt[0] > 0);
+  assert.equal(elsewhere.mutedAt[0], recs[1].mutedAt[0]);
+  assert.equal(elsewhere.events.find((e) => e.kind === 'mute').by, 1, 'ghost 2 did the muting, not the live marble');
+  const same = runTake(level, parts, recs);
+  assert.deepEqual(same.frames.slice(0, recs[1].frames.length), recs[1].frames, 'a take with no new parts replays the muting take exactly');
+});
+
+test('step-aside: ghost 1 holds the gate until it is muted, and without the pad it blocks the way', () => {
+  const level = LEVELS.find((l) => l.id === 'step-aside');
+  const [, take2] = runAll(level, level.solution);
+  const t = take2.mutedAt[0];
+  assert.ok(take2.gateOpen[t] && !take2.gateOpen[t + 1], 'the gate shuts behind you');
+  assert.ok(take2.success && t < take2.successTick);
+  const [, blocked] = runAll({ ...level, mutes: [] }, level.solution);
+  assert.equal(blocked.success, false);
+  assert.ok(blocked.events.some((e) => e.kind === 'echo-hit'), 'ghost 1 is in the way');
+});

@@ -26,6 +26,7 @@ function asDraft(lv) {
     fans: (lv.fans || []).map(({ x, y, w, h, push, when }) => ({ x, y, w, h, push, plate: plate(when) })),
     belts: lv.belts || [],
     seesaws: lv.seesaws || [],
+    mutes: lv.mutes || [],
     solution: lv.solution,
   };
 }
@@ -35,7 +36,7 @@ test('every built-in board survives draft -> link -> level and replays bit for b
     const d = decodeBoard(encodeBoard(sanitizeDraft(asDraft(lv))));
     assert.ok(d, lv.id);
     const level = toLevel(d);
-    for (const key of ['scaffold', 'belts', 'seesaws']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
+    for (const key of ['scaffold', 'belts', 'seesaws', 'mutes']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
     assert.deepEqual(level.fans, (lv.fans || []).map((f) => ({ ...f })), lv.id);
     assert.deepEqual(level.solution, lv.solution.map((t) => t.map(({ type, x, y, angle }) => ({ type, x, y, angle }))), lv.id);
     assert.ok(verifySolution(level, d.solution), lv.id);
@@ -46,11 +47,11 @@ test('every built-in board survives draft -> link -> level and replays bit for b
 test('a draft or link from before scaffolding, fans, belts and seesaws still loads', () => {
   const old = { name: 'Old', walls: [[20, 580, 780, 580]], plates: [{ x: 100, y: 500, w: 80, h: 30 }], gates: [{ wall: [300, 400, 300, 580], plate: 0 }] };
   const d = sanitizeDraft(old);
-  for (const key of ['scaffold', 'fans', 'belts', 'seesaws']) assert.deepEqual(d[key], [], key);
+  for (const key of ['scaffold', 'fans', 'belts', 'seesaws', 'mutes']) assert.deepEqual(d[key], [], key);
   const link = Buffer.from(JSON.stringify({ v: 1, n: 'Old', k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580] })).toString('base64url');
   const fromLink = decodeBoard(link);
   assert.equal(fromLink.name, 'Old');
-  for (const key of ['scaffold', 'fans', 'belts', 'seesaws']) assert.deepEqual(fromLink[key], [], key);
+  for (const key of ['scaffold', 'fans', 'belts', 'seesaws', 'mutes']) assert.deepEqual(fromLink[key], [], key);
   assert.deepEqual(toLevel(fromLink).fans, []);
 });
 
@@ -98,6 +99,7 @@ test('a maximal board still fits in a link', () => {
     fans: big(LIMITS.fans, () => ({ x: 705, y: 505, w: 85, h: 85, push: [-2700, -2700], plate: NONE })),
     belts: big(LIMITS.belts, (i) => ({ wall: [705 + i, 555, 795, 595], speed: 360 })),
     seesaws: big(LIMITS.seesaws, (i) => ({ x: 105 + 200 * i, y: 305, angle: 345, left: 95, right: 95 })),
+    mutes: big(LIMITS.mutes, () => ({ x: 705, y: 505, w: 85, h: 85, take: 1 })),
   });
   d.solution = big(LIMITS.takes, () => big(10, () => ({ type: 'conveyor', x: 790, y: 590, angle: 345 })));
   assert.ok(encodeBoard(d).length <= LIMITS.link, String(encodeBoard(d).length));
@@ -141,6 +143,7 @@ test('sanitizeDraft clamps hostile values and caps counts', () => {
     ].concat(Array.from({ length: 20 }, () => ({ x: 10, y: 10, w: 50, h: 50, push: [1e308, -1e308], plate: 0 }))),
     belts: [{ wall: [0, 0, 100, 0], speed: 1e9 }, { wall: [0, 0, 100, 0], speed: -50 }, { wall: [0, 0, 0, 0], speed: 100 }, { wall: [0, 0, 100, 0], speed: 'x' }].concat(Array.from({ length: 20 }, () => ({ wall: [0, 0, 100, 0], speed: 100 }))),
     seesaws: [{ x: 1e9, y: -1e9, angle: 1e300, left: 1e9, right: -1e9 }, { x: 400, y: 300, angle: 'x', left: NaN, right: 103 }, { x: 'a', y: 1 }, null].concat(Array.from({ length: 20 }, () => ({ x: 400, y: 300, angle: 0, left: 90, right: 90 }))),
+    mutes: [{ x: 10, y: 10, w: 50, h: 50, take: 99 }, { x: 10, y: 10, w: 50, h: 50, take: 'x' }, { x: 1e9, y: 10, w: 1e9, h: -1, take: -5 }, null].concat(Array.from({ length: 9 }, () => ({ x: 10, y: 10, w: 50, h: 50, take: 0 }))),
     solution: [[{ type: 'plank', x: 1e12, y: 5, angle: 1e300 }]],
   });
   assert.ok(!d.name.includes('<') && !d.name.includes('\u202e') && [...d.name].length <= LIMITS.name, d.name);
@@ -168,6 +171,8 @@ test('sanitizeDraft clamps hostile values and caps counts', () => {
   assert.deepEqual(d.seesaws[0], { x: W, y: 0, angle: d.seesaws[0].angle, left: ARM.max, right: ARM.min });
   assert.ok(d.seesaws[0].angle >= 0 && d.seesaws[0].angle < 360 && d.seesaws[0].angle % 15 === 0);
   assert.deepEqual(d.seesaws[1], { x: 400, y: 300, angle: 0, left: 90, right: 105 });
+  assert.deepEqual(d.mutes.map((m) => m.take), [LIMITS.takes - 2, 0], 'a mute pad names a ghost, never the last take; junk counts towards the cap');
+  assert.deepEqual(d.mutes[1], { x: W - 10, y: 10, w: 10, h: 10, take: 0 });
   for (const f of toLevel(d).fans) assert.ok(f.push.every(Number.isFinite) && f.x + f.w <= W && f.y + f.h <= H, JSON.stringify(f));
   assert.deepEqual(d.solution, [[{ type: 'plank', x: W, y: 10, angle: d.solution[0][0].angle }]]);
   assert.ok(d.solution[0][0].angle >= 0 && d.solution[0][0].angle < 360);

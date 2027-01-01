@@ -285,12 +285,15 @@ export function runTake(level, parts, echoes = []) {
   const plates = level.plates || [];
   const fans = level.fans || [];
   const portals = level.portals || [];
+  const mutes = level.mutes || [];
   let portalLock = -1;
 
   const b = { x: level.spout.x, y: level.spout.y, vx: level.spout.vx || 0, vy: level.spout.vy || 0 };
   const frames = [];
   const events = [];
   const armedAt = echoes.map(() => -1);
+  const mutedAt = echoes.map(() => -1);
+  const heard = (i) => mutedAt[i] < 0;
   const gateOpen = [];
   const fanOn = [];
   const platesDown = [];
@@ -303,10 +306,9 @@ export function runTake(level, parts, echoes = []) {
     const pressed = new Set();
     for (const p of plates) {
       if (inRect(b.x, b.y, p)) pressed.add(p.id);
-      for (const e of echoes) {
-        const [ex, ey] = echoPos(e, t);
-        if (inRect(ex, ey, p)) pressed.add(p.id);
-      }
+      echoes.forEach((e, i) => {
+        if (heard(i) && inRect(...echoPos(e, t), p)) pressed.add(p.id);
+      });
     }
     platesDown.push([...pressed].sort().join(''));
     let openMask = 0;
@@ -345,7 +347,7 @@ export function runTake(level, parts, echoes = []) {
       };
       touch('live', b.x, b.y);
       echoes.forEach((e, i) => {
-        if (armedAt[i] < 0) return;
+        if (armedAt[i] < 0 || !heard(i)) return;
         const [ex, ey] = echoPos(e, t);
         touch(i, ex, ey);
       });
@@ -388,7 +390,7 @@ export function runTake(level, parts, echoes = []) {
       s.side = side && segDistance(b.x, b.y, seesawSegment(s)) < 2 * (R + PLANK_H) ? side : 0;
     }
     echoes.forEach((e, i) => {
-      if (armedAt[i] < 0) return;
+      if (armedAt[i] < 0 || !heard(i)) return;
       const [ex, ey] = echoPos(e, t);
       const [evx, evy] = echoVel(e, t);
       const ghost = { x: ex, y: ey };
@@ -402,7 +404,7 @@ export function runTake(level, parts, echoes = []) {
     const preX = b.x;
     const preY = b.y;
     echoes.forEach((e, i) => {
-      if (armedAt[i] < 0) return;
+      if (armedAt[i] < 0 || !heard(i)) return;
       const [ex, ey] = echoPos(e, t);
       const [evx, evy] = echoVel(e, t);
       const h = collideEcho(b, ex, ey, evx, evy);
@@ -429,9 +431,18 @@ export function runTake(level, parts, echoes = []) {
     });
 
     frames.push(b.x, b.y);
+    for (const m of mutes) {
+      const k = m.take;
+      if (k >= echoes.length || !heard(k)) continue;
+      const by = inRect(b.x, b.y, m) ? echoes.length : echoes.findIndex((e, j) => j > k && heard(j) && inRect(...echoPos(e, t), m));
+      if (by < 0) continue;
+      mutedAt[k] = t;
+      const [gx, gy] = echoPos(echoes[k], t);
+      events.push({ t, kind: 'mute', x: gx, y: gy, echo: k, by });
+    }
     if (starAt < 0 && level.star) {
       const near = (x, y) => hypot(x - level.star.x, y - level.star.y) < R + STAR_R;
-      if (near(b.x, b.y) || echoes.some((e) => near(...echoPos(e, t)))) {
+      if (near(b.x, b.y) || echoes.some((e, i) => heard(i) && near(...echoPos(e, t)))) {
         starAt = t;
         events.push({ t, kind: 'star', x: level.star.x, y: level.star.y });
       }
@@ -462,6 +473,7 @@ export function runTake(level, parts, echoes = []) {
     frames,
     events,
     armedAt,
+    mutedAt,
     gateOpen,
     fanOn,
     platesDown,

@@ -24,6 +24,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - The take flow: run, then keep as ghost or redo, plus undo ghost. Your last try shows as a faint line after redo.
 - Parts: plank, long plank, trampoline (restitution 0.8), and seesaw (lopsided 90/45 in the tray; level seesaws can have any arm lengths).
 - Glass pane (`tallies`): shatters after N different marbles touch it; cracks per touch, `glass n/N` label, shard burst on break.
+- Mute pads (`mutes`): a later take's marble entering MUTE k silences ghost k for the rest of the run (no collisions, plates, glass or ★). `mutedAt` and `mute` events in the run result; the ghost puffs and fades to a dashed outline, its voice is cut with a thump, its lane goes quiet. Board: Step Aside.
 - A ghost push can never carry the live marble across a wall (it used to squeeze you through when a ghost settled into your corner).
 - Stars: `par`, `star` token and a tested `starSolution` per board; result card checklist; picker shows stars and a total. Star spots were chosen with `tools/starfind.mjs` (4–15% of key-step solutions pass through them).
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
@@ -126,7 +127,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 7 (scored 2027-01-01 04:30: fun, fits ghosts, looks cool, cheapness)
 
 - [x] **Machine poster** (2,4,5,4 = 15): 🖼 Poster on the solved card saves a PNG of the board with every take's full trail in its colour, the parts, the board name, parts/time/stars: the whole machine in one still.
-- [ ] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
+- [x] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
 - [x] ~~**Encore zoom**~~ (already there: the encore eases in between the ghost and the live marble) (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
 - [x] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
 - [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
@@ -172,7 +173,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Bigger touch targets.
   - A check on real phones through `http://lute:8123`.
 - **Art pass.** Proper part icons and materials. The current icons are drawn by the board renderer.
-- More parts from BRAINSTORM.md: the Tally glass pane (breaks after touches from N different takes), and Sustain / Mute pads that freeze or erase a ghost.
+- More parts from BRAINSTORM.md: Sustain pads that freeze a ghost. (Glass and Mute pads are in.)
+- **Mute pads in the editor palette.** The draft format and `#custom/` codec already carry `mutes` (`mu` in links); it needs a tool, an inspector for which ghost, and a shots/uitest case.
+- **A harder mute board.** On Step Aside the pad sits on the only path past the gate, so it teaches rather than tests. A follow-up could make the pad a deliberate target (off the path, or a trap before the gate), or use ghost 2 replaying a mute of ghost 1.
 - A timeline scrubber with divergence markers, and shareable solution URLs.
 
 ## Findings
@@ -203,6 +206,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Relay | take 3 | 371 (cheese: take 1 to A 0, 2-take solve 0) |
   | Playground | take 1 to plate A | 336 |
   | Playground | take 2 | 977 |
+  | Step Aside | take 1 to plate A | 218 |
+  | Step Aside | take 2 | 73 (26–499 across other take-1 choices; cheese 0; 0 without the mute pad) |
 
   One-take cheese is 0 for both Catapult and Billiards.
 
@@ -277,3 +282,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - New-piece tips: one-time DOM callout (`#tip`, arrow at the piece) for scaffolding, fans, portals, glass, belts, fixed seesaws, plates (that priority, one per board load); Got it or a run marks it seen (`overdub.tips`). Hidden while a card is up, in demos and attract. uitest: every test's contexts now close (leaked pages were starving the real-time golden tests), and the reduced-motion case counts spawned particles.
   - Ambient bed: `audio.bedStart/bedArm/bedStop`: root + detuned root + fifth an octave down through a 380 Hz lowpass at 0.022; each arming ghost adds a scale tone (attack 0.8 s), opens the filter +320 Hz and lifts the gain; stops on result (2.5 s ring-out after a solve) or build, and on mute. Starts at tick 0 of a run or replay, not in encores or attract. Relay clip: mean −32 dB, peak −11.7 dB (no clipping).
   - Ghost scrub: planning mode for the timeline in build mode with kept ghosts (`planning()`, `state.peek`, `peekPlaying`): lanes for the ghosts + last run, scrubbing shows each ghost (with afterimages and spin) and a faint "last run" marble at that tick; ▶ plays from the scrubbed point. Reset on run and on returning to build.
+  - Mute pad (agent, `iter/mute-pad`): `mutes: [{x, y, w, h, take}]`; a marble from a later take entering MUTE k mutes ghost k for the run (no collisions, plates, glass, ★; a muted ghost can't mute others). Sim records `mutedAt` and `mute` events (`by` = the muting take), replay-invariant. Pad drawn dark with a crossed speaker in ghost k's colour; the ghost puffs, fades to a dashed outline, its voice bus is cut with a soft thump; timeline mark, quiet lane, encore on the mute, poster trail stops at it, miss reason "ghost k was in your way", a one-time piece tip. Draft format and `#custom/` codec carry `mutes` (no palette tool). Board 21 Step Aside (before Playground): ghost 1 drops down a tube into a pit on plate A and holds the gate, but sits in the tunnel; take 2 waits at the gate, rolls over MUTE 1 and clears the lip. Audit: take 1 -> A 218, take 2 73, cheese 0/0, no-pad 0 (audit steps can now override board keys). uitest: mute cuts ghost 1's voice. `reduced motion` uitest fails under heavy machine load on main too (particle peak ratio).

@@ -246,6 +246,41 @@ await test('ambient bed: a drone under each run, a layer per armed ghost, gone a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('a muted ghost falls silent: its voice is cut and it plays no more notes', async (open) => {
+  const { page, errors } = await open(board('step-aside'));
+  const got = await page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const notes = [];
+    const cuts = [];
+    const note = g.audio.note.bind(g.audio);
+    const cut = g.audio.cut.bind(g.audio);
+    g.audio.note = (x, v, opts = {}) => {
+      notes.push({ voice: opts.voice, t: g.state.tick });
+      note(x, v, opts);
+    };
+    g.audio.cut = (x, voice) => {
+      cuts.push({ voice, t: g.state.tick });
+      cut(x, voice);
+    };
+    const sol = g.state.level.solution;
+    g.place(sol[0]);
+    g.run();
+    g.finish();
+    g.keep();
+    g.place(sol[1]);
+    g.state.fast = true;
+    g.run();
+    await new Promise((res) => (function poll() { g.state.mode === 'run' ? requestAnimationFrame(poll) : res(); })());
+    return { notes, cuts, mutedAt: g.state.rec.mutedAt[0], success: g.state.rec.success };
+  });
+  expect(got.success && got.mutedAt > 0, JSON.stringify(got.mutedAt));
+  expect(got.cuts.length === 1 && got.cuts[0].voice === 0, JSON.stringify(got.cuts));
+  expect(got.notes.some((n) => n.voice === 0 && n.t < got.mutedAt), 'ghost 1 is heard before the mute');
+  expect(!got.notes.some((n) => n.voice === 0 && n.t > got.mutedAt + 2), JSON.stringify(got.notes.filter((n) => n.voice === 0)));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 // ---------- editor and #custom/ links ----------
 
 const FIRST_TAKE = {
