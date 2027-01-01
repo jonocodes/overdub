@@ -459,6 +459,21 @@ button { -webkit-tap-highlight-color: transparent; }
   #ed-tools .tool { min-height: 48px; }
 }
 
+/* Small phones held sideways: the sidebar is about 260px wide, too narrow for the title and the board number. */
+@media (max-height: 540px) and (max-width: 800px) and (orientation: landscape) {
+  header h1, #board-num { display: none; }
+  header { justify-content: flex-end; }
+}
+
+/* Offered on touch screens held sideways; an installed app is full screen already. */
+#fs-btn { display: none; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #fs-btn:not([hidden]) { display: block; }
+}
+@media (display-mode: standalone) {
+  #fs-btn { display: none !important; }
+}
+
 /* Narrow phones: the header has no room for 🎨, so it moves to the board picker. */
 @media (max-width: 430px) and (orientation: portrait) {
   #theme-btn { display: none; }
@@ -494,6 +509,7 @@ button { -webkit-tap-highlight-color: transparent; }
   nav { gap: 4px; flex-wrap: nowrap; }
   nav button { min-width: 34px; min-height: 34px; font-size: 12px; padding: 4px 8px; border-radius: var(--radius-md); white-space: nowrap; }
   #board-num { min-width: 36px; }
+  #boards-btn .long { display: none; }
   body.editing #prev-btn, body.editing #next-btn { display: none; }
 
   #hud { height: 42px; padding: 0 2px 4px; align-items: center; gap: 8px; }
@@ -1004,6 +1020,10 @@ body.theme-studio :is(#ed-name, #ed-board) { border-color: #050505; box-shadow: 
 @media (max-width: 400px) and (orientation: portrait) {
   body.theme-studio #take-actions button { padding: 6px 4px; font-size: 13px; }
   body.theme-studio #take-actions :is(#run, #keep)::first-letter { font-size: 1em; }
+}
+
+@media (max-height: 540px) and (max-width: 800px) and (orientation: landscape) {
+  body.theme-studio h1 { display: none; }
 }
 
 /* Chalkboard: the page is a dusty slate in a wooden frame, with handwritten headings, chalk-outline buttons

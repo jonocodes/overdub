@@ -92,6 +92,8 @@ Under 900px wide (portrait) the sidebar stacks under the board: the board fills 
 
 On touch, drag a part from the tray onto the board (it rides a little above your finger so you can see where it lands), or tap it in the tray and then tap the board. Tap a placed part to get its ⟲ ⟳ ⇄ ✕ handles, which grow to finger size on coarse pointers, as do the timeline scrubber's thumb and the buttons. The board has `touch-action: none`, so dragging a part never scrolls the page, and double-tap zoom is off for the controls. `tools/mobile-shots.mjs` screenshots a portrait phone, a landscape phone and a tablet with touch emulation.
 
+Held sideways on a touch screen, the header offers ⛶ to go full screen, so the browser bar stops taking height from the board (it isn't shown where the browser can't do it, as on iPhone Safari, or once the game is installed to the home screen). The Boards button shrinks to ▦, and under 800px wide the title and board number give way to the buttons.
+
 ## Stars
 
 Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. On boards with ghosts the solved card also tells what each ghost did in the winning run (held a plate and for how long, slammed a seesaw, knocked you, touched the glass, was muted), in time order. The solved card shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.

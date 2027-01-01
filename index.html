@@ -24,11 +24,12 @@
   <header>
     <h1>OVERDUB <small>prototype</small></h1>
     <nav id="levels">
-      <button id="boards-btn" title="All boards (B)">▦ Boards</button>
+      <button id="boards-btn" title="All boards (B)" aria-label="All boards">▦<span class="long"> Boards</span></button>
       <button id="prev-btn" title="Previous board">◀</button>
       <span id="board-num"></span>
       <button id="next-btn" title="Next board">▶</button>
       <button id="mute" title="Sound on/off (M)">🔊</button>
+      <button id="fs-btn" title="Full screen" aria-label="Full screen" aria-pressed="false" hidden>⛶</button>
       <button id="theme-btn" class="theme-btn" title="Theme" aria-label="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">🎨</button>
     </nav>
   </header>

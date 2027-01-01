@@ -2631,6 +2631,17 @@ function closeThemeMenu(refocus = true) {
   if (refocus) themeOwner.focus();
 }
 
+if (document.fullscreenEnabled) {
+  const fs = $('fs-btn');
+  fs.hidden = false;
+  fs.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {}));
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fs.setAttribute('aria-pressed', on);
+    fs.title = fs.ariaLabel = on ? 'Leave full screen' : 'Full screen';
+  });
+}
+
 for (const btn of document.querySelectorAll('.theme-btn')) {
   btn.onclick = (e) => {
     e.stopPropagation();

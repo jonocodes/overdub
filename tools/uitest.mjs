@@ -2331,6 +2331,35 @@ await test('the icon, manifest and link-preview image all resolve, and the manif
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('phones held sideways: the header fits at 667 and 844 wide in every theme, and ⛶ goes full screen', async (open) => {
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    for (const [width, height] of [[667, 375], [844, 390]]) {
+      const { page, errors, ctx } = await open(`${board('hold-the-door')}&theme=${theme}`, null, { viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      const r = await page.evaluate(() => {
+        const edge = (id) => document.getElementById(id).getBoundingClientRect().right;
+        return { vw: innerWidth, fs: getComputedStyle(document.getElementById('fs-btn')).display !== 'none', right: Math.max(edge('fs-btn'), edge('theme-btn')) };
+      });
+      expect(r.vw === width, `${theme} ${width}x${height}: the page lays out ${r.vw}px wide, so the phone zooms out`);
+      expect(r.fs && r.right <= width, `${theme} ${width}x${height}: ⛶ or 🎨 is off screen (${r.right})`);
+      if (theme === 'space' && width === 844) {
+        await page.click('#fs-btn');
+        await page.waitForFunction(() => document.getElementById('fs-btn').getAttribute('aria-pressed') === 'true', null, { timeout: 3000 }).catch(() => {});
+        expect(await page.evaluate(() => !!document.fullscreenElement), '⛶ did not go full screen');
+        await page.click('#fs-btn');
+        await page.waitForFunction(() => !document.fullscreenElement && document.getElementById('fs-btn').getAttribute('aria-pressed') === 'false', null, { timeout: 3000 }).catch(() => {});
+        const left = await page.evaluate(() => ({ el: document.fullscreenElement?.tagName ?? null, pressed: document.getElementById('fs-btn').getAttribute('aria-pressed') }));
+        expect(!left.el && left.pressed === 'false', `⛶ did not leave full screen: ${JSON.stringify(left)}`);
+      }
+      expect(errors.length === 0, errors.join('; '));
+      await ctx.close();
+    }
+  }
+  const { page } = await open(board('hold-the-door'));
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('fs-btn')).display === 'none'), '⛶ shows on desktop');
+  const phone = await open(board('hold-the-door'), null, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  expect(await phone.page.evaluate(() => getComputedStyle(document.getElementById('fs-btn')).display === 'none'), '⛶ shows on a portrait phone');
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
