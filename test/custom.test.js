@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
 import { runAll, hashRecording, W, H } from '../src/sim.js';
-import { starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, encodeTakes, decodeTakes, seesawProblem, seesawClips, LIMITS, ALL, NONE, ARM, FAN_PUSH } from '../src/custom.js';
+import { starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, encodeTakes, decodeTakes, seesawProblem, seesawClips, LIMITS, ALL, NONE, ARM, FAN_PUSH, GATE_DELAYS } from '../src/custom.js';
 
 /** A built-in board as an editor draft. */
 function asDraft(lv) {
@@ -17,7 +17,7 @@ function asDraft(lv) {
     goal: lv.goal,
     walls: lv.walls,
     plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })),
-    gates: (lv.gates || []).map((g) => ({ wall: g.wall, plate: plate(g.opensWhen) })),
+    gates: (lv.gates || []).map((g) => ({ wall: g.wall, plate: plate(g.opensWhen), delay: g.delay })),
     glass: (lv.tallies || []).map((t) => ({ wall: t.wall, need: t.need })),
     portals: lv.portals || [],
     star: lv.star,
@@ -36,7 +36,7 @@ test('every built-in board survives draft -> link -> level and replays bit for b
     const d = decodeBoard(encodeBoard(sanitizeDraft(asDraft(lv))));
     assert.ok(d, lv.id);
     const level = toLevel(d);
-    for (const key of ['scaffold', 'belts', 'seesaws', 'mutes']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
+    for (const key of ['scaffold', 'belts', 'seesaws', 'mutes', 'gates']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
     assert.deepEqual(level.fans, (lv.fans || []).map((f) => ({ ...f })), lv.id);
     assert.deepEqual(level.solution, lv.solution.map((t) => t.map(({ type, x, y, angle }) => ({ type, x, y, angle }))), lv.id);
     assert.ok(verifySolution(level, d.solution), lv.id);
@@ -53,6 +53,18 @@ test('a draft or link from before scaffolding, fans, belts and seesaws still loa
   assert.equal(fromLink.name, 'Old');
   for (const key of ['scaffold', 'fans', 'belts', 'seesaws', 'mutes']) assert.deepEqual(fromLink[key], [], key);
   assert.deepEqual(toLevel(fromLink).fans, []);
+});
+
+test('a gate delay survives the link, snaps to a step, and is clamped', () => {
+  const gate = (delay) => ({ wall: [300, 400, 300, 580], plate: 0, delay });
+  const d = sanitizeDraft({ plates: [{ x: 100, y: 500, w: 80, h: 30 }], gates: [gate(60), gate(0), gate(100), gate(1e9), gate(-40), gate(undefined)] });
+  assert.deepEqual(d.gates.map((g) => g.delay), [60, 0, 120, GATE_DELAYS.at(-1), 0, 0]);
+  assert.deepEqual(decodeBoard(encodeBoard(d)).gates, d.gates);
+  assert.deepEqual(toLevel(d).gates.slice(0, 3), [{ wall: [300, 400, 300, 580], opensWhen: ['A'], delay: 60 }, { wall: [300, 400, 300, 580], opensWhen: ['A'] }, { wall: [300, 400, 300, 580], opensWhen: ['A'], delay: 120 }]);
+  const plain = sanitizeDraft({ plates: [{ x: 100, y: 500, w: 80, h: 30 }], gates: [gate(0)] });
+  assert.ok(!JSON.parse(Buffer.from(encodeBoard(plain), 'base64url').toString()).gd, 'a board without delays keeps its old link');
+  const hostile = Buffer.from(JSON.stringify({ v: 1, k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580], ga: [300, 400, 300, 580, -1, 300, 400, 300, 580, -1], gd: [9e9, 'x', 5] })).toString('base64url');
+  assert.deepEqual(decodeBoard(hostile).gates.map((g) => g.delay), [GATE_DELAYS.at(-1), 0]);
 });
 
 test('a fan follows its plate: none is always on, all needs every plate', () => {
@@ -91,7 +103,7 @@ test('a maximal board still fits in a link', () => {
     walls: big(LIMITS.walls, (i) => [705 + i, 555, 795 - i, 595]),
     scaffold: big(LIMITS.scaffold, (i) => [705 + i, 455, 795 - i, 595]),
     plates,
-    gates: big(LIMITS.gates, (i) => ({ wall: [705 + i, 555, 795, 595], plate: 5 })),
+    gates: big(LIMITS.gates, (i) => ({ wall: [705 + i, 555, 795, 595], plate: 5, delay: GATE_DELAYS.at(-1) })),
     glass: big(LIMITS.glass, (i) => ({ wall: [705 + i, 555, 795, 595], need: 4 })),
     portals: big(LIMITS.portals, () => ({ a: [705, 555], b: [785, 585] })),
     star: { x: 785, y: 585 },

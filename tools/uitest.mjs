@@ -960,6 +960,55 @@ await test('editor: Redo button, Ctrl+Shift+Z and Ctrl+Y redo an undo; a new edi
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('editor: a gate delay steps through its settings, and survives the link', async (open) => {
+  const { page, errors } = await open('');
+  await page.click('#make-board');
+  const m = await boardMouse(page);
+  const row = page.locator('#ed-inspect .ed-row', { hasText: 'Delay' });
+  const shown = () => row.locator('output').textContent();
+  const button = (sign) => row.getByRole('button', { name: sign, exact: true });
+  await page.keyboard.press('d');
+  await m.drag([400, 300], [400, 450]);
+  expect((await shown()) === 'none' && (await button('−').isDisabled()), `a new gate has no delay: ${await shown()}`);
+  for (const want of ['0.25s', '0.5s', '1s', '1.5s', '2s']) {
+    await button('+').click();
+    expect((await shown()) === want, `${await shown()} != ${want}`);
+  }
+  expect(await button('+').isDisabled(), 'the stepper stops at 2s');
+  await button('−').click();
+  const d = await draft(page);
+  expect(d.gates.length === 1 && d.gates[0].delay === 180, JSON.stringify(d.gates));
+  const round = await page.evaluate(async (d) => {
+    const c = await import('./src/custom.js');
+    const back = c.decodeBoard(c.encodeBoard(c.sanitizeDraft(d)));
+    return { gates: back.gates, level: c.toLevel(back).gates };
+  }, d);
+  expect(JSON.stringify(round.gates) === JSON.stringify(d.gates) && round.level[0].delay === 180, JSON.stringify(round));
+  await page.click('#ed-test');
+  expect((await page.evaluate(() => game.state.level.gates[0].delay)) === 180, 'Test lost the delay');
+  const code = await encode(page, { ...DROP, plates: [{ x: 600, y: 540, w: 60, h: 30 }], gates: [{ wall: [300, 400, 300, 580], plate: 0, delay: 60 }] });
+  const shared = await open(`#custom/${code}`);
+  expect((await shared.page.evaluate(() => game.state.level.gates[0].delay)) === 60, 'the opened link lost the delay');
+  expect(errors.length === 0 && shared.errors.length === 0, errors.concat(shared.errors).join('; '));
+});
+
+await test('slapback: arriving after the delayed gate shut again says so', async (open) => {
+  const { page, errors } = await open(board('slapback'));
+  await page.evaluate(() => {
+    const sol = game.state.level.solution;
+    game.place(sol[0]);
+    game.run();
+    game.finish();
+    game.keep();
+    game.place([{ type: 'plank', x: 360, y: 80, angle: 15 }]);
+    game.run();
+    game.finish();
+  });
+  const text = await cardText(page);
+  expect(text.includes('reached the gate late') && text.includes('1.5s'), text);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('editor: a mute pad or fan inside a no-parts zone can be picked, resized and erased', async (open) => {
   const zone = { x: 200, y: 150, w: 400, h: 350 };
   const { page, errors } = await open('?level=1', withDraft({ ...DROP, takes: 2, noBuild: [zone], mutes: [{ x: 300, y: 300, w: 90, h: 80, take: 0 }, { x: 510, y: 420, w: 90, h: 80, take: 0 }], fans: [{ x: 450, y: 200, w: 60, h: 100, push: [0, -1800], plate: -2 }] }));

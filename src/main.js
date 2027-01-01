@@ -1,7 +1,7 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, PORTAL_R } from './sim.js';
-import { encodeTakes, decodeTakes } from './custom.js';
+import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
 
@@ -294,8 +294,18 @@ function missReason() {
   };
   const blocker = (lv.mutes || []).find((m) => inTheWay(m.take));
   if (blocker) return `Ghost ${blocker.take + 1} was in your way. Touch MUTE ${blocker.take + 1} and it's gone for the rest of the run.`;
-  const hitShut = (g, i) => rec.gateOpen.some((mask, t) => !(mask & (1 << i)) && segDistance(f[2 * t], f[2 * t + 1], wallSegment(g.wall)) < R + WALL_H + 2);
-  const gate = (lv.gates || []).find(hitShut);
+  const hitShut = (g, i) => rec.gateOpen.findIndex((mask, t) => !(mask & (1 << i)) && segDistance(f[2 * t], f[2 * t + 1], wallSegment(g.wall)) < R + WALL_H + 2);
+  const shut = (lv.gates || []).map(hitShut);
+  const gate = (lv.gates || []).find((g, i) => shut[i] >= 0);
+  if (gate?.delay) {
+    const t = shut[lv.gates.indexOf(gate)];
+    const held = (down) => gate.opensWhen.every((id) => down.includes(id));
+    const plate = `plate ${gate.opensWhen.join(' + ')}`;
+    const d = delayText(gate.delay);
+    if (rec.platesDown.slice(Math.max(0, t - gate.delay), t + 1).some(held)) return `It reached the gate early: ${plate}'s press was still on its way (${d} delay).`;
+    if (rec.platesDown.slice(0, t + 1).some(held)) return `It reached the gate late: it shut ${d} after ${plate} was let go.`;
+    return `It hit the shut gate: nothing pressed ${plate}, and the gate hears a press ${d} late.`;
+  }
   if (gate) return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
   const glass = (lv.tallies || []).findIndex((g, i) => rec.tallyBrokenAt[i] < 0 && segDistance(x, y, wallSegment(g.wall)) < 4 * R);
   if (glass >= 0) return `The glass needs ${lv.tallies[glass].need} different marbles to touch it; it got ${rec.tallyTouches[glass].length}.`;
@@ -1173,6 +1183,7 @@ function drawBase(c, t, thumb = false) {
       line(c, ax, ay, bx, by, 2, '#ff9f4355');
       c.setLineDash([]);
     } else beam(c, ax, ay, bx, by, WALL_H * 2 + 2, '#ff9f43');
+    if (gt.delay && !thumb) drawDelay(c, lv, gt, t);
   });
   (lv.fans || []).forEach((f, i) => drawFan(c, f, t == null ? !(f.when || []).length || f.when.every((id) => down.includes(id)) : state.rec.fanOn[recAt(t)] & (1 << i), thumb));
   for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
@@ -1185,9 +1196,9 @@ function drawBase(c, t, thumb = false) {
     c.fillStyle = '#ff9f43';
     c.font = '600 10px system-ui';
     for (const gt of lv.gates || []) {
-      const { x, y, align } = gateLabelAt(gt.wall);
+      const { x, y, align } = gateLabelAt(lv, gt.wall);
       c.textAlign = align;
-      c.fillText(gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open', x, y);
+      c.fillText(gateLabel(gt), x, y);
     }
     c.textAlign = 'left';
   }
@@ -1200,10 +1211,75 @@ function drawBase(c, t, thumb = false) {
   c.fill();
 }
 
-/** Horizontal gates are labelled above their middle, vertical ones beside their top end, clear of walls meeting them. */
-function gateLabelAt([ax, ay, bx, by]) {
+const gateLabel = (gt) => (gt.opensWhen.length ? `gate: ${gt.opensWhen.join('+')}` : 'gate: open') + (gt.delay ? ` · ${delayText(gt.delay)} delay` : '');
+
+/** The gate's ends ordered from the one nearest its plate, where a press enters the delay line. */
+function delayEnds(lv, gt) {
+  const [ax, ay, bx, by] = gt.wall;
+  const p = (lv.plates || []).find((pl) => gt.opensWhen.includes(pl.id));
+  if (!p) return [ax, ay, bx, by];
+  const d = (x, y) => Math.hypot(x - p.x - p.w / 2, y - p.y - p.h / 2);
+  return d(ax, ay) <= d(bx, by) ? [ax, ay, bx, by] : [bx, by, ax, ay];
+}
+
+/**
+ * A delayed gate as a delay line: the last `delay` ticks of its plates' state run along it from
+ * the plate end, so a press enters there and the gate flips when it reaches the far end.
+ */
+function drawDelay(c, lv, gt, t) {
+  const [ax, ay, bx, by] = delayEnds(lv, gt);
+  const L = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / L;
+  const uy = (by - ay) / L;
+  const at = (f) => [ax + ux * L * f, ay + uy * L * f];
+  c.save();
+  c.lineCap = 'round';
+  line(c, ax, ay, bx, by, 3, '#2a160899');
+  c.lineCap = 'butt';
+  c.strokeStyle = '#2a1608cc';
+  c.lineWidth = 1.5;
+  const steps = gt.delay / 30;
+  for (let k = 0; k <= steps; k++) {
+    const [x, y] = at(k / steps);
+    c.beginPath();
+    c.moveTo(x - uy * 6, y + ux * 6);
+    c.lineTo(x + uy * 6, y - ux * 6);
+    c.stroke();
+  }
+  if (t != null) {
+    const now = recAt(t);
+    const held = (k) => k >= 0 && gt.opensWhen.every((id) => state.rec.platesDown[k].includes(id));
+    c.lineCap = 'round';
+    c.shadowColor = '#ffd166';
+    c.shadowBlur = 14;
+    let run = -1;
+    for (let j = 0; j <= gt.delay; j++) {
+      const on = j < gt.delay && held(now - j);
+      if (on && run < 0) run = j;
+      if (on || run < 0) continue;
+      const [sx, sy] = at(run / gt.delay);
+      const [hx, hy] = at(j / gt.delay);
+      line(c, sx, sy, hx, hy, 7, '#ffd16688');
+      line(c, sx, sy, hx, hy, 3, '#fff3c4');
+      c.fillStyle = '#fffbe8';
+      c.beginPath();
+      c.arc(hx, hy, 5.5, 0, Math.PI * 2);
+      c.fill();
+      run = -1;
+    }
+  }
+  c.restore();
+}
+
+/**
+ * Horizontal gates are labelled above their middle, vertical ones beside their top end: on the left,
+ * unless a wall meets that end from the left.
+ */
+function gateLabelAt(lv, [ax, ay, bx, by]) {
   if (Math.abs(bx - ax) >= Math.abs(by - ay)) return { x: (ax + bx) / 2, y: Math.min(ay, by) - 8, align: 'center' };
-  return { x: Math.min(ax, bx) - 6, y: Math.min(ay, by) + 12, align: 'right' };
+  const [tx, ty] = ay < by ? [ax, ay] : [bx, by];
+  const fromLeft = lv.walls.some((w) => [[w[0], w[1], w[2]], [w[2], w[3], w[0]]].some(([x, y, other]) => Math.abs(x - tx) < 5 && Math.abs(y - ty) < 5 && other < tx - 10));
+  return fromLeft ? { x: tx + 8, y: ty + 12, align: 'left' } : { x: tx - 6, y: ty + 12, align: 'right' };
 }
 
 /** Walls that exist only in some takes: solid when present, a faint dashed outline otherwise. */
@@ -1805,9 +1881,10 @@ function reserveLabels(lv) {
   const add = (x, y, w) => placedLabels.push({ x, y, w });
   for (const p of lv.plates || []) add(p.x + p.w / 2 - 6, p.y - 4, 14);
   for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
-  for (const { wall } of lv.gates || []) {
-    const { x, y, align } = gateLabelAt(wall);
-    add(align === 'center' ? x - 24 : x - 48, y, 48);
+  for (const gt of lv.gates || []) {
+    const { x, y, align } = gateLabelAt(lv, gt.wall);
+    const w = gateLabel(gt).length * 5.5;
+    add({ center: x - w / 2, right: x - w, left: x }[align], y, w);
   }
   for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) add(Math.min(ax, bx) - 20, Math.min(ay, by) - 6, 52);
   for (const z of lv.noBuild || []) add(z.x + z.w - 86, z.y + z.h - 6, 80);
@@ -1917,8 +1994,15 @@ const TIPS = [
   ['belts', (lv) => [...mid(lv.belts[0].wall), 'A belt carries whatever lands on it along its chevrons. Ghosts ride it too.']],
   ['seesaws', (lv) => [lv.seesaws[0].x, lv.seesaws[0].y, 'Land on one end of a seesaw and the other end flings up. A ghost landing on it slams it just as hard.']],
   ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
+  ['delay', (lv) => delayTip(lv.gates.find((g) => g.delay)), (lv) => (lv.gates || []).some((g) => g.delay)],
   ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, plateTip(lv, lv.plates[0].id)]],
 ];
+
+function delayTip(g) {
+  const d = delayText(g.delay);
+  const plate = g.opensWhen.length ? `plate ${g.opensWhen.join(' + ')}` : 'its plate';
+  return [...mid(g.wall), `This gate hears ${plate} ${d} late: it opens and shuts ${d} after the plate does. Watch each press travel along it.`];
+}
 
 function plateTip(lv, id) {
   const drives = [(lv.gates || []).some((g) => g.opensWhen.includes(id)) && 'a gate stays open', (lv.fans || []).some((f) => f.when?.includes(id)) && 'a fan blows'].filter(Boolean);
@@ -1926,7 +2010,7 @@ function plateTip(lv, id) {
 }
 
 function pickTip(lv) {
-  const entry = TIPS.find(([key]) => lv[key]?.length && !state.tipsSeen.includes(key));
+  const entry = TIPS.find(([key, , has]) => (has ? has(lv) : lv[key]?.length) && !state.tipsSeen.includes(key));
   if (!entry) return null;
   const [x, y, text] = entry[1](lv);
   return { key: entry[0], x, y, text };

@@ -280,7 +280,7 @@ export function runTake(level, parts, echoes = []) {
   const seesaws = (level.seesaws || [])
     .map((p, i) => makeSeesaw(p, -1, `L${i}`))
     .concat(parts.filter(isSeesaw).map((p, i) => makeSeesaw(p, p.take ?? echoes.length, p.id ?? `P${i}`)));
-  const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen }));
+  const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen, delay: g.delay || 0, held: [] }));
   const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), touches: [], brokenAt: -1 }));
   const plates = level.plates || [];
   const fans = level.fans || [];
@@ -313,7 +313,8 @@ export function runTake(level, parts, echoes = []) {
     platesDown.push([...pressed].sort().join(''));
     let openMask = 0;
     gates.forEach((g, i) => {
-      g.open = g.needs.every((id) => pressed.has(id));
+      g.held.push(g.needs.every((id) => pressed.has(id)));
+      g.open = t >= g.delay && g.held[t - g.delay];
       if (g.open) openMask |= 1 << i;
     });
     gateOpen.push(openMask);
@@ -462,7 +463,7 @@ export function runTake(level, parts, echoes = []) {
     for (let k = n - 2 * REST_TICKS; resting && k < n; k += 2) {
       resting = hypot(frames[n - 2] - frames[k], frames[n - 1] - frames[k + 1]) < REST_DRIFT;
     }
-    if ((out || resting) && t >= echoLen) {
+    if ((out || (resting && !gates.some(echoPending))) && t >= echoLen) {
       t++;
       break;
     }
@@ -484,6 +485,12 @@ export function runTake(level, parts, echoes = []) {
     starAt,
     successTick,
   };
+}
+
+/** Whether a delayed gate still has a press or release on its way, so a marble waiting at it isn't done yet. */
+function echoPending(g) {
+  for (let k = Math.max(0, g.held.length - g.delay); k < g.held.length; k++) if (g.held[k] !== g.open) return true;
+  return false;
 }
 
 /** Runs every take in order; `takes` is an array of part lists, one per take. */

@@ -311,6 +311,55 @@ test('step-aside: ghost 1 holds the gate until it is muted, and without the pad 
   assert.ok(blocked.events.some((e) => e.kind === 'echo-hit'), 'ghost 1 is in the way');
 });
 
+const DELAY_LEVEL = { walls: [[20, 560, 780, 560]], spout: { x: 700, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, plates: [{ id: 'A', x: 80, y: 280, w: 40, h: 40 }], gates: [{ wall: [300, 400, 300, 560], opensWhen: ['A'], delay: 60 }] };
+const tap = ghost((t) => (t >= 50 && t < 100 ? [100, 300] : [500, 100]));
+
+test('a delayed gate opens `delay` ticks after its plate is pressed and shuts `delay` ticks after the release', () => {
+  const rec = runTake(DELAY_LEVEL, [], [tap]);
+  rec.platesDown.forEach((down, t) => assert.equal(down, t >= 50 && t < 100 ? 'A' : '', `plate at tick ${t}`));
+  rec.gateOpen.forEach((open, t) => assert.equal(!!open, t >= 110 && t < 160, `gate at tick ${t}`));
+});
+
+test('a gate with no delay, or delay 0, follows its plates on the same tick and replays identically', () => {
+  const now = runTake({ ...DELAY_LEVEL, gates: [{ ...DELAY_LEVEL.gates[0], delay: 0 }] }, [], [tap]);
+  now.gateOpen.forEach((open, t) => assert.equal(!!open, now.platesDown[t] === 'A', `tick ${t}`));
+  for (const level of LEVELS.filter((l) => l.gates?.some((g) => !g.delay))) {
+    const zero = { ...level, gates: level.gates.map((g) => ({ ...g, delay: g.delay || 0 })) };
+    const plain = { ...level, gates: level.gates.map(({ delay, ...g }) => (delay ? { ...g, delay } : g)) };
+    const a = runAll(plain, level.solution);
+    const b = runAll(zero, level.solution);
+    assert.deepEqual(b.map(hashRecording), a.map(hashRecording), level.id);
+    assert.deepEqual(b.map((r) => r.gateOpen), a.map((r) => r.gateOpen), level.id);
+  }
+});
+
+test('a marble resting at a delayed gate waits for a press on its way instead of ending the run', () => {
+  const level = {
+    walls: [[20, 480, 400, 560], [400, 560, 780, 560]],
+    spout: { x: 60, y: 440 },
+    goal: { x: 420, y: 500, w: 100, h: 56 },
+    plates: [{ id: 'A', x: 80, y: 80, w: 40, h: 40 }],
+    gates: [{ wall: [410, 470, 410, 556], opensWhen: ['A'], delay: 300 }],
+  };
+  const quick = ghost((t) => (t >= 100 && t < 200 ? [100, 100] : [700, 100]), 210);
+  const rec = runTake(level, [], [quick]);
+  assert.equal(rec.gateOpen.findIndex(Boolean), 400);
+  assert.ok(rec.success && rec.successTick > 400, `success=${rec.success} at ${rec.successTick}`);
+  const never = runTake({ ...level, gates: [{ ...level.gates[0], opensWhen: ['B'] }] }, [], [quick]);
+  assert.ok(!never.success && never.ticks < 400, `with nothing on its way the run ends at rest (${never.ticks})`);
+});
+
+test('slapback: ghost 1 only taps plate A, and the gate opens for you 1.5 s later', () => {
+  const level = LEVELS.find((l) => l.id === 'slapback');
+  const [one, two] = runAll(level, level.solution);
+  assert.ok(one.platesDown.some((d) => d === 'A') && one.platesDown.at(-1) === '', 'ghost 1 rolls over A and off it');
+  const pressed = two.platesDown.indexOf('A');
+  assert.equal(two.gateOpen.findIndex(Boolean), pressed + 180);
+  assert.ok(two.success && two.successTick > pressed + 180);
+  const [, undelayed] = runAll({ ...level, gates: level.gates.map(({ delay, ...g }) => g) }, level.solution);
+  assert.equal(undelayed.success, false, 'without the delay the gate is open only while you are still far away');
+});
+
 test('every gallery machine solves its board with legal parts, and differs from the golden', async () => {
   const { GALLERY } = await import('../src/gallery.js');
   for (const [id, machines] of Object.entries(GALLERY)) {

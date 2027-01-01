@@ -2,7 +2,7 @@
 // in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
 import { estimateBoard } from './estimate.js';
-import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
+import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
 const KEY = 'overdub.boards';
 const OLD_KEY = 'overdub.draft';
@@ -26,7 +26,7 @@ const TOOLS = [
   { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: svg('<circle cx="12" cy="12" r="6.5" fill="#e8ecff"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="#7f8fe0" stroke-width="1.6" fill="none"/>') },
   { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="#ffd166"/>') },
   { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: svg('<rect x="3" y="9" width="18" height="9" fill="#ffd16633"/><rect x="3" y="15" width="18" height="3" fill="#ffd166"/>') },
-  { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate.', icon: svg('<rect x="10" y="3" width="4.5" height="18" rx="2" fill="#ff9f43"/>') },
+  { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate or add a delay.', icon: svg('<rect x="10" y="3" width="4.5" height="18" rx="2" fill="#ff9f43"/>') },
   { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: svg('<rect x="9" y="3" width="6" height="18" fill="#9be8ff40" stroke="#9be8ff" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="#fff" stroke-width=".9"/>') },
   { id: 'fan', label: 'Fan', key: 'f', help: 'Drag a box of moving air. Select it to set which way it blows and which plate switches it on.', icon: svg('<rect x="4.5" y="3.5" width="15" height="17" fill="#8ff0ff14" stroke="#8ff0ff88" stroke-dasharray="2.5 2"/><path d="M9 18V7.5M15 18V7.5M6.6 10L9 7.5l2.4 2.5M12.6 10L15 7.5l2.4 2.5" stroke="#8ff0ff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
   { id: 'belt', label: 'Belt', key: 'c', help: 'Drag a fixed conveyor belt. It carries marbles from where you start dragging towards where you stop.', icon: svg('<rect x="2.5" y="9" width="19" height="7" rx="3.5" fill="#15182c" stroke="#9aa5d6" stroke-width="2"/><path d="M7.5 11l2 1.5-2 1.5M11.5 11l2 1.5-2 1.5M15.5 11l2 1.5-2 1.5" stroke="#9aa5d6" stroke-width="1.2" fill="none"/>') },
@@ -358,7 +358,7 @@ export function createEditor(api) {
     if (SEGS[d.tool]) {
       if (a.x === b.x && a.y === b.y) return null;
       const s = [a.x, a.y, b.x, b.y];
-      return { wall: s, scaffold: s, gate: { wall: s, plate: ALL }, glass: { wall: s, need: 2 }, belt: { wall: s, speed: BELT_SPEEDS[1] } }[d.tool];
+      return { wall: s, scaffold: s, gate: { wall: s, plate: ALL, delay: 0 }, glass: { wall: s, need: 2 }, belt: { wall: s, speed: BELT_SPEEDS[1] } }[d.tool];
     }
     let r = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
     if (r.w < GRID || r.h < GRID) {
@@ -789,13 +789,13 @@ export function createEditor(api) {
     return row;
   }
 
-  function stepRow(label, value, onStep, lo, hi, unit = '') {
+  function stepRow(label, value, onStep, lo, hi, unit = '', text = value + unit) {
     const row = document.createElement('div');
     row.className = 'ed-row';
     const s = span('', 'stepper');
     row.append(span(label), s);
     const st = stepper(s, onStep);
-    st.out.textContent = value + unit;
+    st.out.textContent = text;
     st.minus.disabled = value <= lo;
     st.plus.disabled = value >= hi;
     return row;
@@ -835,6 +835,10 @@ export function createEditor(api) {
       const gate = draft.gates[ref.i];
       if (draft.plates.length < 2) el.append(chips('Opens while', [], draft.plates.length ? 'plate A is pressed.' : 'a plate is pressed. Add one, or it stays open.'));
       else el.append(plateChips(gate, 'Opens while', 'pressed'));
+      const at = GATE_DELAYS.indexOf(gate.delay);
+      const last = GATE_DELAYS.length - 1;
+      el.append(stepRow('Delay', at, (d) => change(() => (gate.delay = GATE_DELAYS[clamp(at + d, 0, last)])), 0, last, '', gate.delay ? delayText(gate.delay) : 'none'));
+      if (gate.delay) el.append(span(`Opens ${delayText(gate.delay)} after its plates are pressed, and shuts ${delayText(gate.delay)} after they're let go.`, 'ed-note'));
     } else if (ref.kind === 'glass') {
       const pane = draft.glass[ref.i];
       el.append(stepRow('Marbles to break it', pane.need, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))), 2, LIMITS.need));

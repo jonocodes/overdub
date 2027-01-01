@@ -40,7 +40,7 @@ for (let i = 0; i < n; i++) {
   }
 }
 
-// The editor: the starter draft, a board built with every tool (with each new piece's inspector), test-play, and the share card.
+// The editor: the starter draft, a board built with every tool (with each new piece's inspector, and a gate's delay), test-play, and the share card.
 await page.evaluate(() => localStorage.removeItem('overdub.boards'));
 await page.reload();
 await page.waitForFunction(() => window.game);
@@ -70,6 +70,10 @@ await drag('c', [60, 330], [260, 380]);
 await page.keyboard.press('e');
 await page.mouse.click(...at(180, 460));
 await page.keyboard.press('v');
+await page.mouse.click(...at(600, 520));
+for (let i = 0; i < 3; i++) await page.locator('#ed-inspect .ed-row', { hasText: 'Delay' }).getByRole('button', { name: '+', exact: true }).click();
+await page.mouse.move(...at(470, 560));
+await page.screenshot({ path: `${out}/editor-2-gate.png` });
 for (const [name, x, y] of [['scaffold', 470, 400], ['fan', 735, 300], ['belt', 160, 355], ['seesaw', 180, 468]]) {
   await page.mouse.click(...at(x, y));
   await page.mouse.move(...at(470, 560));

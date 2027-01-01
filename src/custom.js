@@ -6,6 +6,9 @@ export const LIMITS = { walls: 60, scaffold: 20, plates: 6, gates: 6, glass: 6, 
 export const FAN_PUSH = [900, 1800, 2700];
 export const BELT_SPEEDS = [100, 200, 360];
 export const ARM = { min: 45, max: 220 };
+/** A gate's delay steps, in ticks (120 a second). */
+export const GATE_DELAYS = [0, 30, 60, 120, 180, 240];
+export const delayText = (ticks) => `${+(ticks / 120).toFixed(2)}s`;
 /** A fan's or gate's `plate`: an index, ALL plates, or (fans only) NONE, i.e. always on. */
 export const ALL = -1;
 export const NONE = -2;
@@ -51,6 +54,10 @@ const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.m
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const snap = (v) => Math.round(v / GRID) * GRID;
 const angle15 = (a) => (((Math.round(a / 15) * 15) % 360) + 360) % 360;
+const delayStep = (v) => {
+  const d = num(v, 0, GATE_DELAYS.at(-1)) ?? 0;
+  return GATE_DELAYS.reduce((best, s) => (Math.abs(s - d) < Math.abs(best - d) ? s : best));
+};
 
 export function cleanName(v) {
   const s = String(typeof v === 'string' ? v : '')
@@ -148,7 +155,7 @@ export function sanitizeDraft(v) {
     walls: list(v.walls, LIMITS.walls).map(seg).filter(Boolean),
     plates,
     gates: list(v.gates, LIMITS.gates)
-      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, ALL, plates.length - 1) ?? ALL })
+      .map((g) => g && { wall: seg(g.wall), plate: num(g.plate, ALL, plates.length - 1) ?? ALL, delay: delayStep(g.delay) })
       .filter((g) => g && g.wall),
     glass: list(v.glass, LIMITS.glass)
       .map((g) => g && { wall: seg(g.wall), need: num(g.need, 2, LIMITS.need) ?? 2 })
@@ -197,7 +204,7 @@ export function toLevel(d, { hint = '' } = {}) {
     mutes: d.mutes.map((m) => ({ ...m })),
     fans: d.fans.map(({ x, y, w, h, push, plate }) => ({ x, y, w, h, push: [...push], when: needs(plate) })),
     plates: d.plates.map((p, i) => ({ id: ids[i], ...p })),
-    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate) })),
+    gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate), ...(g.delay ? { delay: g.delay } : {}) })),
     tallies: d.glass.map((g) => ({ wall: [...g.wall], need: g.need })),
     portals: d.portals.map((p) => ({ a: [...p.a], b: [...p.b] })),
     noBuild: d.noBuild.map((z) => ({ ...z })),
@@ -289,6 +296,7 @@ function toCompact(d) {
   if (d.par != null) c.p = d.par;
   if (d.plates.length) c.pl = flat(d.plates.map((p) => [p.x, p.y, p.w, p.h]));
   if (d.gates.length) c.ga = flat(d.gates.map((g) => [...g.wall, g.plate]));
+  if (d.gates.some((g) => g.delay)) c.gd = d.gates.map((g) => g.delay);
   if (d.glass.length) c.gl = flat(d.glass.map((g) => [...g.wall, g.need]));
   if (d.portals.length) c.po = flat(d.portals.map((p) => [...p.a, ...p.b]));
   if (d.star) c.st = [d.star.x, d.star.y];
@@ -315,7 +323,7 @@ function fromCompact(c) {
     goal: Array.isArray(c.g) ? xywh(c.g) : null,
     walls: chunk(c.w, 4),
     plates: chunk(c.pl, 4).map(xywh),
-    gates: chunk(c.ga, 5).map((g) => ({ wall: g.slice(0, 4), plate: g[4] })),
+    gates: chunk(c.ga, 5).map((g, i) => ({ wall: g.slice(0, 4), plate: g[4], delay: list(c.gd, LIMITS.gates)[i] })),
     glass: chunk(c.gl, 5).map((g) => ({ wall: g.slice(0, 4), need: g[4] })),
     portals: chunk(c.po, 4).map((p) => ({ a: p.slice(0, 2), b: p.slice(2) })),
     star: Array.isArray(c.st) ? { x: c.st[0], y: c.st[1] } : null,

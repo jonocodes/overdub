@@ -25,6 +25,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Parts: plank, long plank, trampoline (restitution 0.8), and seesaw (lopsided 90/45 in the tray; level seesaws can have any arm lengths).
 - Glass pane (`tallies`): shatters after N different marbles touch it; cracks per touch, `glass n/N` label, shard burst on break.
 - Mute pads (`mutes`): a later take's marble entering MUTE k silences ghost k for the rest of the run (no collisions, plates, glass or ★). `mutedAt` and `mute` events in the run result; the ghost puffs and fades to a dashed outline, its voice is cut with a thump, its lane goes quiet. Board: Step Aside.
+- Delay gates (`gates[].delay`, ticks): the gate follows its plates `delay` ticks late; a glowing press travels along the gate from its plate end; label "gate: A · 1.5s delay"; a marble resting at one with a press on its way keeps the run alive; editor stepper (none, 0.25–2 s), `gd` in `#custom/` links; a one-time tip and early/late miss reasons. Board: Slapback.
 - A ghost push can never carry the live marble across a wall (it used to squeeze you through when a ghost settled into your corner).
 - Stars: `par`, `star` token and a tested `starSolution` per board; result card checklist; picker shows stars and a total. Star spots were chosen with `tools/starfind.mjs` (4–15% of key-step solutions pass through them).
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
@@ -165,7 +166,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 13 (scored 2027-01-01 14:00: fun, fits ghosts, looks cool, cheapness)
 
-- [ ] **Delay gate** (4,5,4,2 = 15): a gate with `delay` ticks opens that long after its plates are pressed and shuts that long after they're released, like a delay pedal. It gets a fill meter on the gate, an editor stepper, the codec and a solver-checked board. Agent in a worktree.
+- [x] **Delay gate** (4,5,4,2 = 15): a gate with `delay` ticks opens that long after its plates are pressed and shuts that long after they're released, like a delay pedal. It gets a fill meter on the gate, an editor stepper, the codec and a solver-checked board. Agent in a worktree.
 - [x] **Loop-pedal HUD** (2,4,5,3 = 14): a small circular looper beside the TAKES dots. Each kept take is a coloured ring, a playhead sweeps during runs, and rings flash when their ghost arms or mutes.
 - [x] **Review 2 leftovers** (1,2,3,3 = 9): canvas label collisions (ghost labels on glass/scaffold/zone labels), card/tip scaling on short windows, a notice when erasing a plate rewires gates/fans.
 - [ ] **Counterweight** (4,5,3,2 = 14, from the pool): a ghost resting on a seesaw pins it, so the next take gets a fixed ramp. Needs sim work and a board.
@@ -181,7 +182,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Delay gate: agent in a worktree (branch `iter/delay-gate`).
 - Boards Conveyor Loop (portals+belts) and Bellows (plate fan+glass): workflow wf_c4075091-588 (script /tmp/wf-portal-bellows.js). Save each ```js block to /tmp/bs/<id>.level.js / .steps.js, then `just addboard`, `just audit <id>`, `just gallery <id>`.
 
 ## Next (in priority order)
@@ -327,3 +327,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Card hover run (new idea, 3,4,4,3 = 14): hovering a solved picker card with a saved machine overlays a half-res canvas (`playCard`) that replays every take's marble at once with trails, looping at 3 ticks/frame; `machineRecs` caches the runs (shared with `machineThumbnail`). Off under reduced motion.
   - Editor estimate (new idea, 4,2,3,3 = 12): 📊 Estimate difficulty under Rules sweeps the solved draft's one-part last take on a 20px grid across module workers (`src/estimate.js`, `src/estimate-worker.js`), scales ×4 to the audit grid, and applies the shared `difficultyFor` (now in `src/sweep.js`, used by `tools/audit.mjs`); it also sweeps one take early for cheese. `sweep` moved from tools/solve.mjs to `src/sweep.js` (solve.mjs re-exports it).
   - Sim fix (found by the Playground agent): `placementProblem` passed the array index to `seesawSweep` via `flatMap`, so the first board seesaw's swing was unprotected. Fixed with a unit test; re-audited catapult/relay-race/echo-of-an-echo/quartet: difficulties unchanged, cheese 0.
+  - Delay gates + Slapback (19, after Wormhole, diff 2): ghost 1 only taps plate A on its way into a pit, and the gate opens 1.5 s later for as long as the tap lasted; take 2 gets round to the door in that window. Audit: take 1 -> taps A 366, take 2 296, cheese 0 for take 1, take 1 ends on A, take 2 after an empty take 1, and take 2 with the delay removed. Audit goals now take `pass A` (presses A at any tick). Vertical gate labels move right when a wall meets the top end from the left (Muffle's too). Known gap: with a non-golden take 1 that taps A late, the same board *without* the delay can be solved, so "no delay" is only checked against the golden take 1.

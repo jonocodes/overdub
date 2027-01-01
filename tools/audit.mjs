@@ -1,6 +1,7 @@
 // Difficulty audit: for each board, how many single-part placements solve its key
 // step, and how many solve it one take early (cheese). A step's `level` overrides board
-// keys, e.g. removing a piece to show it's needed. Optional JSON arg overrides
+// keys, e.g. removing a piece to show it's needed. A goal of 'A' means the take ends on plate A,
+// 'pass A' that it presses A at some point. Optional JSON arg overrides
 // TUNING, e.g. node tools/audit.mjs catapult '{"wallBounce":0.15}'.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
@@ -55,6 +56,14 @@ const STEPS = {
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2, no ghost', prior: [[]], type: 'plank', goal: 'success' },
+  ],
+  slapback: [
+    { label: 'take 1 -> taps plate A', prior: [], type: 'plank', goal: 'pass A' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 ends on A', prior: [], type: 'plank', goal: 'A' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, no delay', prior: 'golden:1', type: 'plank', goal: 'success', level: { gates: [{ wall: [510, 400, 510, 560], opensWhen: ['A'] }] } },
   ],
   'vanishing-bridge': [
     { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
@@ -157,7 +166,11 @@ const STEPS = {
 function count(base, step) {
   const level = { ...base, ...step.level };
   const prior = typeof step.prior === 'string' ? level.solution.slice(0, Number(step.prior.split(':')[1])) : step.prior;
-  const accept = step.goal === 'success' ? (r) => r.success : step.goal === 'glass' ? (r) => r.tallyTouches.some((t) => t.length) : (r) => r.platesDown[r.ticks - 1].includes(step.goal);
+  const accept =
+    step.goal === 'success' ? (r) => r.success
+    : step.goal === 'glass' ? (r) => r.tallyTouches.some((t) => t.length)
+    : step.goal.startsWith('pass ') ? (r) => r.platesDown.some((down) => down.includes(step.goal.slice(5)))
+    : (r) => r.platesDown[r.ticks - 1].includes(step.goal);
   return sweep(level, prior, step.type, accept).length;
 }
 
