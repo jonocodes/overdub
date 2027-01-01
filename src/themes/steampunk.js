@@ -1810,6 +1810,39 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt }) {
   c.restore();
 }
 
+/** The timeline as ticker tape: a parchment strip per take, each event a brass-rimmed stud in the take's mark shape. */
+function lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds }) {
+  const C = theme.colors;
+  const rowH = h / recs.length;
+  recs.forEach((r, k) => {
+    const y = (k + 0.5) * rowH;
+    const color = C.takes[k % C.takes.length];
+    const band = Math.max(3, rowH * 0.72);
+    c.fillStyle = 'rgba(226, 204, 152, 0.10)';
+    c.fillRect(0, y - band / 2, w, band);
+    c.fillStyle = 'rgba(226, 204, 152, 0.22)';
+    c.fillRect(0, y - band / 2, w, 0.75);
+    c.fillRect(0, y + band / 2 - 0.75, w, 0.75);
+    const from = !plan && k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
+    const until = !plan && k < recs.length - 1 && mutedAt(k) >= 0 ? mutedAt(k) : span;
+    let lastX = -Infinity;
+    for (const ev of r.events) {
+      if (!kinds.has(ev.kind) || ev.t > until) continue;
+      const x = (ev.t / span) * w;
+      if (x - lastX < 4) continue;
+      lastX = x;
+      const loud = Math.min(1, (ev.v || 600) / 900);
+      const size = 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud);
+      c.globalAlpha = ev.t < from ? 0.3 : 0.6 + 0.4 * loud;
+      c.fillStyle = '#c9a45c';
+      theme.draw.takeMark(c, x, y, size + 1.2, k);
+      c.fillStyle = color;
+      theme.draw.takeMark(c, x, y, size, k);
+    }
+    c.globalAlpha = 1;
+  });
+}
+
 export default {
   id: 'steampunk',
   name: 'Steampunk',
@@ -1844,5 +1877,6 @@ export default {
     comet,
     ghostLabel,
     looper,
+    lanes,
   },
 };

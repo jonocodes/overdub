@@ -444,7 +444,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Reviewed on the all-boards contact sheet (`just contact steampunk`), the Quartet result, and phone portrait.
     - Desktop p95 is 6.8–8.9 ms (Space: 4.3–6.8). `just check` is green, and recordings are unchanged.
     - Open items:
-      - Editor overlays and timeline lanes still use the default drawing.
+      - Editor overlays still use the default drawing. (Timeline lanes done: a parchment ticker-tape strip per take, brass-rimmed marks.)
       - Hints no longer name colours (Vanishing Bridge and Brittle fixed).
       - Fixed: the header fits 360px phones (board number hidden under 400px).
   - Pushed to GitHub at https://github.com/jonocodes/overdub (private, per Jono's request). `main` tracks `origin/main`, and the `archive/hold-pad-wip` tag is pushed. iter/* branches stay local.
@@ -454,3 +454,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Bellows paused frame: 6.2 → 4.5 ms. Desktop p95: 8.2 → 6.0 ms.
     - Emulated phone p50: ~55 → 33 ms, now in line with the other boards.
     - Also made the status-line uitest tolerate sub-pixel layout shifts (it flaked by 0.16px under load).
+  - Steampunk timeline lanes: its own `lanes` hook draws each take as a faint parchment strip, with every event a brass-rimmed stud in the take's mark shape. Loudness alpha, pre-arm dimming and mute cut-off are the same as Space. Only steampunk.js changed, to stay clear of the Studio/Chalk worktrees.
