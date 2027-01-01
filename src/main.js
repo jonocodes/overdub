@@ -1789,6 +1789,7 @@ window.game = {
   finish: fastForward,
 };
 
+$('how').open = !state.solved.has('hold-the-door');
 const params = new URLSearchParams(location.search);
 const game = window.game;
 if (!(location.hash.length > 1 && loadShare(location.hash))) {

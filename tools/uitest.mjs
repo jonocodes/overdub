@@ -5,8 +5,9 @@ import { execSync } from 'node:child_process';
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
 const { chromium } = await import(`${pwPath}/index.mjs`);
-const base = process.argv[2] || 'http://127.0.0.1:8123/';
-const only = process.argv[3];
+const args = process.argv.slice(2);
+const base = args[0]?.startsWith('http') ? args.shift() : 'http://127.0.0.1:8123/';
+const only = args[0];
 const browser = await chromium.launch({ executablePath: chrome });
 
 async function open(path, init) {
@@ -183,6 +184,13 @@ await test('an invalid drop says why', async (open) => {
   await page.mouse.down();
   await page.mouse.up();
   expect((await status(page)).includes('too close to the spout'), await status(page));
+});
+
+await test('HOW IT WORKS starts open for newcomers and closed once Hold the Door is solved', async (open) => {
+  const fresh = await open('?level=1');
+  expect(await fresh.page.evaluate(() => document.getElementById('how').open), 'closed for a newcomer');
+  const vet = await open('?level=1', `localStorage.setItem('overdub.solved', '["hold-the-door"]')`);
+  expect(!(await vet.page.evaluate(() => document.getElementById('how').open)), 'open for a veteran');
 });
 
 await browser.close();

@@ -2,7 +2,7 @@ export const LEVELS = [
   {
     id: 'first-take',
     name: 'First Take',
-    hint: 'Drag a plank from the tray onto the board. Click a placed plank for rotate and remove buttons. Space runs.',
+    hint: 'Drag a plank onto the board to steer the marble into the goal, then press Space to run.',
     takes: 1,
     spout: { x: 143, y: 30 },
     walls: [
@@ -48,7 +48,7 @@ export const LEVELS = [
   {
     id: 'hold-the-door',
     name: 'Hold the Door',
-    hint: 'The gate is open only while something sits on plate A. Take 1: park your marble on A, then keep the take. Take 2: your ghost holds the door while you roll through.',
+    hint: 'The gate opens while plate A is pressed. Take 1: stop on A and keep it. Take 2: roll through.',
     takes: 2,
     spout: { x: 403, y: 30 },
     walls: [
@@ -75,7 +75,7 @@ export const LEVELS = [
   {
     id: 'catapult',
     name: 'Catapult',
-    hint: 'A seesaw is a lever. Wait on the long end, and let your ghost drop onto the short end (the one with the block). The goal is up the chimney.',
+    hint: 'Take 1 needs no parts: run it and keep it. Take 2: wait on the seesaw\'s long end while your ghost lands on the short end.',
     takes: 2,
     spout: { x: 423, y: 30 },
     walls: [
@@ -104,7 +104,7 @@ export const LEVELS = [
   {
     id: 'billiards',
     name: 'Billiards With Yesterday',
-    hint: 'Your ghost becomes solid once your paths split. Take a shortcut, wait in the dip, and let your ghost knock you up into the goal.',
+    hint: 'Your ghost turns solid once your paths split. Wait in the dip and let it knock you up into the goal.',
     takes: 2,
     spout: { x: 303, y: 30 },
     walls: [
@@ -136,7 +136,7 @@ export const LEVELS = [
   {
     id: 'uphill',
     name: 'Uphill',
-    hint: 'Nothing rolls higher than where it started, so the goal is out of reach. A conveyor carries whatever sits on it. Rotate it, or press ⇄ to reverse it.',
+    hint: 'Nothing rolls higher than where it started. A conveyor carries whatever rides it; ⇄ reverses it.',
     takes: 1,
     spout: { x: 443, y: 290 },
     walls: [
@@ -185,7 +185,7 @@ export const LEVELS = [
   {
     id: 'knock-twice',
     name: 'Knock Twice',
-    hint: 'Glass breaks once two different marbles have touched it: you and a ghost. A ghost only counts once it has split off from you.',
+    hint: 'Glass breaks once two different marbles touch it: you, and a ghost that has split off from you.',
     takes: 2,
     spout: { x: 403, y: 30 },
     walls: [
@@ -209,7 +209,7 @@ export const LEVELS = [
   {
     id: 'third-time',
     name: 'Third Time Lucky',
-    hint: 'This glass needs three different marbles. Each take has to reach it by its own route, or its ghost is still overlapping you and doesn\'t count.',
+    hint: 'This glass needs three marbles. Each take needs its own route, or its ghost doesn\'t count.',
     takes: 3,
     spout: { x: 403, y: 30 },
     walls: [
@@ -237,7 +237,7 @@ export const LEVELS = [
   {
     id: 'wormhole',
     name: 'Wormhole',
-    hint: 'Whatever enters one ring leaves the other at the same speed, heading the same way. Plate A is sealed in a box: only the portal gets in.',
+    hint: 'Take 1 needs no parts. A portal keeps your speed and heading, and only a portal reaches plate A.',
     takes: 2,
     spout: { x: 403, y: 30 },
     walls: [
@@ -269,7 +269,7 @@ export const LEVELS = [
   {
     id: 'relay',
     name: 'Relay',
-    hint: 'Three takes, passed like a baton. Ghost 1 knocks take 2 onto plate A. Then ghost 2 holds the gate while you go for the goal.',
+    hint: 'Three takes, like a baton: ghost 1 knocks take 2 onto plate A, then ghost 2 holds the gate open.',
     takes: 3,
     spout: { x: 303, y: 30 },
     walls: [
@@ -311,7 +311,7 @@ export const LEVELS = [
   {
     id: 'playground',
     name: 'Playground',
-    hint: 'A sandbox with plenty of parts. The gate needs plate A held down. Try seesaws and trampolines. The block marks a seesaw\'s short end, where a ghost hits hardest, and ⇄ swaps the ends.',
+    hint: 'A sandbox. The gate needs plate A held down. ⇄ swaps a seesaw\'s ends; the block marks the short end.',
     takes: 3,
     spout: { x: 423, y: 30 },
     walls: [
