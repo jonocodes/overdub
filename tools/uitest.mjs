@@ -2105,6 +2105,84 @@ await test('chalk: picking it from the 🎨 menu restyles the page and redraws t
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('studio: the REC ring lights while the take records and goes out once it ends', async (open) => {
+  const { page, errors } = await open(`${board('hold-the-door')}&theme=studio`);
+  const red = await page.evaluate(async () => {
+    const g = window.game;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const ring = () => {
+      const cv = document.getElementById('board');
+      const k = cv.width / 800;
+      const i = Math.min(g.state.tick, g.state.rec.ticks - 1) * 2;
+      const [x, y] = [g.state.rec.frames[i], g.state.rec.frames[i + 1]];
+      const c = cv.getContext('2d');
+      let n = 0;
+      for (let a = 0; a < 48; a++) {
+        const [r, gr, b] = c.getImageData(Math.round((x + Math.cos(a) * 13.3) * k), Math.round((y + Math.sin(a) * 13.3) * k), 1, 1).data;
+        if (r > 200 && gr < 110 && b < 100) n++;
+      }
+      return n;
+    };
+    const sol = g.state.level.solution;
+    g.place(sol[0]);
+    g.run();
+    g.state.paused = true;
+    g.state.tick = 40;
+    await frame();
+    const recording = ring();
+    g.finish();
+    await frame();
+    const missed = ring();
+    g.keep();
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    await frame();
+    return { recording, missed, solved: ring(), success: g.state.rec.success };
+  });
+  expect(red.success, 'the golden solution did not solve');
+  expect(red.recording >= 8, `the REC ring is not lit mid-take (${red.recording} red samples)`);
+  expect(red.missed <= 2 && red.solved <= 2, `the REC ring is still lit after the take ended: ${JSON.stringify(red)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('studio: on phones the LCD keeps its width, clears the board, and tray counts fit their buttons', async (open) => {
+  for (const [width, height] of [[390, 844], [844, 390], [740, 360], [667, 375], [820, 1180]]) {
+    const { page, errors } = await open(`${board('hold-the-door')}&theme=studio`, null, { viewport: { width, height }, hasTouch: true, isMobile: true });
+    const lcd = () => page.evaluate(() => {
+      const r = document.querySelector('#hud > div:first-child').getBoundingClientRect();
+      return { w: Math.round(r.width), bottom: r.bottom, board: document.getElementById('board').getBoundingClientRect().top };
+    });
+    const build = await lcd();
+    await page.evaluate(() => {
+      const g = window.game;
+      g.place(g.state.level.solution[0]);
+      g.run();
+      g.finish();
+    });
+    const missed = await lcd();
+    await page.evaluate(() => {
+      const g = window.game;
+      g.keep();
+      g.place(g.state.level.solution[1]);
+      g.run();
+      g.finish();
+    });
+    const solved = await lcd();
+    expect(build.w === missed.w && build.w === solved.w, `${width}x${height}: the LCD width changes ${build.w} → ${missed.w} → ${solved.w}`);
+    expect(build.bottom <= build.board - 6, `${width}x${height}: the LCD (bottom ${build.bottom}) runs into the board's bezel (board top ${build.board})`);
+    for (const id of ['first-take', 'hold-the-door', 'boing', 'chord']) {
+      const spill = await page.evaluate((id) => {
+        const g = window.game;
+        g.loadLevel(g.LEVELS.findIndex((l) => l.id === id));
+        return [...document.querySelectorAll('#tray button')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent.trim());
+      }, id);
+      expect(spill.length === 0, `${width}x${height} ${id}: tray buttons overflow: ${spill}`);
+    }
+    expect(errors.length === 0, errors.join('; '));
+  }
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

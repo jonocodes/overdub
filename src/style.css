@@ -854,7 +854,7 @@ body.theme-studio #boards-btn::before, body.theme-studio #watch::before, body.th
 }
 body.theme-studio #board-num { font: 11px var(--font-mono); letter-spacing: .08em; color: #ffc766; text-shadow: 0 0 6px rgba(255,160,40,.45); padding: 4px 7px; border-radius: 3px; background: var(--lcd); box-shadow: inset 0 1px 3px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.07); white-space: nowrap; }
 
-body.theme-studio #hud > div:first-child { position: relative; min-width: 0; padding: 5px 12px 6px; border-radius: 4px; background: var(--lcd); box-shadow: inset 0 1px 3px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.08); overflow: hidden; }
+body.theme-studio #hud > div:first-child { position: relative; flex: 1; min-width: 0; padding: 5px 12px 6px; border-radius: 4px; background: var(--lcd); box-shadow: inset 0 1px 3px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.08); overflow: hidden; }
 body.theme-studio #hud > div:first-child::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.26) 0 1px, transparent 1px 3px); }
 body.theme-studio #title { font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #ffd27a; text-shadow: 0 0 8px rgba(255,170,50,.65); }
 body.theme-studio #status { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .02em; color: rgba(255,190,100,.82); text-shadow: 0 0 6px rgba(255,160,40,.3); }
@@ -875,8 +875,8 @@ body.theme-studio canvas#board { border-radius: 4px; background: #151618; box-sh
 
 body.theme-studio #timeline #tl-play { font-size: 12px; color: #9dffb9; text-shadow: 0 0 8px rgba(90,255,150,.8); }
 body.theme-studio #tl-track { border-radius: 4px; background: linear-gradient(180deg, #070707, #121110); box-shadow: var(--well); }
-body.theme-studio #scrub::-webkit-slider-runnable-track { background: rgba(255,177,59,.25); }
-body.theme-studio #scrub::-moz-range-track { background: rgba(255,177,59,.25); }
+body.theme-studio #scrub::-webkit-slider-runnable-track { background: transparent; }
+body.theme-studio #scrub::-moz-range-track { background: transparent; }
 body.theme-studio #scrub::-webkit-slider-thumb { width: 8px; height: 22px; margin-top: -10px; border-radius: 2px; background: linear-gradient(90deg, #fff4dc, #ffb13b); box-shadow: 0 0 8px rgba(255,177,59,.8), 0 0 0 1px #000; }
 body.theme-studio #scrub::-moz-range-thumb { width: 8px; height: 22px; border-radius: 2px; background: #ffd27a; box-shadow: 0 0 8px rgba(255,177,59,.8); }
 body.theme-studio #tl-time { padding: 3px 7px; border-radius: 3px; font-size: 12px; letter-spacing: .1em; color: #ffd27a; text-shadow: 0 0 8px rgba(255,170,50,.6); background: var(--lcd); box-shadow: inset 0 1px 3px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.07); }
@@ -961,7 +961,6 @@ body.theme-studio :is(#ed-name, #ed-board) { border-color: #050505; box-shadow: 
     box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.6), inset 1px 0 0 rgba(255,255,255,.06), 0 0 0 1px #050505, 0 18px 40px rgba(0,0,0,.6), 0 4px 10px rgba(0,0,0,.5);
   }
   body.theme-studio #hud { gap: 14px; padding: 4px 10px 10px; }
-  body.theme-studio #hud > div:first-child { flex: 1; }
   body.theme-studio #title { font-size: 15px; line-height: 1.25; }
   body.theme-studio #status { line-height: 16px; height: 32px; margin-top: 1px; }
   body.theme-studio #looper { width: 64px; height: 64px; margin: -6px 0 -8px; }
@@ -981,6 +980,8 @@ body.theme-studio :is(#ed-name, #ed-board) { border-color: #050505; box-shadow: 
   body.theme-studio #take-actions { background: linear-gradient(color-mix(in srgb, #181816 0%, transparent), color-mix(in srgb, #181816 92%, transparent) 30%); }
 }
 @media (max-height: 540px) and (max-width: 1000px) and (orientation: landscape) {
+  body.theme-studio { --board-h: calc(100dvh - 104px); }
+  body.theme-studio #hud { height: 54px; }
   body.theme-studio #take-actions { background: color-mix(in srgb, #222120 95%, transparent); }
   body.theme-studio h1 { letter-spacing: .14em; gap: 6px; }
   body.theme-studio #board-num { padding: 4px 5px; letter-spacing: .02em; }
@@ -988,6 +989,9 @@ body.theme-studio :is(#ed-name, #ed-board) { border-color: #050505; box-shadow: 
   body.theme-studio #hud > div:first-child { padding: 3px 8px; }
   body.theme-studio #title { font-size: 12px; letter-spacing: .12em; }
   body.theme-studio #status { font-size: 10.5px; }
+  body.theme-studio #tray { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
+  body.theme-studio #tray button { gap: 4px; padding-inline: 6px; }
+  body.theme-studio #tray button > span:last-child { gap: 4px; }
 }
 @media (max-width: 400px) and (orientation: portrait) {
   body.theme-studio h1 { letter-spacing: .12em; gap: 6px; }
