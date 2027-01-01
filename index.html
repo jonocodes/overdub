@@ -22,6 +22,12 @@
         <div id="takes"></div>
       </div>
       <canvas id="board" width="800" height="600"></canvas>
+      <div id="handles" hidden>
+        <button id="h-left" title="Rotate left (Q)">⟲</button>
+        <button id="h-right" title="Rotate right (E)">⟳</button>
+        <button id="h-flip" title="Swap the long and short arms">⇄</button>
+        <button id="h-delete" title="Remove (Delete)">✕</button>
+      </div>
       <div id="card" hidden>
         <div id="card-text"></div>
         <div id="card-buttons"></div>
@@ -57,9 +63,8 @@
         <summary>Controls</summary>
         <ul>
           <li>Drag a part from the tray onto the board, or click it then click the board</li>
-          <li>Drag parts you placed this take</li>
-          <li>Scroll / Q / E rotates by 15°</li>
-          <li>Right-click or Delete removes a part</li>
+          <li>Click a part you placed this take to select it, then use its ⟲ ⟳ ⇄ ✕ buttons, or drag it</li>
+          <li>Shortcuts: scroll / Q / E rotate, Delete removes</li>
           <li>Space runs, Enter keeps the take, R redoes it</li>
           <li>Hold F while running to fast-forward</li>
           <li>M mutes</li>

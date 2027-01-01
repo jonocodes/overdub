@@ -104,3 +104,17 @@ details ul { padding-left: 18px; }
 .m.live { background: radial-gradient(circle at 35% 35%, #fff, #b8c4ff); box-shadow: 0 0 6px #fff; }
 .m.ghost-off { border: 1.5px dashed #ff7ad9; }
 .m.ghost-on { background: #ff7ad966; border: 2px solid #ff7ad9; }
+
+#handles {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #0a0d1cdd;
+  border: 1px solid #ffffff25;
+}
+#handles[hidden] { display: none; }
+#handles button { width: 30px; height: 28px; padding: 0; font-size: 15px; line-height: 1; }
+#handles button[hidden] { display: none; }

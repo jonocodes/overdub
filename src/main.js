@@ -20,6 +20,7 @@ const state = {
   tick: 0,
   held: null,
   hover: null,
+  selected: null,
   mouse: { x: 0, y: 0 },
   fast: false,
   solved: new Set(JSON.parse(localStorage.getItem('overdub.solved') || '[]')),
@@ -33,6 +34,7 @@ const state = {
 
 function loadLevel(i) {
   state.demo = null;
+  state.selected = null;
   state.levelIndex = i;
   state.level = LEVELS[i];
   state.committed = [];
@@ -110,6 +112,7 @@ function keepTake() {
   if (state.mode !== 'result' || state.rec.success || takesLeft() <= 0) return;
   state.committed.push({ parts: state.current, rec: state.rec });
   state.current = [];
+  state.selected = null;
   state.lastRec = null;
   toBuild();
 }
@@ -167,7 +170,10 @@ function dropHeld(cancel = false) {
   state.held = null;
   const ok = placeable(h.part);
   if (h.isNew && (!ok || cancel)) removePart(h.part);
-  else if (!ok && h.from) Object.assign(h.part, h.from);
+  else {
+    if (!ok && h.from) Object.assign(h.part, h.from);
+    state.selected = h.part;
+  }
   state.hover = partAt(state.mouse.x, state.mouse.y);
   renderChrome();
 }
@@ -178,11 +184,18 @@ function placeable(part) {
 
 function removePart(part) {
   state.current = state.current.filter((p) => p !== part);
+  if (state.selected === part) state.selected = null;
   renderChrome();
 }
 
+/** Turns a part by `dir` steps of 15°, skipping angles where it may not be placed. */
 function rotate(part, dir) {
-  part.angle = (((part.angle + dir * 15) % 360) + 360) % 360;
+  const start = part.angle;
+  for (let i = 1; i <= 24; i++) {
+    part.angle = (((start + dir * 15 * i) % 360) + 360) % 360;
+    if (state.held?.part === part || placeable(part)) return;
+  }
+  part.angle = start;
 }
 
 // ---------- input ----------
@@ -213,6 +226,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (state.mode !== 'build') toBuild();
   const p = partAt(state.mouse.x, state.mouse.y);
+  state.selected = p;
   if (p) state.held = { part: p, isNew: false, from: { x: p.x, y: p.y, angle: p.angle }, dx: state.mouse.x - p.x, dy: state.mouse.y - p.y };
 });
 
@@ -246,7 +260,7 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
   if (e.key === 'Escape' && state.demo) return stopDemo();
-  const target = state.held?.part || state.hover;
+  const target = state.held?.part || state.selected || state.hover;
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -489,6 +503,15 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
   c.fill();
   if (glow) line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2 + 8, color + '44');
   line(c, p.x - cs * left, p.y - sn * left, p.x + cs * right, p.y + sn * right, PLANK_H * 2, color);
+  if (left !== right) {
+    const k = (left > right ? right : -left) * 0.7;
+    c.save();
+    c.translate(p.x + cs * k, p.y + sn * k);
+    c.rotate(a);
+    c.fillStyle = color;
+    c.fillRect(-8, PLANK_H, 16, 7);
+    c.restore();
+  }
   c.fillStyle = '#0a0d1c';
   c.beginPath();
   c.arc(p.x, p.y, 3, 0, Math.PI * 2);
@@ -658,7 +681,7 @@ function draw() {
 
   for (const p of state.current) {
     const held = state.held?.part === p;
-    drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p, invalid: held && !placeable(p) });
+    drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
   }
 
   if (state.mode === 'build') {
@@ -680,6 +703,38 @@ function draw() {
   drawMarble(ctx, x, y, LIVE, 'live');
 }
 
+function placeHandles() {
+  const el = $('handles');
+  const p = state.selected;
+  const show = p && state.mode === 'build' && !state.held && !state.demo && state.current.includes(p);
+  el.hidden = !show;
+  if (!show) return;
+  $('h-flip').hidden = !PART_TYPES[p.type].seesaw;
+  const r = canvas.getBoundingClientRect();
+  const stage = $('stage').getBoundingClientRect();
+  const s = partSegment(p);
+  const top = Math.min(s.ay, s.by, p.y) - 26;
+  const x = r.left - stage.left + (p.x / W) * r.width;
+  const y = r.top - stage.top + (Math.max(top, 30) / H) * r.height;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+}
+
+function editSelected(fn) {
+  return (e) => {
+    e.stopPropagation();
+    if (state.selected && state.mode === 'build' && !state.demo) fn(state.selected);
+  };
+}
+$('h-left').onclick = editSelected((p) => rotate(p, -1));
+$('h-right').onclick = editSelected((p) => rotate(p, 1));
+$('h-flip').onclick = editSelected((p) => {
+  const before = p.angle;
+  p.angle = (p.angle + 180) % 360;
+  if (!placeable(p)) p.angle = before;
+});
+$('h-delete').onclick = editSelected((p) => removePart(p));
+
 function frame() {
   if (state.mode === 'run') {
     const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
@@ -690,6 +745,7 @@ function frame() {
     if (state.tick >= state.rec.ticks) finishRun();
   }
   draw();
+  placeHandles();
   requestAnimationFrame(frame);
 }
 

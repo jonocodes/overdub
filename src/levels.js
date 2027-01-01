@@ -2,7 +2,7 @@ export const LEVELS = [
   {
     id: 'first-take',
     name: 'First Take',
-    hint: 'Drag a plank from the tray onto the board (or click it, then click the board). Scroll or Q/E rotates. Space runs.',
+    hint: 'Drag a plank from the tray onto the board. Click a placed plank for rotate and remove buttons. Space runs.',
     takes: 1,
     spout: { x: 143, y: 30 },
     walls: [
@@ -45,7 +45,7 @@ export const LEVELS = [
   {
     id: 'catapult',
     name: 'Catapult',
-    hint: 'A seesaw is a lever. Wait on the long end, and let your ghost drop onto the short end. The goal is up the chimney.',
+    hint: 'A seesaw is a lever. Wait on the long end, and let your ghost drop onto the short end (the one with the block). The goal is up the chimney.',
     takes: 2,
     spout: { x: 423, y: 30 },
     walls: [
@@ -100,7 +100,7 @@ export const LEVELS = [
   {
     id: 'playground',
     name: 'Playground',
-    hint: 'A sandbox with plenty of parts. The gate needs plate A held down. Try seesaws and trampolines. Rotate a seesaw 180° to swap its long and short arms.',
+    hint: 'A sandbox with plenty of parts. The gate needs plate A held down. Try seesaws and trampolines. The block marks a seesaw\'s short end, where a ghost hits hardest, and ⇄ swaps the ends.',
     takes: 3,
     spout: { x: 423, y: 30 },
     walls: [

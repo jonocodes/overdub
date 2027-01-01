@@ -30,6 +30,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
   - Drag or click-click from the tray, with canvas-rendered part icons.
+  - Select, then edit: clicking one of this take's parts shows ⟲ ⟳ ⇄ ✕ buttons above it (⇄ appears only for seesaws). Rotation skips angles where the part may not go.
+  - The short arm of a lopsided seesaw has a weight drawn under it.
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
 - Tooling:
   - `tools/solve.mjs`: a brute-force single-part solver, used for solvability, cheese and difficulty.
@@ -43,15 +45,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## Next (in priority order)
 
-1. **Select, then edit.** Tap or click a part to select it, and show rotate / flip / delete buttons on it. This replaces the hidden Q/E, scroll and right-click controls, and it's the first step towards mobile.
-2. **Goal rule.** Brushing the goal and bouncing back out counts as a win. Either make that feel intended (flash and chime at the touch, which already happens) or require the marble to stay in for a moment.
-3. **Readability polish.** A caption for the take dots, the seesaw's long and short arms, a lock hint when hovering a locked part, and ghost labels that don't overlap plate labels.
-4. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
+1. **Goal rule.** Brushing the goal and bouncing back out counts as a win. Either make that feel intended (flash and chime at the touch, which already happens) or require the marble to stay in for a moment.
+2. **Readability polish.** A caption for the take dots, a lock hint when hovering a locked part, and ghost labels that don't overlap plate labels.
+3. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
 
 ## Later
 
 - **Mobile support.** The board and tray already use pointer events, and `touch-action: none` is set. Still to do:
-  - Select-then-edit handles (Next item 2).
+  - Select-then-edit handles exist (DOM buttons over the canvas), but they need bigger touch sizes.
   - A portrait layout with the board on top and the tray and controls as a bottom bar.
   - Bigger touch targets.
   - A check on real phones through `http://lute:8123`.
@@ -90,3 +91,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - A 3-reviewer review (new player, physics, levels) led to a batch of fixes. Dropped Two Hands because it repeated Hold the Door.
   - Added the trampoline, serving over Tailscale, and the first commit.
   - Tuning pass: added `TUNING` and `just audit`, learned that lower bounce hurts (see Findings), and widened Billiards' goal mouth.
+  - Select-then-edit handles, and the seesaw short-arm marker.
