@@ -1,6 +1,6 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
-import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, PLANK_H, WALL_H } from './sim.js';
+import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, beltSegment, PLANK_H, WALL_H } from './sim.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
 const LIVE = '#ffffff';
@@ -689,6 +689,7 @@ function drawBase(c, t, thumb = false) {
     c.font = '600 10px system-ui';
     c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
+  for (const b of lv.belts || []) drawConveyor(c, beltSegment(b), '#9aa5d6');
   for (const w of lv.walls) line(c, w[0] + 3, w[1] + 5, w[2] + 3, w[3] + 5, WALL_H * (thumb ? 5 : 2) + 2, SHADOW);
   for (const w of lv.walls) beam(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2) + 2, '#9aa5d6', { shadow: false, shine: 0.55 });
   (lv.tallies || []).forEach((ta, i) => drawGlass(c, ta, i, t, thumb));
@@ -793,6 +794,38 @@ function drawGlass(c, ta, i, t, thumb) {
   }
 }
 
+function drawConveyor(c, s, col) {
+  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
+  const ux = (s.bx - s.ax) / L;
+  const uy = (s.by - s.ay) / L;
+  beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 6, col, { shine: 0.3 });
+  line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 - 1, '#15182c');
+  const gap = 12;
+  const off = ((performance.now() / 1000) * Math.abs(s.belt) * 0.25) % gap;
+  const dir = Math.sign(s.belt);
+  c.strokeStyle = col;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let d = 8 + (dir > 0 ? off : gap - off); d < L - 8; d += gap) {
+    const x = s.ax + ux * d;
+    const y = s.ay + uy * d;
+    c.moveTo(x - ux * 2.5 * dir - uy * 3, y - uy * 2.5 * dir + ux * 3);
+    c.lineTo(x + ux * 2.5 * dir, y + uy * 2.5 * dir);
+    c.lineTo(x - ux * 2.5 * dir + uy * 3, y - uy * 2.5 * dir - ux * 3);
+  }
+  c.stroke();
+  for (const [x, y] of [[s.ax, s.ay], [s.bx, s.by]]) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y, 5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#15182c';
+    c.beginPath();
+    c.arc(x, y, 1.8, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
 function drawTrampoline(c, s, col) {
   const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
   const flip = s.bx - s.ax < 0 ? -1 : 1;
@@ -821,6 +854,7 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   const s = partSegment(p);
   if (held || hover) line(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 8, invalid ? '#ff446655' : color + '44');
   if (p.type === 'trampoline') return drawTrampoline(c, s, col);
+  if (s.belt) return drawConveyor(c, s, col);
   beam(c, s.ax, s.ay, s.bx, s.by, PLANK_H * 2 + 1, col, { grain: true, shadow: !held });
   c.fillStyle = '#0a0d1c';
   c.beginPath();
@@ -977,7 +1011,7 @@ function placeHandles() {
   const show = p && state.mode === 'build' && !state.held && !state.demo && state.current.includes(p);
   el.hidden = !show;
   if (!show) return;
-  $('h-flip').hidden = !PART_TYPES[p.type].seesaw;
+  $('h-flip').hidden = !PART_TYPES[p.type].seesaw && !PART_TYPES[p.type].belt;
   const r = canvas.getBoundingClientRect();
   const stage = $('stage').getBoundingClientRect();
   const s = partSegment(p);

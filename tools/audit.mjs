@@ -19,6 +19,10 @@ const STEPS = {
     { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
   ],
+  uphill: [
+    { label: 'take 1 (conveyor)', prior: [], type: 'conveyor', goal: 'success' },
+    { label: 'cheese: plank only', prior: [], type: 'plank', goal: 'success' },
+  ],
   'knock-twice': [
     { label: 'take 1 -> glass touch', prior: [], type: 'plank', goal: 'glass' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },

@@ -1,7 +1,7 @@
 // Brute-force a single part for the next take, given earlier takes. Prints every
 // placement that satisfies the goal; the count is a rough difficulty signal.
 import { LEVELS } from '../src/levels.js';
-import { runAll, runTake, validPlacement } from '../src/sim.js';
+import { runAll, runTake, validPlacement, PART_TYPES } from '../src/sim.js';
 
 export function sweep(level, priorTakes, type, accept, { step = 10, angles = 15, region, fixed = [] } = {}) {
   const parts = priorTakes.flatMap((ps, take) => ps.map((p) => ({ ...p, take }))).concat(fixed);
@@ -10,7 +10,7 @@ export function sweep(level, priorTakes, type, accept, { step = 10, angles = 15,
   const hits = [];
   for (let x = r.x0; x <= r.x1; x += step)
     for (let y = r.y0; y <= r.y1; y += step)
-      for (let angle = 0; angle < 180; angle += angles) {
+      for (let angle = 0; angle < (PART_TYPES[type].belt ? 360 : 180); angle += angles) {
         const part = { type, x, y, angle };
         if (!validPlacement(level, part)) continue;
         const rec = runTake(level, parts.concat([part]), recs);

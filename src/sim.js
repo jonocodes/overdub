@@ -22,6 +22,7 @@ const GOAL_LINGER = 50;
 const ARM_GAP = 2 * R + 0.5;
 const TOUCH_SLOP = 1.5;
 export const STAR_R = 11;
+const BELT_GRIP = 0.12;
 const SEESAW_TILT = (25 * Math.PI) / 180;
 const SEESAW_INERTIA = 3000;
 const SEESAW_DAMP = 0.996;
@@ -33,6 +34,7 @@ export const PART_TYPES = {
   long: { len: 150, label: 'Long plank' },
   seesaw: { len: 135, left: 90, right: 45, label: 'Seesaw', seesaw: true },
   trampoline: { len: 70, label: 'Trampoline', bounce: 0.8 },
+  conveyor: { len: 130, label: 'Conveyor', belt: 360 },
 };
 
 export function partSegment(p) {
@@ -40,11 +42,16 @@ export function partSegment(p) {
   const [left, right] = PART_TYPES[p.type].seesaw ? seesawArms(p) : [PART_TYPES[p.type].len / 2, PART_TYPES[p.type].len / 2];
   const c = Math.cos(a);
   const n = Math.sin(a);
-  return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: PLANK_H, bounce: PART_TYPES[p.type].bounce };
+  return { ax: p.x - c * left, ay: p.y - n * left, bx: p.x + c * right, by: p.y + n * right, h: PLANK_H, bounce: PART_TYPES[p.type].bounce, belt: PART_TYPES[p.type].belt };
 }
 
 export function wallSegment(w) {
   return { ax: w[0], ay: w[1], bx: w[2], by: w[3], h: WALL_H };
+}
+
+/** Level conveyors: `{ wall: [ax, ay, bx, by], speed }`; the belt runs from a to b. */
+export function beltSegment(c) {
+  return { ...wallSegment(c.wall), h: PLANK_H, belt: c.speed };
 }
 
 function closestOnSeg(px, py, s) {
@@ -72,6 +79,7 @@ function collideSeg(b, s) {
   ny /= d;
   b.x = cx + nx * min;
   b.y = cy + ny * min;
+  if (s.belt) driveBelt(b, s);
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return 0;
   const e = s.bounce ? (-vn < 60 ? 0 : s.bounce) : -vn < TUNING.wallBounceMinSpeed ? 0 : TUNING.wallBounce;
@@ -84,6 +92,16 @@ function collideSeg(b, s) {
   b.vx *= k;
   b.vy *= k;
   return -vn;
+}
+
+function driveBelt(b, s) {
+  const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
+  const tx = (s.bx - s.ax) / L;
+  const ty = (s.by - s.ay) / L;
+  const vt = b.vx * tx + b.vy * ty;
+  const dv = (s.belt - vt) * BELT_GRIP;
+  b.vx += dv * tx;
+  b.vy += dv * ty;
 }
 
 function crosses(ax, ay, bx, by, s) {
@@ -222,7 +240,7 @@ function echoVel(rec, t) {
  */
 export function runTake(level, parts, echoes = []) {
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
-  const statics = level.walls.map(wallSegment).concat(parts.filter((p) => !isSeesaw(p)).map(partSegment));
+  const statics = level.walls.map(wallSegment).concat((level.belts || []).map(beltSegment), parts.filter((p) => !isSeesaw(p)).map(partSegment));
   const seesaws = (level.seesaws || [])
     .map((p, i) => makeSeesaw(p, -1, `L${i}`))
     .concat(parts.filter(isSeesaw).map((p, i) => makeSeesaw(p, p.take ?? echoes.length, p.id ?? `P${i}`)));
@@ -444,7 +462,7 @@ export function validPlacement(level, part, others = []) {
     }
   }
   if (segDistance(level.spout.x, level.spout.y, s) < R + PLANK_H + 2) return false;
-  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)));
+  const fixed = level.walls.map(wallSegment).concat((level.gates || []).map((g) => wallSegment(g.wall)), (level.tallies || []).map((g) => wallSegment(g.wall)), (level.belts || []).map(beltSegment));
   const isSeesaw = (p) => PART_TYPES[p.type].seesaw;
   const mine = isSeesaw(part) ? seesawSweep(part) : [s];
   const blockers = fixed.concat(others.filter((o) => !isSeesaw(o)).map(partSegment));

@@ -142,3 +142,23 @@ for (const level of LEVELS) {
     assert.ok(level.solution.flat().length <= level.par, 'golden solution is within par');
   });
 }
+
+test('a conveyor carries a resting marble the way it runs, and rotating it 180° reverses it', () => {
+  const level = { spout: { x: 400, y: 280 }, walls: [], goal: { x: 0, y: 0, w: 1, h: 1 } };
+  const endX = (angle) => {
+    const rec = runTake(level, [{ type: 'conveyor', x: 400, y: 300, angle }]);
+    return rec.frames[Math.min(rec.ticks - 1, 60) * 2];
+  };
+  assert.ok(endX(0) > 420, `angle 0 moves right: ${endX(0)}`);
+  assert.ok(endX(180) < 380, `angle 180 moves left: ${endX(180)}`);
+});
+
+test('uphill: no passive part can lift the marble above its start', () => {
+  const level = LEVELS.find((l) => l.id === 'uphill');
+  for (let x = 300; x <= 600; x += 20)
+    for (let angle = 0; angle < 180; angle += 15) {
+      const part = { type: 'plank', x, y: 360, angle };
+      if (!validPlacement(level, part)) continue;
+      assert.equal(runTake(level, [part]).success, false, JSON.stringify(part));
+    }
+});

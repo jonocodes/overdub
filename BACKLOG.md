@@ -27,8 +27,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - A ghost push can never carry the live marble across a wall (it used to squeeze you through when a ghost settled into your corner).
 - Stars: `par`, `star` token and a tested `starSolution` per board; result card checklist; picker shows stars and a total. Star spots were chosen with `tools/starfind.mjs` (4–15% of key-step solutions pass through them).
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
+- Conveyor part: a one-way strip running a→b, so rotation sets direction; ⇄ reverses. Level `belts` supported. Animated chevrons.
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Knock Twice (glass), Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Knock Twice (glass), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -65,7 +66,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
 - [x] **Stars and par.** ★ solve, ★ at par parts, ★ a marble (ghosts count) grabs the board's star token. Shown on the result card and in the picker.
 - [x] **Art pass 1.** Warm "workshop" look: wood-grain planks, a coiled trampoline spring, a metal seesaw with bolts, and a subtle blueprint-grid background. Keep the ghost colours readable.
-- [ ] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
+- [x] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
 - [ ] **Two new boards** mixing trampoline and seesaw with ghosts, for example: a trampoline relay where the ghost bounces off a trampoline and into you mid-air.
 - [ ] **Portal pair** (new mechanic). Enter A, exit B with the same speed, rotated. Ghosts use portals from their own take. Add a board.
 - [ ] **Timeline scrubber.** A slider under the board during and after a run to scrub ticks, with markers where a ghost arms and where ghosts hit things.
@@ -120,6 +121,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Hold the Door | take 2 | 2647 (3441 before the ghost-push fix) |
   | Catapult | take 2 | 136 |
   | Billiards | take 2 | 137 (102 before the ghost-push fix) |
+  | Uphill | take 1 (conveyor) | 64; plank-only 0 |
   | Knock Twice | take 1 touches glass | 796 |
   | Knock Twice | take 2 | 262 |
   | Playground | take 1 to plate A | 336 |
@@ -143,3 +145,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Glass pane mechanic + Knock Twice board; fixed ghosts squeezing the live marble through walls.
   - Stars and par: star tokens (ghosts can collect them), par parts, result card checklist, picker stars.
   - Art pass 1: blueprint background, beams with shadow, shine and grain, striped goal, hi-DPI canvas.
+  - Conveyor mechanic + Uphill board (goal above the spout, so only a belt can get there). A two-sided belt loop doesn't reverse when rotated 180°, which would confuse; belts are one-way strips.
