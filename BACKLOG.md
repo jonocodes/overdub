@@ -84,7 +84,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Ghost afterimages** (3,5,4,5 = 17). Solid ghosts leave short fading echoes of themselves, so ghosts read as "recordings".
 - [x] **Encore** (4,5,5,3 = 17). On a solve, replay the winning run in slow motion around the decisive ghost moment, with all takes' trails lit up. A "the machine works" payoff.
-- [ ] **More boards** (5,5,3,3 = 16): Counterweight (a resting ghost pins a seesaw), a conveyor + ghost board, a glass pane that needs 3 marbles over 3 takes, a portal + ghost-hit board.
+- [x] **More boards** (5,5,3,3 = 16): Counterweight (a resting ghost pins a seesaw), a conveyor + ghost board, a glass pane that needs 3 marbles over 3 takes, a portal + ghost-hit board.
 - [x] **Bumper** (4,3,4,4 = 15). A round fixture that kicks the marble away faster than it arrived. Add a board.
 - [x] **First-run coach** (4,4,3,3 = 14). On First Take, a pulsing arrow from the tray to a good spot, then to Run. On Hold the Door, a callout when the first take ends: "Keep it. It becomes a ghost."
 - [x] **Title attract mode** (3,3,5,3 = 14). The board picker's background plays a golden solution in a loop, dimmed.
@@ -98,7 +98,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Parts crossing fixed walls** are accepted (validPlacement only checks seesaws). Block it, then re-run `just audit` and the tests, since goldens and counts may move.
 - [x] **Text diet**: hints of 4–5 lines; HOW IT WORKS always open and repeating the hint; Catapult/Wormhole don't say "take 1 needs no parts".
 - [x] **Picker**: the attract loop is invisible under the dim and blur; the second row is cut off at 720px; unsolved boards' dim ★★★ read as earned.
-- [ ] **Board set**: Playground repeats Hold the Door; Third Time Lucky reuses Knock Twice's geometry; Relay reuses Billiards; Pinball's par star is free (par 2, golden uses 1). The level reviewer is proposing replacements.
+- [x] **Board set**: Playground repeats Hold the Door; Third Time Lucky reuses Knock Twice's geometry; Relay reuses Billiards; Pinball's par star is free (par 2, golden uses 1). The level reviewer is proposing replacements.
 
 ### Queue 4 (scored 2027-01-01: fun, fits ghosts, looks/sounds cool, cheapness; each 1–5)
 
@@ -119,7 +119,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - 2027-01-01: fresh-eyes review. Bug and new-player findings are in Queue 3; the level designer's board concepts are still running. Work down Queue 3.
-- 2027-01-01 01:20: board-set workflow (wf_d5eeb2ce-8b6) finishing Third Time Lucky relayout and Wormhole fix; branch `iter/board-set` holds the 4 new boards + new order (WIP commit, not merged). Level objects extracted to /tmp/bs/*.level.js, `python3 /tmp/bs/integrate.py <order>` merges them in.
 - 2027-01-01 00:50: level editor being built by a workflow (wf_b61220f4-c48) on branch `iter/editor` (build in a worktree → fresh review → fix). When it lands: read its report, run `just check` on the branch, look at screenshots, ff-merge. If the session died, the branch may hold partial work: check `git log main..iter/editor`.
 
 ## Next (in priority order)
@@ -213,3 +212,5 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Audit after the wall rule: first-take 555, boing 193, hold-the-door 181/2420, catapult 81, billiards 58, uphill 62, pinball 7, knock-twice 697/198, third-time 72, wormhole 531, relay 58/278, playground 337/974; every cheese line still 0.
   - Pinball par 1; star at (380,240) needs the higher bumper spot (190,390/400).
   - Fans powered by plates + Updraft board (take 1 -> A 168, take 2 177, cheese 0). `later` walls (arrive in take 2) are a cheap follow-up to scaffolding if a board wants them.
+  - Board set (18 boards): new Through the Floor, Trapdoor, Chord, Echo of an Echo (finale); Third Time Lucky relaid out; Wormhole reworked so take 1 needs a part and the portal decides both takes; Playground is the closing sandbox. Order: first-take, hold-the-door, vanishing-bridge, through-the-floor, trapdoor, catapult, billiards, boing, uphill, pinball, updraft, knock-twice, third-time, wormhole, chord, relay, echo-of-an-echo, playground.
+  - Audit (key steps): through-the-floor 155/93, trapdoor 214, third-time 88, wormhole 332/420, chord 120/60/436, echo-of-an-echo 371; all cheese 0. Designer's failed ideas (energy-lock knocks, counterweight, rolling two-way portals, plates touching gates) are in the review journal wf_d9198c5e-3e4.
