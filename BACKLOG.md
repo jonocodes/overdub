@@ -94,7 +94,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **9 UI bugs** (bug hunter): watching or loading a share link saved a solve; leaving mid-encore lost the solve; a share link with an early winning take mixed takes and froze the render loop; `?level=abc` and corrupt localStorage broke startup; Enter/Space hit focused buttons and the share input; Esc/B during an encore; replay left the header stale; huge share angles. All covered by `tools/uitest.mjs`.
 - [x] **Result card**: it sits bottom-centre over the goal on 8 boards and its 5 buttons wrap to 2–3 lines. Move it off the action, stop wrapping, drop Share from it (the sidebar has it).
-- [ ] **Say why**: a miss card gives no reason (no parts placed / fell off / stopped at a shut gate / glass n of N); "Take recorded." on 1-take boards; keeping a take that ended off plate A gives no warning; rejected drops silently go back to the tray; no-build zones are unlabeled.
+- [x] **Say why**: a miss card gives no reason (no parts placed / fell off / stopped at a shut gate / glass n of N); "Take recorded." on 1-take boards; keeping a take that ended off plate A gives no warning; rejected drops silently go back to the tray; no-build zones are unlabeled.
 - [ ] **Parts crossing fixed walls** are accepted (validPlacement only checks seesaws). Block it, then re-run `just audit` and the tests, since goldens and counts may move.
 - [ ] **Text diet**: hints of 4–5 lines; HOW IT WORKS always open and repeating the hint; Catapult/Wormhole don't say "take 1 needs no parts".
 - [ ] **Picker**: the attract loop is invisible under the dim and blur; the second row is cut off at 720px; unsolved boards' dim ★★★ read as earned.
@@ -195,3 +195,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Third Time Lucky (glass needs 3 over 3 takes); ghost labels stack instead of overlapping each other or plate letters.
   - Review bug pass: 9 main.js fixes plus `tools/uitest.mjs` (16 browser regression cases, in `just check`).
   - Result card sits in the canvas corner away from where the marble ended; 4 short buttons on one row.
+  - Say why: miss reasons (no parts / left the board / hit the shut gate / glass n of N / time / rest), keep warning, drop reasons via `placementProblem`, hatched no-build zones. uitest now 20 cases.
