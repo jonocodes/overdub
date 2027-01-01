@@ -137,6 +137,19 @@ function snap(v) {
   return Math.round(v / GRID) * GRID;
 }
 
+function lockedPartAt(x, y) {
+  for (const [take, t] of state.committed.entries()) {
+    for (const p of t.parts) {
+      const s = partSegment(p);
+      const dx = s.bx - s.ax;
+      const dy = s.by - s.ay;
+      const f = Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy)));
+      if (Math.hypot(x - (s.ax + f * dx), y - (s.ay + f * dy)) < 12) return { part: p, take };
+    }
+  }
+  return null;
+}
+
 function partAt(x, y) {
   let best = null;
   let bestD = 14;
@@ -214,7 +227,8 @@ window.addEventListener('pointermove', (e) => {
   } else if (state.mode === 'build') {
     state.hover = partAt(state.mouse.x, state.mouse.y);
   }
-  canvas.style.cursor = state.held ? 'grabbing' : state.hover ? 'grab' : 'default';
+  state.lockedHover = !state.held && !state.hover && state.mode === 'build' ? lockedPartAt(state.mouse.x, state.mouse.y) : null;
+  canvas.style.cursor = state.held ? 'grabbing' : state.hover ? 'grab' : state.lockedHover ? 'not-allowed' : 'default';
 });
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -399,7 +413,7 @@ function renderChrome() {
   $('title').textContent = lv.name;
   $('status').textContent = statusText();
   $('hint').textContent = lv.hint;
-  $('takes').innerHTML = '';
+  $('takes').innerHTML = lv.takes > 1 ? '<span class="takes-label">takes</span>' : '';
   for (let i = 0; i < lv.takes; i++) {
     const d = document.createElement('div');
     d.className = 'take-dot' + (i < takeIndex() ? ' done' : i === takeIndex() ? ' now' : '');
@@ -529,7 +543,8 @@ function drawBase(c, t) {
   }
   const g = lv.goal;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
-  c.fillStyle = `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
+  const reached = t != null && state.rec.success && t >= state.rec.successTick;
+  c.fillStyle = reached ? `rgba(125,255,154,${0.35 + 0.15 * pulse})` : `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
   c.fillRect(g.x, g.y, g.w, g.h);
   c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
@@ -682,6 +697,13 @@ function draw() {
   for (const p of state.current) {
     const held = state.held?.part === p;
     drawPart(ctx, p, TAKE_COLORS[k], t, { held, hover: state.hover === p || state.selected === p, invalid: held && !placeable(p) });
+  }
+
+  if (state.mode === 'build' && state.lockedHover) {
+    const { part, take } = state.lockedHover;
+    ctx.font = '600 12px system-ui';
+    ctx.fillStyle = TAKE_COLORS[take];
+    ctx.fillText(`🔒 locked (take ${take + 1})`, part.x + 10, part.y - 14);
   }
 
   if (state.mode === 'build') {

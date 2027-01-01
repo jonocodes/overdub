@@ -32,6 +32,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Drag or click-click from the tray, with canvas-rendered part icons.
   - Select, then edit: clicking one of this take's parts shows ⟲ ⟳ ⇄ ✕ buttons above it (⇄ appears only for seesaws). Rotation skips angles where the part may not go.
   - The short arm of a lopsided seesaw has a weight drawn under it.
+  - The goal flashes bright once it's reached, so touching it and bouncing back out reads as a win; that's the rule for now. A "takes" caption sits by the take dots, and hovering a locked part shows "🔒 locked (take N)".
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
 - Tooling:
   - `tools/solve.mjs`: a brute-force single-part solver, used for solvability, cheese and difficulty.
@@ -45,11 +46,12 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## Next (in priority order)
 
-1. **Goal rule.** Brushing the goal and bouncing back out counts as a win. Either make that feel intended (flash and chime at the touch, which already happens) or require the marble to stay in for a moment.
-2. **Readability polish.** A caption for the take dots, a lock hint when hovering a locked part, and ghost labels that don't overlap plate labels.
-3. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
+1. **Jono's playtest feedback.** He hasn't played since the clarity pass, so ask him, then act on it before anything below.
+2. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
 
 ## Later
+
+- Ghost labels can overlap plate labels, for example "ghost 1" next to "A" on Hold the Door.
 
 - **Mobile support.** The board and tray already use pointer events, and `touch-action: none` is set. Still to do:
   - Select-then-edit handles exist (DOM buttons over the canvas), but they need bigger touch sizes.
@@ -92,3 +94,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Added the trampoline, serving over Tailscale, and the first commit.
   - Tuning pass: added `TUNING` and `just audit`, learned that lower bounce hurts (see Findings), and widened Billiards' goal mouth.
   - Select-then-edit handles, and the seesaw short-arm marker.
+  - Goal flash on reach, a takes caption, and the locked-part hover hint.
