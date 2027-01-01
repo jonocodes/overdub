@@ -60,6 +60,8 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card .card-run { position: absolute; border-radius: 6px; pointer-events: none; }
 .board-card .diff { position: absolute; top: 13px; right: 13px; padding: 1px 5px; border-radius: 6px; background: #070914cc; font-size: 8px; letter-spacing: 1px; color: #ff9f43; }
 .board-card .diff .dim { color: #ff9f4333; }
+.board-card { container-type: inline-size; }
+.board-card .new-piece { position: absolute; top: calc(8px + (100cqw - 16px) * 0.75 - 21px); left: 13px; padding: 1px 6px; border-radius: 6px; background: #070914cc; font-size: 10px; color: #7dff9a; letter-spacing: 0.02em; }
 main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; }
 #stage { position: relative; }
 #hud {
@@ -227,6 +229,7 @@ canvas#board.enter { animation: enter 0.35s ease-out; }
   .big-title { font-size: 44px; }
   .title-block { margin: 0 0 10px; }
   .board-card img { aspect-ratio: 16 / 9; object-fit: cover; }
+  .board-card .new-piece { top: calc(8px + (100cqw - 16px) * 0.5625 - 21px); }
 }
 
 #make-board { border-color: #4fd1ff88; box-shadow: 0 0 10px #4fd1ff33; }

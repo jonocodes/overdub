@@ -2009,8 +2009,20 @@ function plateTip(lv, id) {
   return `Plate ${id}: while a marble or a ghost sits on it, ${drives.length ? drives.join(' and ') : 'it counts as pressed'}.`;
 }
 
+const hasPiece = (lv, [key, , has]) => (has ? has(lv) : lv[key]?.length);
+const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', plates: 'plate + gate' };
+
+/** The pieces each built-in board is the first to use, for the picker's "new" badges. */
+const NEW_PIECES = LEVELS.map((lv, i) => {
+  if (!i) return [];
+  const before = LEVELS.slice(0, i);
+  const pieces = TIPS.filter((t) => hasPiece(lv, t) && !before.some((o) => hasPiece(o, t))).map(([key]) => PIECE_NAMES[key]);
+  const parts = Object.keys(lv.tray).filter((type) => !before.some((o) => o.tray[type])).map((type) => PART_TYPES[type].label.toLowerCase());
+  return [...pieces, ...parts];
+});
+
 function pickTip(lv) {
-  const entry = TIPS.find(([key, , has]) => (has ? has(lv) : lv[key]?.length) && !state.tipsSeen.includes(key));
+  const entry = TIPS.find((t) => hasPiece(lv, t) && !state.tipsSeen.includes(t[0]));
   if (!entry) return null;
   const [x, y, text] = entry[1](lv);
   return { key: entry[0], x, y, text };
@@ -3030,7 +3042,8 @@ function openSelect() {
       b.classList.add('has-machine');
       b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
     }
-    b.innerHTML = `${diff}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    const fresh = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">new: ${NEW_PIECES[i].join(', ')}</span>` : '';
+    b.innerHTML = `${diff}${fresh}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();
       loadLevel(i);

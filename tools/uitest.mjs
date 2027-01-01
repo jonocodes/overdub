@@ -1386,6 +1386,13 @@ await test('editor: Estimate difficulty sweeps the solved board in workers and r
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('picker cards badge the pieces and parts a board is the first to use', async (open) => {
+  const { page, errors } = await open('');
+  const badges = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#select-grid .board-card')].filter((c) => c.querySelector('.new-piece')).map((c) => [c.querySelector('.name').textContent.replace(/^\d+\. /, ''), c.querySelector('.new-piece').textContent])));
+  expect(badges['Hold the Door'] === 'new: plate + gate' && badges['Catapult'] === 'new: fixed seesaw' && badges['Step Aside'] === 'new: mute pad' && !badges['First Take'], JSON.stringify(badges));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
