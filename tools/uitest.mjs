@@ -2439,6 +2439,25 @@ await test('themes: every take colour and the live marble stay apart under prota
   expect(!errors.length, errors.join('; '));
 });
 
+await test('share: after a solve the copied text leads with the board, stars, ghosts and parts; before it, just the link', async (open) => {
+  const { page, errors } = await open(board('quartet'), null, { permissions: ['clipboard-read', 'clipboard-write'] });
+  await page.click('#share');
+  const plain = await page.evaluate(() => navigator.clipboard.readText());
+  expect(plain.startsWith('http') && !(await page.$('#share-line')), `before solving: ${plain}`);
+  await page.keyboard.press('Escape');
+  await playGolden(page);
+  await page.evaluate(() => game.finish());
+  await page.waitForFunction(() => game.state.mode === 'result' && !game.state.encore);
+  await page.evaluate(() => [...document.querySelectorAll('#card-buttons button')].find((b) => b.textContent.includes('Share')).click());
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const n = LEVELS.findIndex((l) => l.id === 'quartet') + 1;
+  expect(new RegExp(`^Overdub #${n} Quartet [★☆]{3} · 3 ghosts · \\d+ parts? http.*#quartet/`).test(text), text);
+  expect((await page.textContent('#share-line')) === text.split(' http')[0], 'card line differs from the clipboard');
+  await page.click('#card-buttons button:has-text("Close")');
+  expect((await cardText(page)).includes('Solved!'), 'Close did not return to the solved card');
+  expect(!errors.length, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

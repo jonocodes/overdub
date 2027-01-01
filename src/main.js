@@ -274,6 +274,7 @@ function finishRun(allowEncore = true) {
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,
       stars < 3 ? ['↺ Retry', redoTake] : null,
+      state.custom ? null : ['🔗 Share', () => showShare()],
       !state.custom && GALLERY[lv.id] ? ['🔍 Other ways', () => showGallery(0)] : null,
       ...(state.custom ? state.custom.buttons() : [last ? ['▦ All boards', openSelect, true] : ['Next ▶', () => loadLevel(state.levelIndex + 1), true]]),
     ]);
@@ -2232,9 +2233,18 @@ function loadShare(hash) {
   return true;
 }
 
+/** After a solve on a built-in board, one line about the machine to paste beside the link. */
+function brag() {
+  if (state.custom || state.mode !== 'result' || !state.rec?.success) return '';
+  const { n, takes, stars } = score();
+  const ghosts = takes - 1;
+  return `Overdub #${state.levelIndex + 1} ${state.level.name} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${ghosts ? `${ghosts} ghost${ghosts > 1 ? 's' : ''}` : 'no ghosts'} · ${n} part${n === 1 ? '' : 's'}`;
+}
+
 function showShare(url = shareLink(), title = state.custom ? 'Share this board' : 'Share these takes') {
   if (!url) return;
-  navigator.clipboard?.writeText(url).catch(() => {});
+  const line = brag();
+  navigator.clipboard?.writeText(line ? `${line} ${url}` : url).catch(() => {});
   const under = $('card').hidden ? null : { html: $('card-text').innerHTML, buttons: [...$('card-buttons').children] };
   const close = () => {
     if (!under) return hideCard();
@@ -2242,7 +2252,8 @@ function showShare(url = shareLink(), title = state.custom ? 'Share this board' 
     $('card-buttons').replaceChildren(...under.buttons);
     placeCard();
   };
-  showCard(`<b>${title}</b><br><input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? 'Copied to the clipboard.' : 'Copy the link above.'}</div>`, [['Close', close, true]]);
+  const copied = line ? 'This line and the link are on the clipboard.' : 'Copied to the clipboard.';
+  showCard(`<b>${title}</b>${line ? `<div id="share-line">${line}</div>` : '<br>'}<input id="share-url" readonly value="${url}"><div class="meta">${navigator.clipboard ? copied : 'Copy the link above.'}</div>`, [['Close', close, true]]);
   const input = $('share-url');
   input.onkeydown = (e) => e.key === 'Escape' && close();
   input.focus();
