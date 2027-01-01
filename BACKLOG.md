@@ -102,7 +102,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 4 (scored 2027-01-01: fun, fits ghosts, looks/sounds cool, cheapness; each 1–5)
 
-- [ ] **Loop-pedal layers** (4,5,5,4 = 18). Each take gets its own instrument (live = soft piano, ghost 1 = marimba an octave down, ghost 2 = glassy bell, ghost 3 = plucked bass), panned by x. Ghost hits play at full voice once armed, quantised lightly to a per-board pulse, so a 3-take solve plays back as a layered loop. The name finally pays off.
+- [x] **Loop-pedal layers** (4,5,5,4 = 18). Each take gets its own instrument (live = soft piano, ghost 1 = marimba an octave down, ghost 2 = glassy bell, ghost 3 = plucked bass), panned by x. Ghost hits play at full voice once armed, quantised lightly to a per-board pulse, so a 3-take solve plays back as a layered loop. The name finally pays off.
 - [ ] **Ghost glass** (5,5,3,3 = 16). A barrier that only ghosts collide with (the live marble passes through), and its mirror that only the live marble hits. Opens boards where a ghost rides a track you can't, or you pass through a ghost's wall.
 - [ ] **Fan zone** (3,3,4,3 = 13). A rectangular air current that pushes marbles one way. Visible streamlines. Ghosts get pushed identically (they replay), so it's a pure board piece.
 - [ ] **Daily remix** (3,3,3,3 = 12). A date seed picks a board and shuffles its tray; share your parts count.
@@ -207,3 +207,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Say why: miss reasons (no parts / left the board / hit the shut gate / glass n of N / time / rest), keep warning, drop reasons via `placementProblem`, hatched no-build zones. uitest now 20 cases.
   - Text diet: every hint ≤ ~110 chars; Catapult/Wormhole say take 1 needs no parts; HOW IT WORKS starts closed once Hold the Door is solved.
   - Picker: compact 6-column grid, vignette instead of blur, game chrome hidden and the attract board centred behind it; no stars on unsolved boards.
+  - Loop-pedal layers: per-take voices (`VOICES` in main.js), stereo pan by x, ghosts louder and include bounces/bumps, master limiter. Not quantised (it would lag the visuals). Unverified by ear; checked by uitest (3 voices heard on Relay) and an offline render for levels.
