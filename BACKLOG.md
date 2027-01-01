@@ -431,3 +431,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - `test-mono` is a hidden colour-only theme for the switching tests; `shots.mjs` and `mobile-shots.mjs` take `--theme <id>`. Four new uitests.
     - Space is pixel-identical to before apart from the new button: checked with frozen-clock, seeded-random screenshots of every board (build, mid-run, end), the picker and the editor against the previous commit. Recordings unchanged (60/60).
     - Next: build one of the `prototypes/themes/` mockups as a real theme once Jono picks a direction.
+  - Theme seam merged to main (a real merge of f856897, so the Steampunk branch, which is built on it, merges cleanly later). The no-parts hatch pattern moved into the Space theme's `noBuild` hook, cached per colour. `just check` is green, and desktop perf is unchanged (bellows p95 6.8 ms). The 🎨 menu lists Space only until Steampunk lands.
