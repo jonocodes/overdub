@@ -2810,18 +2810,80 @@ function thumbnailOf(level, key) {
   return url;
 }
 
+const recCache = new Map();
+/** The runs of a saved machine on its board, or null if it no longer solves. */
+function machineRecs(level, machine) {
+  const key = `${level.id}:${JSON.stringify(machine)}`;
+  if (!recCache.has(key)) {
+    let recs = null;
+    try {
+      recs = runAll(level, machine);
+    } catch {}
+    recCache.set(key, recs?.at(-1)?.success ? recs : null);
+  }
+  return recCache.get(key);
+}
+
+/** Hovering a solved card plays the player's machine in its thumbnail, every take's marble at once. */
+function playCard(card, level, machine) {
+  const recs = machineRecs(level, machine);
+  const img = card.querySelector('img');
+  if (!recs || calm.matches || card.querySelector('.card-run')) return;
+  const S = 0.5;
+  const base = document.createElement('canvas');
+  base.width = W * S;
+  base.height = H * S;
+  const bg = base.getContext('2d');
+  bg.scale(S, S);
+  bg.fillStyle = '#0a0d1c';
+  bg.fillRect(0, 0, W, H);
+  const { level: saved, committed } = state;
+  state.level = level;
+  state.committed = [];
+  drawBase(bg, null, true);
+  Object.assign(state, { level: saved, committed });
+  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(bg, { ...p, id: `run${k}-${j}` }, TAKE_COLORS[k], null)));
+  const cv = document.createElement('canvas');
+  cv.className = 'card-run';
+  cv.width = base.width;
+  cv.height = base.height;
+  Object.assign(cv.style, { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px` });
+  card.append(cv);
+  const g = cv.getContext('2d');
+  const end = recs.at(-1).successTick + 60;
+  let t = 0;
+  (function step() {
+    if (!cv.isConnected) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(base, 0, 0);
+    g.scale(S, S);
+    g.lineCap = 'round';
+    recs.forEach((r, k) => {
+      const color = k === recs.length - 1 ? LIVE : TAKE_COLORS[k];
+      const at = Math.min(t, r.ticks - 1);
+      drawTrail(g, r, at + 1, color, 0.5, false, 5);
+      const [x, y] = recPos(r, at);
+      g.shadowColor = color;
+      g.shadowBlur = 16;
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(x, y, R * 1.8, 0, Math.PI * 2);
+      g.fill();
+      g.shadowBlur = 0;
+    });
+    t = (t + 3) % end;
+    requestAnimationFrame(step);
+  })();
+  card.addEventListener('mouseleave', () => cv.remove(), { once: true });
+}
+
 /** A solved board's card shows the player's own last winning machine: its parts and every take's path. */
 function machineThumbnail(i, machine) {
   const level = LEVELS[i];
   const key = `machine:${level.id}:${JSON.stringify(machine)}`;
   if (thumbs.has(key)) return thumbs.get(key);
-  let recs;
-  try {
-    recs = runAll(level, machine);
-  } catch {
-    return null;
-  }
-  if (!recs.at(-1)?.success) return null;
+  const recs = machineRecs(level, machine);
+  if (!recs) return null;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -2880,7 +2942,10 @@ function openSelect() {
     b.title = l.name;
     const diff = l.difficulty ? `<span class="diff" title="Difficulty ${l.difficulty} of 5" aria-label="Difficulty ${l.difficulty} of 5">${'●'.repeat(l.difficulty)}<span class="dim">${'●'.repeat(5 - l.difficulty)}</span></span>` : '';
     const mine = best?.machine && state.solved.has(l.id) ? machineThumbnail(i, best.machine) : null;
-    if (mine) b.classList.add('has-machine');
+    if (mine) {
+      b.classList.add('has-machine');
+      b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
+    }
     b.innerHTML = `${diff}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();

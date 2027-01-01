@@ -1311,6 +1311,18 @@ await test('keeping a take sweeps its path in its colour; undoing it rewinds', a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('hovering a solved card plays your machine in it, and leaving stops it', async (open) => {
+  const golden = LEVELS.find((l) => l.id === 'hold-the-door').solution;
+  const { page, errors } = await open('', `localStorage.setItem('overdub.solved', '["hold-the-door"]'); localStorage.setItem('overdub.best', JSON.stringify({ 'hold-the-door': { parts: 2, takes: 2, stars: 2, time: 500, machine: ${JSON.stringify(golden)} } }));`);
+  const card = page.locator('#select-grid .board-card.has-machine');
+  await card.hover();
+  await page.waitForTimeout(300);
+  expect((await page.locator('.card-run').count()) === 1, 'no run canvas on hover');
+  await page.mouse.move(2, 2);
+  expect((await page.locator('.card-run').count()) === 0, 'run canvas stayed after leaving');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
