@@ -941,7 +941,7 @@ export const LEVELS = [
   {
     id: 'playground',
     name: 'Playground',
-    hint: 'Sandbox: lots of parts and many ways through. The gate needs plate A held. ⇄ swaps a seesaw\'s ends.',
+    hint: 'Sandbox: many ways through. Plate A holds the gate. The board seesaw is optional. ⇄ swaps a seesaw\'s ends.',
     takes: 3,
     difficulty: 2,
     spout: { x: 423, y: 30 },

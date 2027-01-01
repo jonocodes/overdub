@@ -131,7 +131,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Mute pad** (4,5,3,2 = 14): a board pad that erases a ghost for the rest of the run when the live marble touches it, so a ghost that helped early can be got out of the way later.
 - [x] ~~**Encore zoom**~~ (already there: the encore eases in between the ghost and the live marble) (2,4,5,3 = 14): the encore eases the camera in on each ghost-hits-you moment, then back out.
 - [x] **My boards in the picker** (3,1,4,4 = 12): your saved boards as cards (thumbnail, ✓ if solved) in a row at the end of the picker.
-- [ ] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
+- [x] **Playground seesaw purpose** (3,2,2,4 = 11): a ledge only a seesaw launch reaches, or call the seesaw optional.
 
 ### Queue 8 (scored 2027-01-01 05:30: fun, fits ghosts, looks cool, cheapness)
 
@@ -181,7 +181,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- Playground seesaw star: background agent on `iter/playground-seesaw`.
 - Boards Conveyor Loop (portals+belts) and Bellows (plate fan+glass): workflow wf_c4075091-588 (script /tmp/wf-portal-bellows.js). Save each ```js block to /tmp/bs/<id>.level.js / .steps.js, then `just addboard`, `just audit <id>`, `just gallery <id>`.
 
 ## Next (in priority order)
@@ -328,3 +327,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Editor estimate (new idea, 4,2,3,3 = 12): 📊 Estimate difficulty under Rules sweeps the solved draft's one-part last take on a 20px grid across module workers (`src/estimate.js`, `src/estimate-worker.js`), scales ×4 to the audit grid, and applies the shared `difficultyFor` (now in `src/sweep.js`, used by `tools/audit.mjs`); it also sweeps one take early for cheese. `sweep` moved from tools/solve.mjs to `src/sweep.js` (solve.mjs re-exports it).
   - Sim fix (found by the Playground agent): `placementProblem` passed the array index to `seesawSweep` via `flatMap`, so the first board seesaw's swing was unprotected. Fixed with a unit test; re-audited catapult/relay-race/echo-of-an-echo/quartet: difficulties unchanged, cheese 0.
   - Delay gates + Slapback (19, after Wormhole, diff 2): ghost 1 only taps plate A on its way into a pit, and the gate opens 1.5 s later for as long as the tap lasted; take 2 gets round to the door in that window. Audit: take 1 -> taps A 366, take 2 296, cheese 0 for take 1, take 1 ends on A, take 2 after an empty take 1, and take 2 with the delay removed. Audit goals now take `pass A` (presses A at any tick). Vertical gate labels move right when a wall meets the top end from the left (Muffle's too). Known gap: with a non-golden take 1 that taps A late, the same board *without* the delay can be solved, so "no delay" is only checked against the golden take 1.
+  - Playground seesaw: agent swept ~8M runs and found no layout where the ★ is launch-only (non-launch paths, including ghost pinches in the A pit that lift the marble to y≈-31, reach every spot launches do; a roof-ledge pocket gave only 14 fragile launch starSolutions). Shipped the hint fallback: the board seesaw is called optional. A real launch-only ★ would need par 3, a higher seesaw or stronger kicks. Note: the pit pinch contradicts the old finding that ghost knocks can't lift above the start. Audit with the placement fix: take1->A 337, take2 974.
