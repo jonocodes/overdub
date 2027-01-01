@@ -40,6 +40,8 @@ const STEPS = {
   'third-time': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2 (empty 1)', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
   ],
   wormhole: [
     { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
