@@ -365,3 +365,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - The poster legend moves to the title row.
     - The encore caption shows under reduced motion.
     - Tray buttons keep focus across re-renders.
+  - Review 3 lows (play/visual):
+    - Run during an encore ends the encore.
+    - Watching keeps build undo (`partsHistory` in snapshot/restore).
+    - "Build my own" trims a share link to `#id`.
+    - Opening the picker cancels a clip.
+    - Keyboard placement avoids existing parts.
+    - `[` / `]` cycle the selected part.
+    - An unknown board link explains itself in the picker.
+    - Ghost labels flip left at the right edge and step down near the top.
+    - Fan and GOAL labels are reserved.

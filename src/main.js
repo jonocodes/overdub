@@ -157,6 +157,7 @@ function toBuild() {
 
 function runCurrent({ scripted = !!state.demo } = {}) {
   if (state.mode === 'run') return;
+  if (state.encore) state.encore = null;
   if (!scripted) dismissTip();
   state.peek = null;
   state.peekPlaying = false;
@@ -426,7 +427,13 @@ function placeFromKeyboard(type) {
   const spots = [];
   for (let x = 40; x < W; x += 20) for (let y = 40; y < H; y += 20) spots.push([x, y]);
   spots.sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - H / 2) - Math.hypot(b[0] - W / 2, b[1] - H / 2));
-  const spot = spots.find(([x, y]) => Object.assign(part, { x, y }) && placeable(part));
+  const others = allParts().filter((p) => p !== part).map(partSegment);
+  const clear = () => {
+    const s = partSegment(part);
+    const pts = (a) => [[a.ax, a.ay], [a.bx, a.by], [(a.ax + a.bx) / 2, (a.ay + a.by) / 2]];
+    return others.every((o) => pts(s).every(([x, y]) => segDistance(x, y, o) > 24) && pts(o).every(([x, y]) => segDistance(x, y, s) > 24));
+  };
+  const spot = spots.find(([x, y]) => Object.assign(part, { x, y }) && placeable(part) && clear()) || spots.find(([x, y]) => Object.assign(part, { x, y }) && placeable(part));
   if (!spot) return dropHeld(true);
   dropHeld();
 }
@@ -717,6 +724,15 @@ window.addEventListener('keydown', (e) => {
         nudge(target, { ArrowLeft: -step, ArrowRight: step }[e.key] || 0, { ArrowUp: -step, ArrowDown: step }[e.key] || 0);
       }
       break;
+    case '[':
+    case ']':
+      if (state.mode === 'build' && state.current.length && !state.held) {
+        const i = state.current.indexOf(state.selected);
+        const n = state.current.length;
+        state.selected = state.current[(i < 0 ? (e.key === ']' ? 0 : n - 1) : i + (e.key === ']' ? 1 : -1) + n) % n];
+        notify(`Selected: ${PART_TYPES[state.selected.type].label.toLowerCase()} ${state.current.indexOf(state.selected) + 1} of ${n}. Arrows move it, Q/E turn it, Delete removes it.`);
+      }
+      break;
     case 'p':
     case 'P':
       togglePlay();
@@ -769,7 +785,7 @@ function stopDemo() {
 }
 
 function snapshot() {
-  return { committed: state.committed.slice(), current: state.current.map((p) => ({ ...p })), misses: state.misses, hint: state.hint };
+  return { committed: state.committed.slice(), current: state.current.map((p) => ({ ...p })), misses: state.misses, hint: state.hint, history: { ...partsHistory, undo: [...partsHistory.undo], redo: [...partsHistory.redo] } };
 }
 
 function restore(saved) {
@@ -779,6 +795,7 @@ function restore(saved) {
   state.hint = saved.hint;
   state.lastRec = null;
   toBuild();
+  Object.assign(partsHistory, saved.history);
 }
 
 /** Plays a whole machine take by take with captions: the board's golden solution, or one someone shared. */
@@ -844,6 +861,12 @@ function showGallery(k) {
   });
 }
 
+function buildOwn() {
+  const id = linkedId();
+  if (id) history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
+  restartLevel();
+}
+
 /** A link's machine that reaches the goal is offered as something to watch before you try it. */
 function offerShared(takes) {
   const n = takes.flat().length;
@@ -854,7 +877,7 @@ function offerShared(takes) {
       whose: 'Their ',
       outro: (saved) =>
         showCard('<b>That\'s their machine.</b><br>Now build your own, or start from theirs.', [
-          ['✎ Build my own', restartLevel, true],
+          ['✎ Build my own', buildOwn, true],
           ['Start from theirs', stopDemo],
           ['↺ Watch again', () => {
             stopDemo();
@@ -864,7 +887,7 @@ function offerShared(takes) {
     });
   showCard(`<b>Someone sent you a machine.</b><br>${takes.length} take${takes.length > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}, and it reaches the goal.`, [
     ['▶ Watch it run', watch, true],
-    ['✎ Build my own', restartLevel],
+    ['✎ Build my own', buildOwn],
     ['Start from theirs', hideCard],
   ]);
 }
@@ -1855,9 +1878,10 @@ const placedLabels = [];
 function label(c, x, y, text, color) {
   c.font = '600 11px system-ui';
   const w = c.measureText(text).width;
-  let lx = x + 13;
+  const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
   let ly = y - 10;
-  while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly -= 12;
+  const step = ly < 60 ? 12 : -12;
+  while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += step;
   placedLabels.push({ x: lx, y: ly, w });
   c.fillStyle = color;
   c.fillText(text, lx, ly);
@@ -1919,6 +1943,8 @@ function reserveLabels(lv) {
   }
   for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) add(Math.min(ax, bx) - 20, Math.min(ay, by) - 6, 52);
   for (const z of lv.noBuild || []) add(z.x + z.w - 86, z.y + z.h - 6, 80);
+  for (const f of lv.fans || []) add(f.x + 4, f.y + f.h - 5, 70);
+  add(lv.goal.x + 4, lv.goal.y + 13, 34);
   for (const [ax, ay, bx, by] of lv.scaffold || []) if (Math.abs(by - ay) < Math.abs(bx - ax)) add((ax + bx) / 2 - 45, (ay + by) / 2 - 10, 90);
 }
 
@@ -2915,7 +2941,11 @@ function loadShare(hash) {
   }
   if (id === 'custom') return editor.openLink(enc);
   const i = LEVELS.findIndex((l) => l.id === id);
-  if (i < 0) return false;
+  if (i < 0) {
+    state.badLink = true;
+    forgetLink();
+    return false;
+  }
   loadLevel(i);
   const takes = decodeTakes(enc).slice(0, state.level.takes);
   for (const [k, parts] of takes.entries()) {
@@ -3092,6 +3122,10 @@ function machineThumbnail(i, machine) {
 }
 
 function openSelect() {
+  if (state.clip) {
+    cancelClip();
+    notify('Clip cancelled.');
+  }
   if (state.demo) stopDemo();
   if (state.encore) endEncore();
   if (state.mode === 'run' && !state.paused) {
@@ -3125,6 +3159,10 @@ function openSelect() {
   });
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
+  if (state.badLink) {
+    $('select-progress').innerHTML = `That link is for a board this version doesn't have, so here are the boards. · ${$('select-progress').innerHTML}`;
+    state.badLink = false;
+  }
   renderStats();
   renderMine();
   $('select').hidden = false;

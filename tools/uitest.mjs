@@ -228,6 +228,45 @@ await test('tray button keeps keyboard focus after placing', async (open) => {
   expect((await page.evaluate(() => !!document.activeElement.closest('#tray'))), 'focus left the tray');
 });
 
+await test('keyboard placement avoids existing parts, and [ ] cycle the selection', async (open) => {
+  const { page } = await open(board('playground'));
+  const types = await page.evaluate(() => Object.keys(game.state.level.tray));
+  await page.focus('#tray button');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const ps = await page.evaluate(() => game.state.current.map((p) => [p.x, p.y]));
+  expect(ps.length === 2 && Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]) > 20, JSON.stringify(ps) + types);
+  await page.locator('#board').focus().catch(() => {});
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press(']');
+  const a = await page.evaluate(() => game.state.current.indexOf(game.state.selected));
+  await page.keyboard.press(']');
+  const b = await page.evaluate(() => game.state.current.indexOf(game.state.selected));
+  expect(a === 0 && b === 1, `selection ${a} -> ${b}`);
+});
+
+await test('watching a solution keeps your build undo history', async (open) => {
+  const { page } = await open(board('hold-the-door'));
+  await page.focus('#tray button');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(50);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(50);
+  await page.click('#watch');
+  await page.waitForFunction(() => window.game.state.demo?.done, null, { timeout: 30000 });
+  await page.click('#watch');
+  await page.waitForFunction(() => !window.game.state.demo);
+  const n = await page.evaluate(() => game.state.current.length);
+  await page.keyboard.press('Control+z');
+  const m = await page.evaluate(() => game.state.current.length);
+  expect(m < n, `undo after watching did nothing: ${n} -> ${m}`);
+});
+
+await test('a link to an unknown board says so in the picker', async (open) => {
+  const { page } = await open('#no-such-board/abc');
+  expect((await page.locator('#select-progress').textContent()).includes("doesn't have"), 'no explanation');
+});
+
 await test('typing in the share box does not trigger shortcuts', async (open) => {
   const { page } = await open(board('hold-the-door'));
   await playGolden(page);
