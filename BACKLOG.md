@@ -113,7 +113,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [ ] **Editor: new pieces** (4,4,3,3 = 14). Scaffolding, fans, fixed seesaws and belts in the editor palette (format, sanitizer, codec, tools).
 - [ ] **Editor: my boards** (3,3,3,3 = 12). A list of saved drafts instead of one.
-- [ ] **Hold the Door tightening** (3,3,2,4 = 12). Take 2 has ~2400 solutions; a roof or no-build strip so "catch it above the old plank" actually has to be learned.
+- [x] **Hold the Door tightening** (3,3,2,4 = 12). Take 2 has ~2400 solutions; a roof or no-build strip so "catch it above the old plank" actually has to be learned.
 - [ ] **Mobile pass** (4,2,3,2 = 11, Later per Jono). Touch drag from tray, tap-to-rotate handles, layout under 900px.
 
 ## Idea pool (unscored)
@@ -233,3 +233,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Level editor (`iter/editor`): ✎ Make a board in the picker; tools for walls, goal, spout, plates, gates, glass, portals, star and no-parts zones; takes, par and tray; undo; draft in `localStorage`. ▶ Test plays the draft in the normal UI. Share unlocks after solving the current draft and makes a `#custom/` link with the board and the winning takes (Watch a solution works for recipients; ✎ Remix copies it). Links are sanitized in `src/custom.js`. Follow-ups: fixed seesaws and belts in the palette, a "my boards" list instead of one draft, touch sizes.
   - Editor review fixes (rebased on main): cancelling a drag restores the board (it used to leave a stale verified solution), `#edit` in the URL while editing and links dropped from the URL once you leave them, one undo step per rename, Enter/Space/M work in the editor, the share card closes on Esc or an edit, Test's par matches the link's, a link whose solution failed can't be re-shared, Clear and Remix ask before replacing a built board, a warning when a draft solves with no parts. Follow-ups: scaffolding and fans in the palette.
   - Tick medals: solved card shows ⏱ time, new best / best, and the maker's (golden) time; best time saved in `overdub.best[id].time`.
+  - Hold the Door: no-parts band (y 200–470) so take 2 has to catch the marble above take 1's plank. take 1 -> A 181→106, take 2 2419→335, cheese 0.
