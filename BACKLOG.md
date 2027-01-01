@@ -171,6 +171,10 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Review 2 leftovers** (1,2,3,3 = 9): canvas label collisions (ghost labels on glass/scaffold/zone labels), card/tip scaling on short windows, a notice when erasing a plate rewires gates/fans.
 - [ ] **Counterweight** (4,5,3,2 = 14, from the pool): a ghost resting on a seesaw pins it, so the next take gets a fixed ramp. Needs sim work and a board.
 
+### Queue 14 (2027-01-01 08:00)
+
+- [ ] **Fresh-eyes review 3** (workflow wf_4b3f6b3f-be6, script /tmp/wf-review3.js): 4 reviewers + verifiers over the morning's features; fix confirmed findings, high first.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
