@@ -999,6 +999,7 @@ body.theme-studio :is(#ed-name, #ed-board) { border-color: #050505; box-shadow: 
 @media (max-width: 400px) and (orientation: portrait) {
   body.theme-studio #take-actions button { padding: 6px 4px; font-size: 13px; }
   body.theme-studio #take-actions :is(#run, #keep)::first-letter { font-size: 1em; }
+}
 
 /* Chalkboard: the page is a dusty slate in a wooden frame, with handwritten headings, chalk-outline buttons
    (Run is a solid chalk fill), chalk-circle take dots and a chalk ledge along the bottom on desktop. */
