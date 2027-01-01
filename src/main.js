@@ -958,7 +958,7 @@ function renderChrome() {
     b.disabled = left <= 0;
     b.onpointerdown = (e) => {
       if (state.demo || e.button !== 0) return;
-      b.releasePointerCapture?.(e.pointerId);
+      if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
       pickFromTray(type);
       state.trayDrag = true;
     };

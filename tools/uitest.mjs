@@ -1847,6 +1847,19 @@ await test('phone: drag a part from the tray onto the board by touch (it rides a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('phone: a touch drag from the tray works even when the tray is not rebuilt mid-press', async (open) => {
+  const { page, errors } = await open(board('first-take'), null, PHONE);
+  await page.evaluate(() => {
+    const tray = document.getElementById('tray');
+    Object.defineProperty(tray, 'innerHTML', { set() {}, get() { return ''; } });
+    tray.append = () => {};
+  });
+  await touchDrag(page, await centre(page, '#tray button'), await onBoard(page, 160, 190));
+  const placed = await page.evaluate(() => game.state.current.map((p) => `${p.type}@${p.x},${p.y}`));
+  expect(placed.join() === 'plank@160,120', `placed ${placed}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('phone: tap a tray part, then tap the board to place it; tap it again to select it', async (open) => {
   const { page, errors } = await open(board('first-take'), null, PHONE);
   await page.locator('#tray button').first().tap();
