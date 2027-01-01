@@ -44,8 +44,10 @@ const STEPS = {
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
   ],
   wormhole: [
-    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'take 1 -> plate A', prior: [], type: 'plank', goal: 'A' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, no ghost', prior: [[]], type: 'plank', goal: 'success' },
   ],
   'vanishing-bridge': [
     { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
@@ -114,7 +116,7 @@ if (isMainThread) {
     const feed = () => (next < jobs.length ? worker.postMessage({ i: next, ...jobs[next++] }) : worker.terminate());
     worker.on('message', ({ i, n }) => {
       const { id, step } = jobs[i];
-      lines[i] = `${id.padEnd(16)} ${step.label.padEnd(24)} ${String(n).padStart(5)}`;
+      lines[i] = `${id.padEnd(18)} ${step.label.padEnd(24)} ${String(n).padStart(5)}`;
       flush();
       feed();
     });

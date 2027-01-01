@@ -845,10 +845,10 @@ function drawBase(c, t, thumb = false) {
   if (!thumb) {
     c.fillStyle = '#ff9f43';
     c.font = '600 10px system-ui';
-    c.textAlign = 'center';
     for (const gt of lv.gates || []) {
-      const [ax, ay, bx, by] = gt.wall;
-      c.fillText(`gate: ${gt.opensWhen.join('+')}`, (ax + bx) / 2, Math.min(ay, by) - 8);
+      const { x, y, align } = gateLabelAt(gt.wall);
+      c.textAlign = align;
+      c.fillText(`gate: ${gt.opensWhen.join('+')}`, x, y);
     }
     c.textAlign = 'left';
   }
@@ -859,6 +859,12 @@ function drawBase(c, t, thumb = false) {
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
+}
+
+/** Horizontal gates are labelled above their middle, vertical ones beside their top end, clear of walls meeting them. */
+function gateLabelAt([ax, ay, bx, by]) {
+  if (Math.abs(bx - ax) >= Math.abs(by - ay)) return { x: (ax + bx) / 2, y: Math.min(ay, by) - 8, align: 'center' };
+  return { x: Math.min(ax, bx) - 6, y: Math.min(ay, by) + 12, align: 'right' };
 }
 
 /** Walls that exist only in some takes: solid when present, a faint dashed outline otherwise. */
@@ -1338,7 +1344,10 @@ function draw() {
 function drawScene() {
   placedLabels.length = 0;
   for (const p of state.level.plates || []) placedLabels.push({ x: p.x + p.w / 2 - 6, y: p.y - 4, w: 14 });
-  for (const { wall: [ax, ay, bx, by] } of state.level.gates || []) placedLabels.push({ x: (ax + bx) / 2 - 24, y: Math.min(ay, by) - 8, w: 48 });
+  for (const { wall } of state.level.gates || []) {
+    const { x, y, align } = gateLabelAt(wall);
+    placedLabels.push({ x: align === 'center' ? x - 24 : x - 48, y, w: 48 });
+  }
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);
