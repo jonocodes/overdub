@@ -44,6 +44,10 @@ Each board has a **Watch a solution** button that plays back its golden solution
 
 Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board.
 
+## Sound
+
+Collisions play notes from a per-board scale, pitched by x and panned left to right. Each take has its own instrument (piano, marimba, bell, plucked bass) and keeps it as a ghost, so a solved machine plays back as a layered loop.
+
 ## Layout
 
 | Path | What it is |

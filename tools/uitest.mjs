@@ -193,6 +193,32 @@ await test('HOW IT WORKS starts open for newcomers and closed once Hold the Door
   expect(!(await vet.page.evaluate(() => document.getElementById('how').open)), 'open for a veteran');
 });
 
+await test('each take plays in its own voice, and ghosts are heard', async (open) => {
+  const { page, errors } = await open('?level=11');
+  const voices = await page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const heard = [];
+    const note = g.audio.note.bind(g.audio);
+    g.audio.note = (x, v, opts = {}) => {
+      heard.push(opts.voice ?? 'default');
+      note(x, v, opts);
+    };
+    const sol = g.state.level.solution;
+    for (const [k, take] of sol.entries()) {
+      heard.length = 0;
+      g.place(take);
+      g.state.fast = true;
+      g.run();
+      await new Promise((res) => (function poll() { g.state.mode === 'run' ? requestAnimationFrame(poll) : res(); })());
+      if (k < sol.length - 1) g.keep();
+    }
+    return [...new Set(heard)].sort();
+  });
+  expect(voices.includes(0) && voices.includes(1) && voices.includes(2), JSON.stringify(voices));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);

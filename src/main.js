@@ -1379,6 +1379,14 @@ const SCALES = [
 ];
 const ROOTS = [196, 220, 174.6, 233.1, 207.7, 246.9];
 
+/** One instrument per take, so kept takes layer up like a loop pedal. */
+const VOICES = [
+  { partials: [['sine', 1, 1], ['triangle', 2, 0.25]], decay: 0.5, octave: 0, lp: 2200 },
+  { partials: [['sine', 1, 1], ['sine', 4, 0.35], ['sine', 9.9, 0.08]], decay: 0.35, octave: -1, lp: 3000 },
+  { partials: [['sine', 1, 0.8], ['sine', 2.76, 0.4], ['sine', 5.4, 0.18]], decay: 1.5, octave: 1, lp: 6000 },
+  { partials: [['sawtooth', 1, 0.5], ['sine', 1, 0.6]], decay: 0.4, octave: -1, lp: 1100 },
+];
+
 const audio = {
   ctx: null,
   out: null,
@@ -1399,31 +1407,39 @@ const audio = {
     verb.buffer = ir;
     const wet = c.createGain();
     wet.gain.value = 0.22;
-    this.out.connect(c.destination);
-    this.out.connect(verb).connect(wet).connect(c.destination);
+    const limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 8;
+    limiter.connect(c.destination);
+    this.out.connect(limiter);
+    this.out.connect(verb).connect(wet).connect(limiter);
   },
   setMuted(m) {
     this.muted = m;
     localStorage.setItem('overdub.muted', m ? '1' : '0');
     $('mute').textContent = m ? '🔇' : '🔊';
   },
-  note(x, velocity, { bright = false, gain = 1, octave = 0 } = {}) {
+  note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
     if (!this.ctx || this.muted || state.attract) return;
+    const vc = VOICES[voice % VOICES.length];
     const scale = SCALES[state.levelIndex % SCALES.length];
     const root = ROOTS[state.levelIndex % ROOTS.length];
     const step = Math.floor((1 - x / W) * 10);
-    const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave);
+    const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave + vc.octave);
     const f = root * Math.pow(2, semis / 12) * (bright ? 2 : 1);
     const now = this.ctx.currentTime;
     const v = Math.min(0.2, velocity / 2500) * gain;
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
     env.gain.exponentialRampToValueAtTime(v + 0.0001, now + 0.006);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + (bright ? 1.1 : 0.5));
+    const decay = bright ? Math.max(1.1, vc.decay) : vc.decay;
+    env.gain.exponentialRampToValueAtTime(0.0001, now + decay);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = bright ? 4200 : 2200;
-    for (const [type, mult, amp] of [['sine', 1, 1], ['triangle', 2, 0.25]]) {
+    lp.frequency.value = bright ? vc.lp * 1.9 : vc.lp;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = Math.max(-0.8, Math.min(0.8, (x / W) * 1.6 - 0.8));
+    for (const [type, mult, amp] of vc.partials) {
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = type;
@@ -1431,9 +1447,9 @@ const audio = {
       g.gain.value = amp;
       o.connect(g).connect(lp);
       o.start(now);
-      o.stop(now + 1.2);
+      o.stop(now + decay + 0.1);
     }
-    lp.connect(env).connect(this.out);
+    lp.connect(env).connect(pan).connect(this.out);
   },
 };
 $('mute').onclick = () => {
@@ -1454,33 +1470,34 @@ function fxReady(key, t, gap = 12) {
 function playEvents(t) {
   const emit = (ev, gain, color = LIVE, src = 'live') => {
     if (!fxReady(`${src}:${ev.kind}:${ev.echo ?? ""}`, t)) return;
+    const voice = src === 'live' ? takeIndex() : src;
     if (ev.kind === 'hit') {
-      audio.note(ev.x, ev.v, { gain });
+      audio.note(ev.x, ev.v, { gain, voice });
       sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
     } else if (ev.kind === 'echo-hit') {
-      audio.note(ev.x, 900, { bright: true, gain });
+      audio.note(ev.x, 900, { bright: true, gain, voice: ev.echo });
       const c = TAKE_COLORS[ev.echo];
       sparks(ev.x, ev.y, c, 18, 300);
       ring(ev.x, ev.y, c, 50);
       kick(Math.min(9, 3 + ev.v / 150), c, 0.5);
     } else if (ev.kind === 'ghost-seesaw') {
-      audio.note(ev.x, 1200, { octave: -1, gain });
+      audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo });
       const c = TAKE_COLORS[ev.echo];
       sparks(ev.x, ev.y, c, 20, 320);
       ring(ev.x, ev.y, c, 60);
       kick(Math.min(10, 4 + ev.v / 120), c, 0.45);
     } else if (ev.kind === 'bounce') {
-      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
+      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain, voice });
       sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
       ring(ev.x, ev.y, '#ff9fe0', 30);
     } else if (ev.kind === 'portal') {
-      audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8 });
-      audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6 });
+      audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8, voice });
+      audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6, voice });
       ring(ev.x, ev.y, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 30);
       ring(ev.tx, ev.ty, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], 36);
       sparks(ev.tx, ev.ty, color === LIVE ? '#d9c8ff' : color, 10, 200);
     } else if (ev.kind === 'bump') {
-      audio.note(ev.x, 1100, { bright: true, gain });
+      audio.note(ev.x, 1100, { bright: true, gain, voice });
       sparks(ev.x, ev.y, '#ffffff', 10, 260);
       ring(ev.x, ev.y, '#ffffff', 34);
       kick(2);
@@ -1513,7 +1530,7 @@ function playEvents(t) {
       const [x, y] = recPos(take.rec, t);
       ring(x, y, TAKE_COLORS[i], 28);
     }
-    for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal')) emit(ev, 0.4, TAKE_COLORS[i], i);
+    for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal' || ev.kind === 'bounce' || ev.kind === 'bump')) emit(ev, 0.7, TAKE_COLORS[i], i);
   });
 }
 
@@ -1790,6 +1807,7 @@ window.game = {
   run: runCurrent,
   keep: keepTake,
   finish: fastForward,
+  audio,
 };
 
 $('how').open = !state.solved.has('hold-the-door');
