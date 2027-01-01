@@ -1711,7 +1711,8 @@ function openSelect() {
     const best = state.best[l.id];
     const takes = `${l.takes} take${l.takes > 1 ? 's' : ''}`;
     const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
-    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span><span class="stars">${starString(stars)}</span></div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    b.title = l.name;
+    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();
       loadLevel(i);
@@ -1721,10 +1722,12 @@ function openSelect() {
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
   $('select').hidden = false;
+  document.body.classList.add('picking');
 }
 
 function closeSelect() {
   $('select').hidden = true;
+  document.body.classList.remove('picking');
   if (state.attract) {
     const home = state.attract.home;
     state.attract = null;
