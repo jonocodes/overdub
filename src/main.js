@@ -90,15 +90,22 @@ function finishRun() {
   if (state.rec.success) {
     state.solved.add(state.level.id);
     localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
-    const prev = state.best[state.level.id];
+    const lv = state.level;
     const takes = takeIndex() + 1;
-    if (!prev || n < prev.parts || (n === prev.parts && takes < prev.takes)) {
-      state.best[state.level.id] = { parts: n, takes };
-      localStorage.setItem('overdub.best', JSON.stringify(state.best));
-    }
+    const atPar = n <= lv.par;
+    const gotStar = state.rec.starAt >= 0;
+    const stars = 1 + atPar + gotStar;
+    const prev = state.best[lv.id] || { parts: Infinity, takes: Infinity, stars: 0 };
+    const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
+    state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0) };
+    localStorage.setItem('overdub.best', JSON.stringify(state.best));
     const last = state.levelIndex >= LEVELS.length - 1;
-    showCard(`<b>Solved!</b><br>${takeIndex() + 1} take${takeIndex() ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}`, [
+    const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
+    showCard(
+      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${check(gotStar, 'a marble grabs the ★ (ghosts count)')}</ul>`,
+      [
       ['↺ Replay', () => { state.tick = 0; state.mode = 'run'; hideCard(); }],
+      stars < 3 ? ['↺ Retry take', redoTake] : null,
       last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
     ]);
   } else if (takesLeft() > 0) {
@@ -422,6 +429,7 @@ function renderChrome() {
   $('title').textContent = lv.name;
   $('status').textContent = statusText();
   $('hint').textContent = lv.hint;
+  $('par').textContent = `par ${lv.par} · grab the ★ for a bonus`;
   $('takes').innerHTML = lv.takes > 1 ? '<span class="takes-label">takes</span>' : '';
   for (let i = 0; i < lv.takes; i++) {
     const d = document.createElement('div');
@@ -470,6 +478,10 @@ function partIcon(type) {
     iconCache[type] = c.toDataURL();
   }
   return `<img class="icon" src="${iconCache[type]}" alt="" draggable="false">`;
+}
+
+function starString(n, total = 3) {
+  return '★'.repeat(n) + '<span class="dim">' + '★'.repeat(total - n) + '</span>';
 }
 
 function showCard(html, buttons) {
@@ -557,6 +569,7 @@ function drawBase(c, t, thumb = false) {
   c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
   c.fillText('GOAL', g.x + 4, g.y + 13);
+  if (lv.star) drawStar(c, lv.star, t, thumb);
 
   const down = t == null ? '' : state.rec.platesDown[recAt(t)];
   for (const p of lv.plates || []) {
@@ -588,6 +601,40 @@ function drawBase(c, t, thumb = false) {
   c.fillStyle = thumb ? '#ffffff' : '#c9cfee44';
   c.beginPath();
   c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
+  c.fill();
+}
+
+const GOLD = '#ffd166';
+function starPath(c, x, y, r, rot) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  c.closePath();
+}
+
+function drawStar(c, st, t, thumb) {
+  const got = t != null && state.rec.starAt >= 0 && t >= state.rec.starAt;
+  const now = performance.now() / 1000;
+  if (got) {
+    c.strokeStyle = GOLD + '44';
+    c.lineWidth = 1;
+    starPath(c, st.x, st.y, 9, 0);
+    c.stroke();
+    return;
+  }
+  const r = thumb ? 16 : 10 + Math.sin(now * 3) * 1;
+  c.save();
+  c.shadowColor = GOLD;
+  c.shadowBlur = 14;
+  c.fillStyle = GOLD;
+  starPath(c, st.x, st.y, r, thumb ? 0 : Math.sin(now * 1.5) * 0.25);
+  c.fill();
+  c.restore();
+  c.fillStyle = '#fff8e0';
+  starPath(c, st.x - 1.5, st.y - 1.5, r * 0.35, 0);
   c.fill();
 }
 
@@ -929,6 +976,10 @@ function playEvents(t) {
       audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
       sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
       ring(ev.x, ev.y, '#ff9fe0', 30);
+    } else if (ev.kind === 'star') {
+      [7, 12].forEach((s, i) => setTimeout(() => audio.note(W * (0.3 + 0.2 * i), 900, { bright: true, octave: 1 }), i * 70));
+      sparks(ev.x, ev.y, GOLD, 16, 240);
+      ring(ev.x, ev.y, GOLD, 40);
     } else if (ev.kind === 'tally-touch') {
       audio.note(ev.x, 700, { bright: true, octave: 1, gain: 0.6 });
       sparks(ev.x, ev.y, GLASS, 8, 180);
@@ -987,14 +1038,16 @@ function openSelect() {
     b.className = 'board-card' + (state.solved.has(l.id) ? ' solved' : '') + (i === state.levelIndex ? ' current' : '');
     const best = state.best[l.id];
     const takes = `${l.takes} take${l.takes > 1 ? 's' : ''}`;
-    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span><span class="meta">${takes}</span></div><div class="meta">${best ? `best: ${best.parts} part${best.parts === 1 ? '' : 's'}, ${best.takes} take${best.takes === 1 ? '' : 's'}` : state.solved.has(l.id) ? 'solved' : '&nbsp;'}</div>`;
+    const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
+    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span><span class="stars">${starString(stars)}</span></div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();
       loadLevel(i);
     };
     grid.append(b);
   });
-  $('select-progress').textContent = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved`;
+  const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
+  $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
   $('select').hidden = false;
 }
 

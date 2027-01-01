@@ -35,6 +35,10 @@ Each board has a **Watch a solution** button that plays back its golden solution
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
 - **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm.
 
+## Stars
+
+Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board.
+
 ## Layout
 
 | Path | What it is |
@@ -45,6 +49,7 @@ Each board has a **Watch a solution** button that plays back its golden solution
 | `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
 | `test/` | Golden solutions, determinism and the ghost-rule invariants. |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
+| `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
 | `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, takes screenshots and reports page errors. It uses the Nix-store Chromium. |
 
@@ -53,3 +58,4 @@ Each board has a **Watch a solution** button that plays back its golden solution
 1. Sketch the walls in `src/levels.js`, then run `just solve <id> <part> '<prior takes>'`. It prints how many single-part placements solve the board. Zero means the board is impossible. Thousands means it's trivial. Adding `catapult` as the goal argument counts only solutions where a ghost slams a seesaw.
 2. To check for cheese, run the same command with fewer takes. For example, `billiards` and `catapult` must have no solution in a single take.
 3. Add a `solution` and `just test` keeps it working.
+4. Set `par` (usually the golden solution's part count) and place the `star`: `node tools/starfind.mjs <id> <part> <prior takes | golden:N>` lists spots that 4–30% of the key step's solutions pass through. Add a `starSolution` that collects it within par; the tests check it.

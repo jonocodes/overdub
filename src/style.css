@@ -141,3 +141,12 @@ details ul { padding-left: 18px; }
 #handles[hidden] { display: none; }
 #handles button { width: 30px; height: 28px; padding: 0; font-size: 15px; line-height: 1; }
 #handles button[hidden] { display: none; }
+
+#par { font-size: 12px; color: #ffd166bb; margin: -4px 0 8px; }
+.stars { color: #ffd166; letter-spacing: 2px; }
+.stars .dim, .board-card .stars .dim { color: #ffd16630; }
+#card .stars { font-size: 30px; line-height: 1; margin-bottom: 4px; text-shadow: 0 0 12px #ffd16688; }
+.checks { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; text-align: left; }
+.checks .ok { color: #7dff9a; }
+.checks .no { color: var(--dim); }
+.gold { color: #ffd166; }

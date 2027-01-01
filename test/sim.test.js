@@ -131,3 +131,14 @@ test('a ghost can never push the live marble through a wall', () => {
   assert.equal(rec.tallyBrokenAt[0], -1);
   for (let t = 0; t < rec.ticks; t++) assert.ok(rec.frames[t * 2] < 560, `tick ${t}: x=${rec.frames[t * 2]}`);
 });
+
+for (const level of LEVELS) {
+  test(`${level.id}: the star is reachable at par`, () => {
+    const recs = runAll(level, level.starSolution);
+    const last = recs[recs.length - 1];
+    assert.ok(last.success, 'starSolution solves');
+    assert.ok(last.starAt >= 0, 'starSolution collects the star');
+    assert.ok(level.starSolution.flat().length <= level.par, 'starSolution is within par');
+    assert.ok(level.solution.flat().length <= level.par, 'golden solution is within par');
+  });
+}

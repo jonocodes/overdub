@@ -21,6 +21,7 @@ const REST_DRIFT = 2;
 const GOAL_LINGER = 50;
 const ARM_GAP = 2 * R + 0.5;
 const TOUCH_SLOP = 1.5;
+export const STAR_R = 11;
 const SEESAW_TILT = (25 * Math.PI) / 180;
 const SEESAW_INERTIA = 3000;
 const SEESAW_DAMP = 0.996;
@@ -236,6 +237,7 @@ export function runTake(level, parts, echoes = []) {
   const gateOpen = [];
   const platesDown = [];
   let successTick = -1;
+  let starAt = -1;
   let t = 0;
   const echoLen = echoes.reduce((m, e) => Math.max(m, e.ticks), 0);
 
@@ -345,6 +347,13 @@ export function runTake(level, parts, echoes = []) {
     });
 
     frames.push(b.x, b.y);
+    if (starAt < 0 && level.star) {
+      const near = (x, y) => Math.hypot(x - level.star.x, y - level.star.y) < R + STAR_R;
+      if (near(b.x, b.y) || echoes.some((e) => near(...echoPos(e, t)))) {
+        starAt = t;
+        events.push({ t, kind: 'star', x: level.star.x, y: level.star.y });
+      }
+    }
 
     if (successTick < 0 && inRect(b.x, b.y, level.goal)) {
       successTick = t;
@@ -377,6 +386,7 @@ export function runTake(level, parts, echoes = []) {
     tallyTouches: tallies.map((ta) => ta.touches),
     seesaws: seesaws.map((s) => ({ id: s.id, angles: s.angles })),
     success: successTick >= 0,
+    starAt,
     successTick,
   };
 }

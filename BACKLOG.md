@@ -25,6 +25,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Parts: plank, long plank, trampoline (restitution 0.8), and seesaw (lopsided 90/45 in the tray; level seesaws can have any arm lengths).
 - Glass pane (`tallies`): shatters after N different marbles touch it; cracks per touch, `glass n/N` label, shard burst on break.
 - A ghost push can never carry the live marble across a wall (it used to squeeze you through when a ghost settled into your corner).
+- Stars: `par`, `star` token and a tested `starSolution` per board; result card checklist; picker shows stars and a total. Star spots were chosen with `tools/starfind.mjs` (4–15% of key-step solutions pass through them).
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
 - Boards: First Take, Hold the Door, Catapult, Billiards With Yesterday, Knock Twice (glass), Playground. Each has a golden solution and demo captions.
 - UI:
@@ -61,7 +62,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Juice pass 1.** Impact sparks (small particles at hits, coloured by what was hit). A brighter glowing trail behind the live marble. A short screen shake and flash when a ghost slams a seesaw or hits you. Confetti burst and chime when the goal is reached.
 - [x] **Level select screen.** A grid of board cards with a mini-render thumbnail of each board, a solved tick, and the best parts count. It opens on first load and from a header button.
 - [x] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
-- [ ] **Stars and par.** Each board gets a par parts count, with ★ solve, ★★ at par, ★★★ using fewer takes. Show stars on the result card and in level select.
+- [x] **Stars and par.** ★ solve, ★ at par parts, ★ a marble (ghosts count) grabs the board's star token. Shown on the result card and in the picker.
 - [ ] **Art pass 1.** Warm "workshop" look: wood-grain planks, a coiled trampoline spring, a metal seesaw with bolts, and a subtle blueprint-grid background. Keep the ghost colours readable.
 - [ ] **Conveyor belt** (new mechanic). A static segment that adds tangential speed. Add a board.
 - [ ] **Two new boards** mixing trampoline and seesaw with ghosts, for example: a trampoline relay where the ghost bounces off a trampoline and into you mid-air.
@@ -139,3 +140,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Juice pass 1: `src/fx.js` particles, shake and flash; comet tail; `tools/moment.mjs`.
   - Level select: board picker overlay with thumbnails; header nav is now ▦ Boards ◀ n/N ▶.
   - Glass pane mechanic + Knock Twice board; fixed ghosts squeezing the live marble through walls.
+  - Stars and par: star tokens (ghosts can collect them), par parts, result card checklist, picker stars.
