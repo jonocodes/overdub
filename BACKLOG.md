@@ -163,7 +163,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!). The order now includes step-aside (before playground). New boards need a `difficulty` (the unit test requires it): run `node tools/audit.mjs <id>` and use its suggestion.
 - Queue 10 next, top first.
 
 ## Next (in priority order)
@@ -292,3 +291,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Build-mode undo: `trackParts()` each frame snapshots `state.current` when nothing is held (so a drag is one step) into a per-take history keyed by board + take; Ctrl/Cmd+Z undoes, Ctrl+Shift+Z / Ctrl+Y redoes; resets when the take or board changes. Shortcut listed in HOW IT WORKS.
   - Difficulty dots: `difficulty` 1–5 on every board, from the audit's new per-board `difficulty` suggestion (min key-step count: ≥400→1, ≥150→2, ≥60→3, ≥20→4, else 5; +1 for 3 takes), flagged when levels.js drifts; a unit test requires it. Picker cards show orange dots over the thumbnail. Pinball and Relay are 5s, First Take 1.
   - Editor mute tool (U): drag a box; the inspector picks which ghost it mutes (ghost 1 … takes−1) and warns if no later take can reach it. uitest covers placing, choosing ghost 2 and the link round-trip.
+  - Combo boards (3-agent workflow): Brittle (16; glass + scaffolding: ghost 1 rides the vanished bridge and breaks the pane from behind while you wait in front; key 154, diff 2), Jet Stream (19; follow ghost 1 through the portal later, once it's on A and the jet blows; key 128, diff 3), Relay Race (22; 3 takes: ghost 1 powers the chimney fan, ghost 2 slams the seesaw that launches you into it; key 126, diff 4). All cheese lines 0; 25 boards, 50 recordings match. Integrate tip: integrate.py overwrites by id, so extracted files go to /tmp/bs/old after use.

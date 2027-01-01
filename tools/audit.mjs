@@ -38,6 +38,12 @@ const STEPS = {
     { label: 'take 1 -> glass touch', prior: [], type: 'plank', goal: 'glass' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
   ],
+  brittle: [
+    { label: 'take 1 -> glass touch', prior: [], type: 'plank', goal: 'glass' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+  ],
   'third-time': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
@@ -69,6 +75,10 @@ const STEPS = {
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
   ],
+  'jet-stream': [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+  ],
   chord: [
     { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
     { label: 'take 2 -> plate B', prior: 'golden:1', type: 'long', goal: 'B' },
@@ -76,6 +86,14 @@ const STEPS = {
     { label: 'cheese: take 1 solve', prior: [], type: 'long', goal: 'success' },
     { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
     { label: 'cheese: take 2 -> B', prior: [[]], type: 'long', goal: 'B' },
+  ],
+  'relay-race': [
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: race first', prior: [[{ type: 'plank', x: 320, y: 120, angle: 150 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: seesaw first', prior: [[{ type: 'plank', x: 350, y: 90, angle: 30 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 3, no fan', prior: 'golden:2', type: 'plank', goal: 'success', level: { fans: [] } },
   ],
   'echo-of-an-echo': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
