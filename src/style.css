@@ -199,11 +199,16 @@ body.picking aside { display: none; }
 body.picking main { justify-content: center; }
 .big-title {
   font-size: 64px; font-weight: 800; letter-spacing: 0.32em; padding-left: 0.32em;
-  background: linear-gradient(90deg, #4fd1ff, #ff7ad9, #ffd166, #7dff9a);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 18px #4fd1ff55);
 }
-.big-title span { display: inline-block; }
+.big-title span { display: inline-block; color: var(--c); }
+.big-title span:nth-child(1) { --c: #4fd1ff; }
+.big-title span:nth-child(2) { --c: #a7a6ec; }
+.big-title span:nth-child(3) { --c: #ff7ad9; }
+.big-title span:nth-child(4) { --c: #ffa6a0; }
+.big-title span:nth-child(5) { --c: #ffd166; }
+.big-title span:nth-child(6) { --c: #bee880; }
+.big-title span:nth-child(7) { --c: #7dff9a; }
 .tagline { color: var(--ink); opacity: 0.85; font-size: 16px; margin: 6px 0 0; }
 
 @keyframes enter { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }

@@ -12,7 +12,7 @@ just test    # node --test
 just check   # tests, golden solutions in Chromium, and cross-browser recording hashes (needs `just serve`)
 ```
 
-The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden solutions of the showpiece boards play on a loop, and each hit lights up the letter of the OVERDUB title above it in that take's colour. `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`.
+The game opens on a board picker (**▦ Boards**, or press B). Behind it, golden solutions of the showpiece boards play on a loop, and each hit lights up the letter of the OVERDUB title above it in that take's colour. `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`. A solved board's card shows your last winning machine: its parts in their take colours and every take's path, re-simulated from the takes saved in `overdub.best` (it falls back to the plain board if they no longer solve).
 
 **🔗 Share takes** makes a link (`#<board id>/<take>~<take>`, each part as `<type letter><x>.<y>.<angle>` joined by `_`) that rebuilds your kept takes and the parts of the current one.
 

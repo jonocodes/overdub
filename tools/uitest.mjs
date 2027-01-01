@@ -999,6 +999,20 @@ await test('living title: the attract run lights up the OVERDUB letters', async 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('solved cards show your own winning machine; a machine that no longer solves falls back', async (open) => {
+  const golden = LEVELS.find((l) => l.id === 'relay').solution;
+  const seed = `localStorage.setItem('overdub.solved', JSON.stringify(['relay', 'catapult']));
+    localStorage.setItem('overdub.best', JSON.stringify({ relay: { parts: 2, takes: 3, stars: 2, time: 1000, machine: ${JSON.stringify(golden)} }, catapult: { parts: 1, takes: 2, stars: 1, time: 900, machine: [[], []] } }));`;
+  const { page, errors } = await open('', seed);
+  const card = (name) => page.locator('#select-grid .board-card').filter({ has: page.locator('.name', { hasText: new RegExp(`^\\d+\\. ${name}$`) }) });
+  expect(await card('Relay').evaluate((c) => c.classList.contains('has-machine')), 'Relay card does not show the machine');
+  expect(!(await card('Catapult').evaluate((c) => c.classList.contains('has-machine'))), 'a failing machine was drawn');
+  await page.evaluate(() => { game.loadLevel(0); game.place(game.state.level.solution[0]); game.run(); game.finish(); });
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.best'))['first-take'].machine);
+  expect(JSON.stringify(stored) === JSON.stringify(LEVELS[0].solution), JSON.stringify(stored));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

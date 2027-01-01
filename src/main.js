@@ -212,7 +212,8 @@ function recordSolve() {
   const rec = state.rec;
   if (!rec.success || rec.scripted || rec.recorded || state.attract) return;
   rec.recorded = true;
-  if (state.custom) return state.custom.onSolve?.(playedTakes().map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle }))));
+  const machine = playedTakes().map((ps) => ps.map(({ type, x, y, angle }) => ({ type, x, y, angle })));
+  if (state.custom) return state.custom.onSolve?.(machine);
   const lv = state.level;
   const { n, takes, stars } = score();
   state.solved.add(lv.id);
@@ -221,7 +222,7 @@ function recordSolve() {
   const better = n < prev.parts || (n === prev.parts && takes < prev.takes);
   rec.prevTime = prev.time;
   const time = Math.min(rec.successTick, prev.time ?? Infinity);
-  state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0), time };
+  state.best[lv.id] = { parts: better ? n : prev.parts, takes: better ? takes : prev.takes, stars: Math.max(stars, prev.stars || 0), time, machine };
   save('overdub.best', state.best);
 }
 
@@ -2541,6 +2542,57 @@ function thumbnailOf(level, key) {
   return url;
 }
 
+/** A solved board's card shows the player's own last winning machine: its parts and every take's path. */
+function machineThumbnail(i, machine) {
+  const level = LEVELS[i];
+  const key = `machine:${level.id}:${JSON.stringify(machine)}`;
+  if (thumbs.has(key)) return thumbs.get(key);
+  let recs;
+  try {
+    recs = runAll(level, machine);
+  } catch {
+    return null;
+  }
+  if (!recs.at(-1)?.success) return null;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a0d1c';
+  g.fillRect(0, 0, W, H);
+  const { level: saved, committed } = state;
+  state.level = level;
+  state.committed = [];
+  drawBase(g, null, true);
+  Object.assign(state, { level: saved, committed });
+  machine.forEach((parts, k) => parts.forEach((p, j) => drawPart(g, { ...p, id: `thumb${k}-${j}` }, TAKE_COLORS[k], null)));
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  recs.forEach((r, k) => {
+    const color = k === recs.length - 1 ? LIVE : TAKE_COLORS[k];
+    g.strokeStyle = color;
+    g.shadowColor = color;
+    g.shadowBlur = 12;
+    g.lineWidth = 6;
+    g.globalAlpha = 0.85;
+    g.beginPath();
+    const n = k === recs.length - 1 && r.successTick >= 0 ? r.successTick + 1 : r.ticks;
+    for (let t = 0; t < n; t++) {
+      const x = r.frames[t * 2];
+      const y = r.frames[t * 2 + 1];
+      if (t && Math.hypot(x - r.frames[t * 2 - 2], y - r.frames[t * 2 - 1]) > JUMP) g.moveTo(x, y);
+      else if (t) g.lineTo(x, y);
+      else g.moveTo(x, y);
+    }
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+  g.shadowBlur = 0;
+  const url = c.toDataURL();
+  thumbs.set(key, url);
+  return url;
+}
+
 function openSelect() {
   if (state.demo) stopDemo();
   const grid = $('select-grid');
@@ -2553,7 +2605,9 @@ function openSelect() {
     const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
     b.title = l.name;
     const diff = l.difficulty ? `<span class="diff" title="Difficulty ${l.difficulty} of 5" aria-label="Difficulty ${l.difficulty} of 5">${'●'.repeat(l.difficulty)}<span class="dim">${'●'.repeat(5 - l.difficulty)}</span></span>` : '';
-    b.innerHTML = `${diff}<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    const mine = best?.machine && state.solved.has(l.id) ? machineThumbnail(i, best.machine) : null;
+    if (mine) b.classList.add('has-machine');
+    b.innerHTML = `${diff}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       closeSelect();
       loadLevel(i);
@@ -2607,7 +2661,7 @@ function pulseTitle(x, color) {
   const el = letters[Math.max(0, Math.min(letters.length - 1, Math.floor((x / W) * letters.length)))];
   const lift = calmMotion.matches ? 'none' : 'translateY(-6px) scale(1.08)';
   const glow = { color, textShadow: `0 0 22px ${color}`, transform: lift };
-  el.animate([glow, { ...glow, offset: 0.3 }, { color: `${color}00`, textShadow: `0 0 22px ${color}00`, transform: 'none' }], { duration: 600, easing: 'ease-out' });
+  el.animate([glow, { ...glow, offset: 0.3 }, { color: getComputedStyle(el).getPropertyValue('--c'), textShadow: `0 0 22px ${color}00`, transform: 'none' }], { duration: 600, easing: 'ease-out' });
 }
 
 const ATTRACT = ['relay-race', 'echo-of-an-echo', 'jet-stream', 'chord', 'belt-relay', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
