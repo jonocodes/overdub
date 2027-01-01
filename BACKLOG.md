@@ -147,6 +147,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
   One-take cheese is 0 for both Catapult and Billiards.
 
+- **Potholes, shelved** (2027-01-01): each take's marble drops into a one-marble hole and its ghost fills it for the next take. Problem: a plank near the spout gives the marble enough speed to skip the holes, so one take solves it (73 solutions even with building limited to a small zone by the spout). It needs holes that catch a marble whatever its speed, for example fed from above by a chute.
+- Audit after the trig change: billiards take 2 137 → 99, relay take 2 137 → 99, everything else within a few solutions.
+
 ## Session log
 
 - **2026-12-31:**
