@@ -2532,7 +2532,7 @@ function closeSelect() {
 /** The attract run plays the title: the letter above each hit lights up in that take's colour. */
 function pulseTitle(x, color) {
   if ($('select').hidden) return;
-  const letters = document.querySelectorAll('.big-title span');
+  const letters = document.querySelectorAll('#select .big-title span');
   const el = letters[Math.max(0, Math.min(letters.length - 1, Math.floor((x / W) * letters.length)))];
   const lift = calm.matches ? 'none' : 'translateY(-6px) scale(1.08)';
   const glow = { color, textShadow: `0 0 22px ${color}`, transform: lift };
@@ -2722,4 +2722,10 @@ if (!(location.hash.length > 1 && loadShare(location.hash))) {
   }
 }
 requestAnimationFrame(frame);
+requestAnimationFrame(() => {
+  const splash = $('splash');
+  splash.classList.add('leaving');
+  document.body.classList.remove('loading');
+  setTimeout(() => splash.remove(), calm.matches ? 0 : 300);
+});
 window.addEventListener('hashchange', () => location.hash.length > 1 && !loadShare(location.hash) && openSelect());

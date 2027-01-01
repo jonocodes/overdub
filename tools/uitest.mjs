@@ -1434,8 +1434,8 @@ await test('the solved card tells what each ghost did', async (open) => {
 
 await test('living title: the attract run lights up the OVERDUB letters', async (open) => {
   const { page, errors } = await open('');
-  await page.waitForFunction(() => [...document.querySelectorAll('.big-title span')].some((s) => s.getAnimations().length), null, { timeout: 20000 });
-  expect(await page.getAttribute('.big-title', 'aria-label') === 'OVERDUB', 'title lost its accessible name');
+  await page.waitForFunction(() => [...document.querySelectorAll('#select .big-title span')].some((s) => s.getAnimations().length), null, { timeout: 20000 });
+  expect(await page.getAttribute('#select .big-title', 'aria-label') === 'OVERDUB', 'title lost its accessible name');
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -2456,6 +2456,29 @@ await test('share: after a solve the copied text leads with the board, stars, gh
   await page.click('#card-buttons button:has-text("Close")');
   expect((await cardText(page)).includes('Solved!'), 'Close did not return to the solved card');
   expect(!errors.length, errors.join('; '));
+});
+
+await test('splash: the stored theme shows its backdrop and wordmark before the modules load, then the game replaces it', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 } });
+  await ctx.addInitScript(() => localStorage.setItem('overdub.theme', 'steampunk'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route('**/src/main.js', async (r) => (await held, r.continue()));
+  try {
+    page.goto(base).catch(() => {});
+    await page.waitForSelector('#splash img', { state: 'visible', timeout: 5000 });
+    const early = await page.evaluate(() => ({ cls: document.body.className, header: getComputedStyle(document.querySelector('header')).visibility }));
+    expect(early.cls.includes('theme-steampunk') && early.header === 'hidden', JSON.stringify(early));
+    release();
+    await page.waitForFunction(() => window.game && !document.getElementById('splash'), null, { timeout: 5000 });
+    expect(!(await page.evaluate(() => document.body.classList.contains('loading'))), 'still loading');
+    expect(!errors.length, errors.join('; '));
+  } finally {
+    await ctx.close();
+  }
 });
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };

@@ -21,6 +21,11 @@
   <link rel="stylesheet" href="src/style.css" />
 </head>
 <body>
+  <script>{ let t; try { t = localStorage.getItem('overdub.theme'); } catch {} document.body.className = `loading theme-${new URLSearchParams(location.search).get('theme') || t || 'space'}`; }</script>
+  <div id="splash" aria-hidden="true">
+    <img src="src/icons/icon.svg" alt="" width="96" height="96">
+    <div class="big-title"><span>O</span><span>V</span><span>E</span><span>R</span><span>D</span><span>U</span><span>B</span></div>
+  </div>
   <header>
     <h1>OVERDUB <small>prototype</small></h1>
     <nav id="levels">
