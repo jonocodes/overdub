@@ -119,6 +119,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## In progress
 
 - 2027-01-01: fresh-eyes review. Bug and new-player findings are in Queue 3; the level designer's board concepts are still running. Work down Queue 3.
+- 2027-01-01 01:20: board-set workflow (wf_d5eeb2ce-8b6) finishing Third Time Lucky relayout and Wormhole fix; branch `iter/board-set` holds the 4 new boards + new order (WIP commit, not merged). Level objects extracted to /tmp/bs/*.level.js, `python3 /tmp/bs/integrate.py <order>` merges them in.
 - 2027-01-01 00:50: level editor being built by a workflow (wf_b61220f4-c48) on branch `iter/editor` (build in a worktree → fresh review → fix). When it lands: read its report, run `just check` on the branch, look at screenshots, ff-merge. If the session died, the branch may hold partial work: check `git log main..iter/editor`.
 
 ## Next (in priority order)
