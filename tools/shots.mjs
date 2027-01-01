@@ -41,7 +41,7 @@ for (let i = 0; i < n; i++) {
 }
 
 // The editor: the starter draft, a board built with every tool (with each new piece's inspector), test-play, and the share card.
-await page.evaluate(() => localStorage.removeItem('overdub.draft'));
+await page.evaluate(() => localStorage.removeItem('overdub.boards'));
 await page.reload();
 await page.waitForFunction(() => window.game);
 await page.click('#make-board');
@@ -86,6 +86,7 @@ await page.evaluate(() => {
 await page.waitForFunction(() => window.game.state.tick > 150);
 await page.evaluate(() => (game.state.paused = true));
 await page.screenshot({ path: `${out}/editor-3-test.png` });
+await page.evaluate(() => localStorage.removeItem('overdub.boards'));
 await page.evaluate(() => localStorage.setItem('overdub.draft', JSON.stringify({ name: 'Straight down', takes: 1, tray: { plank: 1 }, spout: { x: 100, y: 60 }, goal: { x: 50, y: 480, w: 100, h: 96 }, walls: [[20, 580, 780, 580]], star: { x: 100, y: 300 } })));
 await page.reload();
 await page.waitForFunction(() => window.game);

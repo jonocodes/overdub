@@ -213,6 +213,10 @@ body.picking.editing aside { display: none; }
 .ed-head span { display: flex; gap: 4px; }
 .ed-head button { font-size: 11px; padding: 2px 7px; }
 .ed-pair { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#ed-boards { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-bottom: 8px; }
+#ed-board { min-width: 0; padding: 5px 6px; font: inherit; font-size: 13px; background: #0b0e1d; color: var(--ink); border: 1px solid #2e3566; border-radius: 6px; }
+#ed-board:focus { outline: none; border-color: var(--accent); }
+#ed-boards button { padding: 4px 9px; font-size: 13px; }
 #ed-name { width: 100%; padding: 6px 9px; font: inherit; font-size: 14px; background: #05070f; color: var(--ink); border: 1px solid #2e3566; border-radius: 6px; }
 #ed-name:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 8px #4fd1ff44; }
 #ed-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 5px; }

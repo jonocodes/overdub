@@ -240,7 +240,10 @@ const encode = (page, d) => page.evaluate(async (d) => {
   return c.encodeBoard(c.sanitizeDraft(d));
 }, d);
 const b64 = (s) => Buffer.from(s).toString('base64url');
-const draft = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('overdub.draft')));
+const draft = (page) => page.evaluate(() => {
+  const b = JSON.parse(localStorage.getItem('overdub.boards'));
+  return b.list[b.current];
+});
 const picking = (page) => page.evaluate(() => !document.getElementById('select').hidden);
 
 async function boardMouse(page) {
@@ -517,14 +520,14 @@ await test('editor: the Test par is the par the link plays with', async (open) =
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('custom link: after Remix a reload reopens the editor with the remix, not the link', async (open) => {
+await test('custom link: Remix adds a board, and a reload reopens the editor with it, not the link', async (open) => {
   const probe = await open('?level=1');
   const code = await encode(probe.page, FIRST_TAKE);
   const { page, errors } = await open(`#custom/${code}`, `localStorage.getItem('overdub.draft') || ${withDraft(DROP)}`);
   await page.click('#edit-board');
-  expect((await cardText(page)).includes('Replace your board'), 'Remix over a real draft did not ask');
-  await page.locator('#card-buttons button', { hasText: 'Remix' }).click();
   expect(await page.evaluate(() => location.hash === '#edit'), await page.evaluate(() => location.hash));
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')).list.map((d) => d.name));
+  expect(JSON.stringify(kept) === '["Straight down","Tiny First Take"]', `Remix should add a board, not replace one: ${kept}`);
   await page.reload();
   await page.waitForFunction(() => window.game);
   const st = await page.evaluate(() => ({ active: game.editor.active, name: game.editor.draft.name }));
@@ -700,6 +703,39 @@ await test('editor: a seesaw that cuts through a wall blocks Test and says why',
   await m.drag([400, 408], [200, 408]);
   await page.click('#ed-test');
   expect(await page.evaluate(() => !game.editor.active && game.state.level.seesaws[0].x === 200), 'moving the seesaw clear did not allow Test');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('my boards: New, switch, rename, delete, and they survive a reload', async (open) => {
+  const { page, errors } = await open('', withDraft(DROP));
+  await page.click('#make-board');
+  const names = () => page.evaluate(() => [...document.querySelectorAll('#ed-board option')].map((o) => o.textContent));
+  expect(JSON.stringify(await names()) === '["1. Straight down"]', JSON.stringify(await names()));
+  await page.click('#ed-new');
+  expect(await page.evaluate(() => game.editor.draft.name === 'My board' && !game.editor.draft.solution), 'New did not start from the starter board');
+  await page.click('#ed-new');
+  expect((await status(page)).includes('still empty'), await status(page));
+  await page.fill('#ed-name', 'Second');
+  await page.press('#ed-name', 'Enter');
+  expect(JSON.stringify(await names()) === '["1. Straight down","2. Second"]', JSON.stringify(await names()));
+  expect((await page.textContent('#make-board')).includes('Your boards (2)'), await page.textContent('#make-board'));
+  await page.selectOption('#ed-board', '0');
+  expect(await page.evaluate(() => game.editor.draft.name) === 'Straight down', 'switching did not open the first board');
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => game.editor.draft.name) === 'Straight down', 'undo crossed into the other board');
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  expect(await page.evaluate(() => game.editor.active && game.editor.draft.name === 'Straight down'), 'reload lost the open board');
+  await page.click('#ed-delete');
+  expect((await cardText(page)).includes("can't be undone"), await cardText(page));
+  await page.locator('#card-buttons button', { hasText: 'Delete' }).click();
+  expect(JSON.stringify(await names()) === '["1. Second"]', JSON.stringify(await names()));
+  await page.click('#ed-delete');
+  await page.locator('#card-buttons button', { hasText: 'Delete' }).click();
+  expect(JSON.stringify(await names()) === '["1. My board"]', `deleting the last board: ${JSON.stringify(await names())}`);
+  expect((await page.textContent('#make-board')).includes('Make a board'), await page.textContent('#make-board'));
+  await page.click('#ed-delete');
+  expect(await page.locator('#card').isHidden(), 'deleting an untouched board asked first');
   expect(errors.length === 0, errors.join('; '));
 });
 

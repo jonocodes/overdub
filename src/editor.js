@@ -3,7 +3,9 @@
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
 import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
-const KEY = 'overdub.draft';
+const KEY = 'overdub.boards';
+const OLD_KEY = 'overdub.draft';
+const MAX_BOARDS = 20;
 const GRID = 10;
 const HISTORY = 60;
 const snap = (v) => Math.round(v / GRID) * GRID;
@@ -56,7 +58,9 @@ const DANGER = '#ff4466';
 
 export function createEditor(api) {
   const { canvas } = api;
-  let draft = loadDraft();
+  const shelf = loadShelf();
+  let draft = shelf.list[shelf.current];
+  api.save(KEY, shelf);
   let active = false;
   let tool = 'select';
   let selected = null;
@@ -67,11 +71,26 @@ export function createEditor(api) {
   let cached = null;
   const undoStack = [];
 
-  function loadDraft() {
-    const raw = api.load(KEY, null, (v) => !!sanitizeDraft(v));
-    const d = raw ? sanitizeDraft(raw) : starterDraft();
-    if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
+  function cleanDraft(raw) {
+    const d = sanitizeDraft(raw);
+    if (d?.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
     return d;
+  }
+
+  /** Every saved board, and which one is open. Older saves kept a single board under OLD_KEY. */
+  function loadShelf() {
+    const saved = api.load(KEY, null, (v) => Array.isArray(v?.list));
+    if (saved) {
+      const list = saved.list.slice(0, MAX_BOARDS).map(cleanDraft).filter(Boolean);
+      if (list.length) return { current: clamp(Math.trunc(saved.current) || 0, 0, list.length - 1), list };
+    }
+    const old = api.load(OLD_KEY, null, (v) => !!sanitizeDraft(v));
+    return { current: 0, list: [(old && cleanDraft(old)) || starterDraft()] };
+  }
+
+  function store() {
+    shelf.list[shelf.current] = draft;
+    api.save(KEY, shelf);
   }
 
   const level = () => (cached ??= toLevel(draft));
@@ -79,13 +98,54 @@ export function createEditor(api) {
   function persist() {
     cached = null;
     api.hideCard();
-    api.save(KEY, draft);
+    store();
     labelEntry();
     render();
   }
 
   function labelEntry() {
-    $('make-board').textContent = untouched() ? '✎ Make a board' : '✎ Your board';
+    shelf.list[shelf.current] = draft;
+    const n = shelf.list.filter((d) => !isBlank(d)).length;
+    $('make-board').textContent = n === 0 ? '✎ Make a board' : n === 1 ? '✎ Your board' : `✎ Your boards (${n})`;
+  }
+
+  function switchTo(i) {
+    cancelDrag();
+    shelf.list[shelf.current] = draft;
+    shelf.current = i;
+    draft = shelf.list[i];
+    undoStack.length = 0;
+    selected = null;
+    pendingPortal = null;
+    persist();
+  }
+
+  function newBoard(d = starterDraft()) {
+    if (shelf.list.length >= MAX_BOARDS) {
+      api.notify(`You have ${MAX_BOARDS} boards. Delete one to make room.`);
+      return false;
+    }
+    shelf.list[shelf.current] = draft;
+    shelf.list.push(d);
+    switchTo(shelf.list.length - 1);
+    return true;
+  }
+
+  function deleteBoard() {
+    const drop = () => {
+      api.hideCard();
+      cancelDrag();
+      shelf.list.splice(shelf.current, 1);
+      if (!shelf.list.length) shelf.list.push(starterDraft());
+      shelf.current = Math.min(shelf.current, shelf.list.length - 1);
+      draft = shelf.list[shelf.current];
+      switchTo(shelf.current);
+    };
+    if (untouched()) return drop();
+    api.showCard(`<b>Delete “${escapeHtml(draft.name || 'Untitled board')}”?</b><br>This can't be undone.`, [
+      ['🗑 Delete', drop, true],
+      ['Cancel', api.hideCard],
+    ]);
   }
 
   function change(fn, { keepSolution = false } = {}) {
@@ -538,6 +598,11 @@ export function createEditor(api) {
   const panel = document.createElement('div');
   panel.id = 'editor';
   panel.innerHTML = `
+    <div id="ed-boards">
+      <select id="ed-board" aria-label="Your boards" title="Switch between your boards"></select>
+      <button id="ed-new" title="Start another board (your others are kept)">＋ New</button>
+      <button id="ed-delete" title="Delete this board">🗑</button>
+    </div>
     <input id="ed-name" maxlength="${LIMITS.name}" placeholder="Name your board" aria-label="Board name" autocomplete="off" spellcheck="false">
     <div id="ed-actions">
       <button id="ed-test" class="primary" title="Play your board">▶ Test</button>
@@ -612,8 +677,26 @@ export function createEditor(api) {
     render();
   });
   $('make-board').onclick = open;
+  $('ed-board').onchange = (e) => switchTo(Number(e.target.value));
+  $('ed-new').onclick = () => {
+    if (untouched()) return api.notify('This board is still empty. Build on it, or pick another from the list.');
+    newBoard();
+  };
+  $('ed-delete').onclick = deleteBoard;
 
-  const untouched = () => JSON.stringify({ ...draft, solution: null }) === JSON.stringify(starterDraft());
+  const isBlank = (d) => JSON.stringify({ ...d, solution: null }) === JSON.stringify(starterDraft());
+  const untouched = () => isBlank(draft);
+  const escapeHtml = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  let boardsShown = '';
+  function renderBoards() {
+    const rows = shelf.list.map((d, i) => `${i + 1}. ${(i === shelf.current ? draft : d).name || 'Untitled board'}${(i === shelf.current ? draft : d).solution ? ' ✓' : ''}`);
+    const sig = JSON.stringify([shelf.current, rows]);
+    if (sig === boardsShown) return;
+    boardsShown = sig;
+    const sel = $('ed-board');
+    sel.replaceChildren(...rows.map((text, i) => Object.assign(document.createElement('option'), { value: i, textContent: text, selected: i === shelf.current })));
+    $('ed-new').disabled = shelf.list.length >= MAX_BOARDS;
+  }
   labelEntry();
 
   function confirmThen(question, yes, fn) {
@@ -739,6 +822,7 @@ export function createEditor(api) {
     $('status').textContent = statusText();
     $('takes').replaceChildren();
     if (document.activeElement !== name) name.value = draft.name;
+    renderBoards();
     for (const b of panel.querySelectorAll('.tool')) b.classList.toggle('active', b.dataset.tool === tool);
     inspector();
     takes.out.textContent = draft.takes;
@@ -800,7 +884,7 @@ export function createEditor(api) {
       onSolve(solution) {
         if (boardKey() !== key) return;
         draft.solution = solution;
-        api.save(KEY, draft);
+        store();
         cached = null;
         lv.par = toLevel(draft).par;
       },
@@ -815,11 +899,13 @@ export function createEditor(api) {
       return false;
     }
     if (d.solution && !verifySolution(toLevel(d), d.solution)) d.solution = null;
-    const remix = () => confirmThen('Replace your board with this one?', '✎ Remix', () => {
-      change(() => (draft = { ...clone(d), solution: null }));
+    const remix = () => {
+      const copy = { ...clone(d), solution: null };
+      if (untouched()) change(() => (draft = copy));
+      else if (!newBoard(copy)) return;
       open();
-      api.notify('Copied into your editor. Ctrl+Z brings back your old draft.');
-    });
+      api.notify(shelf.list.length > 1 ? 'Copied into a new board. Your other boards are in the list at the top.' : 'Copied into your editor.');
+    };
     api.playCustom(toLevel(d, { hint: 'A player-made board. ✎ Remix copies it into your editor.' }), {
       label: 'Custom',
       editLabel: '✎ Remix',
