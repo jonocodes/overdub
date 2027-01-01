@@ -421,3 +421,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
     - Emulated phone (DPR 2, CPU 4×, software raster) is advisory. Baseline p95 is 30–50 ms, and bellows is ~80–90 ms.
     - Follow-up once the theme seam lands: profile why Bellows is roughly twice as expensive as the rest (fans/wind?).
     - Use this to compare Steampunk against Space.
+  - Bellows frame cost profiled. JS is under 11% of the frame; the rest is native rasterisation. A/B by removing piece types while paused: no-parts zones took ~3.8 of 7.3 ms, fans ~1.9 and glass ~1.6.
+    - The no-parts hatching is now one cached `CanvasPattern` tile (`hatch`) with the tint baked in, replacing a clipped path of dozens of strokes. Bellows paused frames go from 7.3 to 6.2 ms.
+    - The remaining ~2.6 ms is fill-rate for the huge translucent zones. After the seam lands, move the zones (and other static pieces) into atmosphere's cached per-board layer.

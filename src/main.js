@@ -1135,26 +1135,38 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
   c.fill();
 }
 
+let hatchPattern = null;
+/** The no-parts zones' diagonal hatching as one repeating tile, so a big zone is a single fill instead of dozens of strokes. */
+function hatch(c) {
+  if (!hatchPattern) {
+    const k = 2;
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 14 * k;
+    const g = tile.getContext('2d');
+    g.scale(k, k);
+    g.fillStyle = '#ff44660d';
+    g.fillRect(0, 0, 14, 14);
+    g.strokeStyle = '#ff446622';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (const o of [-14, 0, 14]) {
+      g.moveTo(o, 14);
+      g.lineTo(o + 14, 0);
+    }
+    g.stroke();
+    hatchPattern = c.createPattern(tile, 'repeat');
+    hatchPattern.setTransform(new DOMMatrix().scale(1 / k));
+  }
+  return hatchPattern;
+}
+
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
   const labels = [];
   drawBackdrop(c, lv, thumb);
   for (const z of lv.noBuild || []) {
-    c.save();
-    c.fillStyle = '#ff44660d';
+    c.fillStyle = hatch(c);
     c.fillRect(z.x, z.y, z.w, z.h);
-    c.beginPath();
-    c.rect(z.x, z.y, z.w, z.h);
-    c.clip();
-    c.strokeStyle = '#ff446622';
-    c.lineWidth = 2;
-    c.beginPath();
-    for (let d = -z.h; d < z.w; d += 14) {
-      c.moveTo(z.x + d, z.y + z.h);
-      c.lineTo(z.x + d + z.h, z.y);
-    }
-    c.stroke();
-    c.restore();
     c.strokeStyle = '#ff446655';
     c.setLineDash([5, 5]);
     c.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
