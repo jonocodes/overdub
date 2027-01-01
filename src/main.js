@@ -92,6 +92,7 @@ function startLevel(level, i, custom, attract = false) {
   state.misses = 0;
   state.hint = null;
   state.notice = null;
+  state.keepFx = null;
   state.tip = attract ? null : pickTip(level);
   Object.assign(partsHistory, { key: null, last: null, undo: [], redo: [] });
   toBuild();
@@ -304,6 +305,10 @@ function missReason() {
 function keepTake() {
   if (state.mode !== 'result' || state.rec.success || takesLeft() <= 0) return;
   state.committed.push({ parts: state.current, rec: state.rec });
+  if (!state.demo) {
+    state.keepFx = { i: state.committed.length - 1, start: performance.now() };
+    audio.keep(state.committed.length - 1);
+  }
   state.current = [];
   state.selected = null;
   state.lastRec = null;
@@ -1544,12 +1549,21 @@ function drawPart(c, p, color, t, { locked = false, held = false, hover = false,
   c.fill();
 }
 
-function drawTrail(c, rec, upto, color, alpha = 1, dashed = false) {
+/** A kept take is "printed": its path sweeps in its colour, then fades, over about a second. */
+function keepSweep() {
+  const fx = state.keepFx;
+  if (!fx || calm.matches) return null;
+  const ms = performance.now() - fx.start;
+  if (ms > 1100) return (state.keepFx = null);
+  return { i: fx.i, p: Math.min(1, ms / 650), fade: ms < 650 ? 1 : 1 - (ms - 650) / 450 };
+}
+
+function drawTrail(c, rec, upto, color, alpha = 1, dashed = false, width = 2) {
   const n = Math.min(upto, rec.ticks);
   if (n < 2) return;
   c.strokeStyle = color;
   c.globalAlpha = alpha;
-  c.lineWidth = 2;
+  c.lineWidth = width;
   if (dashed) c.setLineDash([3, 5]);
   c.beginPath();
   c.moveTo(rec.frames[0], rec.frames[1]);
@@ -1791,9 +1805,19 @@ function drawScene() {
 
   if (state.mode === 'build') {
     const peek = state.peek;
+    const sweep = keepSweep();
     state.committed.forEach((take, i) => {
       drawTrail(ctx, take.rec, take.rec.ticks, TAKE_COLORS[i], 0.6, true);
-      const [x, y] = recPos(take.rec, peek ?? take.rec.ticks);
+      let at = peek ?? take.rec.ticks;
+      if (sweep?.i === i && peek == null) {
+        at = Math.round(sweep.p * (take.rec.ticks - 1));
+        ctx.save();
+        ctx.shadowColor = TAKE_COLORS[i];
+        ctx.shadowBlur = 14;
+        drawTrail(ctx, take.rec, at + 1, TAKE_COLORS[i], sweep.fade, false, 4);
+        ctx.restore();
+      }
+      const [x, y] = recPos(take.rec, at);
       if (peek != null) drawAfterimages(ctx, take.rec, peek, TAKE_COLORS[i]);
       drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', peek == null ? 0 : spinAt(take.rec, peek), i + 1);
       label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
@@ -2166,6 +2190,10 @@ const audio = {
     b.gain.gain.cancelScheduledValues(now);
     b.gain.gain.setTargetAtTime(0.0001, now, fade / 4);
     for (const o of b.oscs) o.stop(now + fade + 0.2);
+  },
+  /** Keeping a take: three quick rising notes in that take's voice. */
+  keep(i) {
+    [0.75, 0.55, 0.3].forEach((x, k) => setTimeout(() => this.note(W * x, 0.5, { voice: i, gain: 0.6 }), 80 * k));
   },
   note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex() } = {}) {
     if (!this.ctx || this.muted || state.attract) return;

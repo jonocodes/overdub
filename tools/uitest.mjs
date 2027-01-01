@@ -1297,6 +1297,15 @@ await test('looper: a ring per take, and a ghost ring lights once its ghost arms
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('keeping a take sweeps its path in its colour, then settles', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await page.evaluate(() => { game.place(game.state.level.solution[0]); game.run(); game.finish(); game.keep(); });
+  expect((await page.evaluate(() => game.state.keepFx?.i)) === 0, 'no sweep after keeping');
+  await page.waitForTimeout(1400);
+  expect((await page.evaluate(() => game.state.keepFx)) == null, 'sweep never ended');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));
