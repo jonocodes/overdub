@@ -70,7 +70,7 @@ main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; 
 canvas#board {
   display: block;
   touch-action: none;
-  height: min(600px, calc(100vh - 120px));
+  height: min(600px, calc(100vh - 150px));
   width: auto;
   aspect-ratio: 4 / 3;
   background: #0a0d1c;
@@ -150,3 +150,17 @@ details ul { padding-left: 18px; }
 .checks .ok { color: #7dff9a; }
 .checks .no { color: var(--dim); }
 .gold { color: #ffd166; }
+
+#timeline { display: flex; align-items: center; gap: 10px; margin-top: 8px; height: 26px; }
+#timeline[hidden] { display: flex; visibility: hidden; }
+#tl-play { width: 34px; padding: 2px 0; }
+#tl-track { position: relative; flex: 1; height: 26px; }
+#tl-marks { position: absolute; inset: 0 8px; pointer-events: none; }
+#tl-marks i { position: absolute; top: 3px; width: 3px; height: 20px; border-radius: 2px; transform: translateX(-50%); opacity: 0.9; }
+#tl-marks i.arm { width: 9px; height: 9px; top: 8px; border-radius: 50%; background: transparent !important; border: 2px solid var(--c); box-sizing: border-box; }
+#scrub { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+#scrub::-webkit-slider-runnable-track { height: 4px; background: #2e3566; border-radius: 2px; }
+#scrub::-moz-range-track { height: 4px; background: #2e3566; border-radius: 2px; }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff8; }
+#scrub::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+#tl-time { font: 12px ui-monospace, monospace; color: var(--dim); min-width: 44px; text-align: right; }

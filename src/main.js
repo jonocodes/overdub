@@ -27,6 +27,7 @@ const state = {
   selected: null,
   mouse: { x: 0, y: 0 },
   fast: false,
+  paused: false,
   solved: new Set(JSON.parse(localStorage.getItem('overdub.solved') || '[]')),
   best: JSON.parse(localStorage.getItem('overdub.best') || '{}'),
   nextId: 1,
@@ -83,6 +84,8 @@ function runCurrent() {
   state.rec = runTake(state.level, allParts(), state.committed.map((t) => t.rec));
   state.tick = 0;
   state.mode = 'run';
+  state.paused = false;
+  buildTimeline();
   hideCard();
   renderChrome();
 }
@@ -107,7 +110,7 @@ function finishRun() {
     showCard(
       `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${check(gotStar, 'a marble grabs the ★ (ghosts count)')}</ul>`,
       [
-      ['↺ Replay', () => { state.tick = 0; state.mode = 'run'; hideCard(); }],
+      ['↺ Replay', replay],
       stars < 3 ? ['↺ Retry take', redoTake] : null,
       last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
     ]);
@@ -325,6 +328,16 @@ window.addEventListener('keydown', (e) => {
     case 'F':
       state.fast = true;
       break;
+    case 'p':
+    case 'P':
+      togglePlay();
+      break;
+    case ',':
+      scrubTo(state.tick - (e.shiftKey ? 30 : 4));
+      break;
+    case '.':
+      scrubTo(state.tick + (e.shiftKey ? 30 : 4));
+      break;
     case 'm':
     case 'M':
       audio.muted = !audio.muted;
@@ -416,7 +429,8 @@ function statusText() {
   const lv = state.level;
   const k = takeIndex();
   const of = lv.takes > 1 ? `Take ${k + 1} of ${lv.takes}. ` : '';
-  if (state.mode === 'run') return `${of}Running… hold F to fast-forward.`;
+  if (state.mode === 'run' && state.paused) return `${of}Paused. Drag the timeline, or press P to play.`;
+  if (state.mode === 'run') return `${of}Running… hold F to fast-forward, P to pause.`;
   if (state.mode === 'result') return state.rec.success ? 'Solved!' : `${of}Take recorded.`;
   const again = state.lastRec ? ' The faint line is your last try.' : '';
   if (k === 0) return `${of}Place parts from the tray, then press ▶ Run (Space).${again}`;
@@ -1079,7 +1093,7 @@ function frame() {
   const now = performance.now();
   stepFx(Math.min(0.05, (now - lastFrame) / 1000));
   lastFrame = now;
-  if (state.mode === 'run') {
+  if (state.mode === 'run' && !state.paused) {
     const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
     for (let s = 0; s < steps && state.tick < state.rec.ticks; s++) {
       playEvents(state.tick);
@@ -1089,6 +1103,7 @@ function frame() {
   }
   draw();
   placeHandles();
+  syncTimeline();
   requestAnimationFrame(frame);
 }
 
@@ -1188,6 +1203,76 @@ function playEvents(t) {
     for (const ev of take.rec.events) if (ev.t === t && (ev.kind === 'hit' || ev.kind === 'portal')) emit(ev, 0.4, TAKE_COLORS[i], i);
   });
 }
+
+// ---------- timeline ----------
+
+function replay() {
+  state.tick = 0;
+  state.mode = 'run';
+  state.paused = false;
+  hideCard();
+}
+
+function buildTimeline() {
+  const rec = state.rec;
+  const marks = $('tl-marks');
+  marks.innerHTML = '';
+  $('scrub').max = rec.ticks - 1;
+  const add = (t, color, cls = '', title = '') => {
+    const i = document.createElement('i');
+    i.style.left = `${(t / Math.max(1, rec.ticks - 1)) * 100}%`;
+    i.style.background = color;
+    i.style.setProperty('--c', color);
+    if (cls) i.className = cls;
+    i.title = title;
+    marks.append(i);
+  };
+  rec.armedAt.forEach((t, i) => t >= 0 && add(t, TAKE_COLORS[i], 'arm', `ghost ${i + 1} turns solid`));
+  const seen = new Set();
+  for (const ev of rec.events) {
+    const key = `${ev.kind}:${ev.echo ?? ''}:${Math.floor(ev.t / 30)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (ev.kind === 'echo-hit') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} hits you`);
+    else if (ev.kind === 'ghost-seesaw') add(ev.t, TAKE_COLORS[ev.echo], '', `ghost ${ev.echo + 1} slams a seesaw`);
+    else if (ev.kind === 'break') add(ev.t, GLASS, '', 'glass breaks');
+    else if (ev.kind === 'star') add(ev.t, GOLD, '', 'star');
+    else if (ev.kind === 'goal') add(ev.t, '#7dff9a', '', 'goal');
+    else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, PORTAL_COLORS[ev.pair % PORTAL_COLORS.length], '', 'portal');
+  }
+}
+
+function syncTimeline() {
+  const show = state.mode !== 'build' && !!state.rec;
+  $('timeline').hidden = !show;
+  if (!show) return;
+  if (document.activeElement !== $('scrub') || state.mode === 'run') $('scrub').value = Math.min(state.tick, state.rec.ticks - 1);
+  $('tl-time').textContent = `${(Math.min(state.tick, state.rec.ticks) / 120).toFixed(1)}s`;
+  $('tl-play').textContent = state.mode === 'run' && !state.paused ? '⏸' : '▶';
+}
+
+function togglePlay() {
+  if (state.mode === 'build' || state.demo) return;
+  if (state.mode === 'result') {
+    if (state.tick >= state.rec.ticks - 1) state.tick = 0;
+    state.mode = 'run';
+    state.paused = false;
+    hideCard();
+  } else state.paused = !state.paused;
+  renderChrome();
+}
+
+function scrubTo(t) {
+  if (state.mode === 'build' || state.demo) return;
+  state.tick = Math.max(0, Math.min(state.rec.ticks - 1, t));
+  if (state.mode === 'run' && !state.paused) {
+    state.paused = true;
+    renderChrome();
+  }
+}
+
+$('scrub').oninput = (e) => scrubTo(Number(e.target.value));
+$('tl-play').onclick = togglePlay;
 
 // ---------- board select ----------
 

@@ -27,6 +27,14 @@
         <div id="takes"></div>
       </div>
       <canvas id="board" width="800" height="600"></canvas>
+      <div id="timeline" hidden>
+        <button id="tl-play" title="Play / pause (P)">⏸</button>
+        <div id="tl-track">
+          <div id="tl-marks"></div>
+          <input id="scrub" type="range" min="0" max="100" value="0" step="1" />
+        </div>
+        <span id="tl-time"></span>
+      </div>
       <div id="handles" hidden>
         <button id="h-left" title="Rotate left (Q)">⟲</button>
         <button id="h-right" title="Rotate right (E)">⟳</button>
@@ -72,7 +80,7 @@
           <li>Click a part you placed this take to select it, then use its ⟲ ⟳ ⇄ ✕ buttons, or drag it</li>
           <li>Shortcuts: scroll / Q / E rotate, Delete removes</li>
           <li>Space runs, Enter keeps the take, R redoes it</li>
-          <li>Hold F while running to fast-forward</li>
+          <li>Hold F while running to fast-forward. P pauses; drag the timeline (or , and .) to scrub</li>
           <li>B opens the board picker, M mutes</li>
         </ul>
       </details>
