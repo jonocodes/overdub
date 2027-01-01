@@ -109,6 +109,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] **Daily remix** (3,3,3,3 = 12). A date seed picks a board and shuffles its tray; share your parts count.
 - [ ] **Tick medals** (2,2,2,5 = 11). Show the solve time in ticks on the card; a per-board gold time.
 
+### Queue 5 (scored 2027-01-01 02:00: fun, fits ghosts, looks cool, cheapness)
+
+- [ ] **Editor: new pieces** (4,4,3,3 = 14). Scaffolding, fans, fixed seesaws and belts in the editor palette (format, sanitizer, codec, tools).
+- [ ] **Editor: my boards** (3,3,3,3 = 12). A list of saved drafts instead of one.
+- [ ] **Hold the Door tightening** (3,3,2,4 = 12). Take 2 has ~2400 solutions; a roof or no-build strip so "catch it above the old plank" actually has to be learned.
+- [ ] **Mobile pass** (4,2,3,2 = 11, Later per Jono). Touch drag from tray, tap-to-rotate handles, layout under 900px.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -119,8 +126,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## In progress
 
-- 2027-01-01: fresh-eyes review. Bug and new-player findings are in Queue 3; the level designer's board concepts are still running. Work down Queue 3.
-- 2027-01-01 00:50: level editor being built by a workflow (wf_b61220f4-c48) on branch `iter/editor` (build in a worktree → fresh review → fix). When it lands: read its report, run `just check` on the branch, look at screenshots, ff-merge. If the session died, the branch may hold partial work: check `git log main..iter/editor`.
+- Nothing. Queue 4 is next (Daily remix, Tick medals), then Queue 5.
 
 ## Next (in priority order)
 
