@@ -1,4 +1,5 @@
 import { LEVELS } from './levels.js';
+import { sparks, confetti, ring, kick, clearFx, stepFx, shakeOffset, drawFx } from './fx.js';
 import { PART_TYPES, R, W, H, partSegment, runTake, validPlacement, seesawArms, PLANK_H, WALL_H } from './sim.js';
 
 const TAKE_COLORS = ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'];
@@ -33,6 +34,7 @@ const state = {
 // ---------- level + take flow ----------
 
 function loadLevel(i) {
+  clearFx();
   state.demo = null;
   state.selected = null;
   state.levelIndex = i;
@@ -534,7 +536,6 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
 
 function drawBase(c, t) {
   const lv = state.level;
-  c.clearRect(0, 0, W, H);
   c.fillStyle = '#1b2040';
   for (let x = 20; x < W; x += 40) for (let y = 20; y < H; y += 40) c.fillRect(x - 1, y - 1, 2, 2);
   for (const z of lv.noBuild || []) {
@@ -633,6 +634,24 @@ function drawTrail(c, rec, upto, color, alpha = 1, dashed = false) {
   c.globalAlpha = 1;
 }
 
+function drawComet(c, rec, t) {
+  const n = Math.min(t, rec.ticks - 1);
+  const len = 36;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.lineCap = 'round';
+  for (let i = Math.max(1, n - len); i <= n; i++) {
+    const k = 1 - (n - i) / len;
+    c.strokeStyle = `rgba(190,205,255,${0.55 * k})`;
+    c.lineWidth = 2 + k * (R * 1.2);
+    c.beginPath();
+    c.moveTo(rec.frames[(i - 1) * 2], rec.frames[(i - 1) * 2 + 1]);
+    c.lineTo(rec.frames[i * 2], rec.frames[i * 2 + 1]);
+    c.stroke();
+  }
+  c.restore();
+}
+
 function drawMarble(c, x, y, color, kind) {
   c.beginPath();
   c.arc(x, y, R, 0, Math.PI * 2);
@@ -676,6 +695,16 @@ function label(c, x, y, text, color) {
 }
 
 function draw() {
+  const [sx, sy] = shakeOffset();
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(sx, sy);
+  drawScene();
+  drawFx(ctx, W, H);
+  ctx.restore();
+}
+
+function drawScene() {
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);
@@ -720,7 +749,8 @@ function draw() {
     drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed');
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
   });
-  drawTrail(ctx, rec, t, LIVE, 0.7);
+  drawTrail(ctx, rec, t, LIVE, 0.35);
+  drawComet(ctx, rec, t);
   const [x, y] = recPos(rec, t);
   drawMarble(ctx, x, y, LIVE, 'live');
 }
@@ -757,7 +787,11 @@ $('h-flip').onclick = editSelected((p) => {
 });
 $('h-delete').onclick = editSelected((p) => removePart(p));
 
+let lastFrame = performance.now();
 function frame() {
+  const now = performance.now();
+  stepFx(Math.min(0.05, (now - lastFrame) / 1000));
+  lastFrame = now;
   if (state.mode === 'run') {
     const steps = state.fast ? TICKS_PER_FRAME * 4 : TICKS_PER_FRAME;
     for (let s = 0; s < steps && state.tick < state.rec.ticks; s++) {
@@ -799,19 +833,53 @@ const audio = {
   },
 };
 
+const fxCooldown = new Map();
+function fxReady(key, t, gap = 12) {
+  const last = fxCooldown.get(key);
+  if (last != null && t >= last && t - last < gap) return false;
+  fxCooldown.set(key, t);
+  return true;
+}
+
 function playEvents(t) {
-  const emit = (ev, gain) => {
-    if (ev.kind === 'hit') audio.note(ev.x, ev.v, { gain });
-    else if (ev.kind === 'echo-hit') audio.note(ev.x, 900, { bright: true, gain });
-    else if (ev.kind === 'ghost-seesaw') audio.note(ev.x, 1200, { octave: -1, gain });
-    else if (ev.kind === 'bounce') audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
-    else if (ev.kind === 'goal') [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
+  const emit = (ev, gain, color = LIVE, src = 'live') => {
+    if (!fxReady(`${src}:${ev.kind}`, t)) return;
+    if (ev.kind === 'hit') {
+      audio.note(ev.x, ev.v, { gain });
+      sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
+    } else if (ev.kind === 'echo-hit') {
+      audio.note(ev.x, 900, { bright: true, gain });
+      const c = TAKE_COLORS[ev.echo];
+      sparks(ev.x, ev.y, c, 18, 300);
+      ring(ev.x, ev.y, c, 50);
+      kick(Math.min(9, 3 + ev.v / 150), c, 0.5);
+    } else if (ev.kind === 'ghost-seesaw') {
+      audio.note(ev.x, 1200, { octave: -1, gain });
+      const c = TAKE_COLORS[ev.echo];
+      sparks(ev.x, ev.y, c, 20, 320);
+      ring(ev.x, ev.y, c, 60);
+      kick(Math.min(10, 4 + ev.v / 120), c, 0.45);
+    } else if (ev.kind === 'bounce') {
+      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: 1, gain });
+      sparks(ev.x, ev.y, '#ff9fe0', 10, 220);
+      ring(ev.x, ev.y, '#ff9fe0', 30);
+    } else if (ev.kind === 'goal') {
+      [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
+      const g = state.level.goal;
+      confetti(g.x + g.w / 2, g.y + g.h / 2, ['#7dff9a', '#ffffff', ...TAKE_COLORS]);
+      ring(g.x + g.w / 2, g.y + g.h / 2, '#7dff9a', 90);
+      kick(6, '#7dff9a', 0.6);
+    }
   };
   for (const ev of state.rec.events) if (ev.t === t) emit(ev, 1);
   state.committed.forEach((take, i) => {
-    const armed = state.rec.armedAt[i] >= 0 && t >= state.rec.armedAt[i];
-    if (!armed) return;
-    for (const ev of take.rec.events) if (ev.t === t && ev.kind === 'hit') emit(ev, 0.4);
+    const armedAt = state.rec.armedAt[i];
+    if (armedAt < 0 || t < armedAt) return;
+    if (t === armedAt) {
+      const [x, y] = recPos(take.rec, t);
+      ring(x, y, TAKE_COLORS[i], 28);
+    }
+    for (const ev of take.rec.events) if (ev.t === t && ev.kind === 'hit') emit(ev, 0.4, TAKE_COLORS[i], i);
   });
 }
 

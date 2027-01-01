@@ -33,10 +33,12 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - The short arm of a lopsided seesaw has a weight drawn under it.
   - The goal flashes bright once it's reached, so touching it and bouncing back out reads as a win; that's the rule for now. A "takes" caption sits by the take dots, and hovering a locked part shows "🔒 locked (take N)".
   - Demo mode: captions, input blocked, Esc stops, restore your attempt.
+  - Juice (`src/fx.js`): sparks on hits (coloured by marble), a comet tail on the live marble, a ring when a ghost arms, shake and flash when a ghost slams a seesaw or hits you, pink rings on trampoline bounces, goal confetti. Effects have a per-marble cooldown so resting contacts don't spam.
 - Tooling:
   - `tools/solve.mjs`: a brute-force single-part solver, used for solvability, cheese and difficulty.
   - `just audit`: solution counts for each board's key step. Physics constants live in `TUNING` in `src/sim.js`, and the audit can override them.
   - `tools/shots.mjs`: a Chromium run of every board.
+  - `tools/moment.mjs <board#> <event> [ticks after]`: screenshot just after the first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects.
   - 26 node tests, including the ghost-rule invariants and regression tests for the seesaw bugs.
 
 ## Overnight loop: one iteration per wake-up
@@ -53,7 +55,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## Overnight queue (top first)
 
-- [ ] **Juice pass 1.** Impact sparks (small particles at hits, coloured by what was hit). A brighter glowing trail behind the live marble. A short screen shake and flash when a ghost slams a seesaw or hits you. Confetti burst and chime when the goal is reached.
+- [x] **Juice pass 1.** Impact sparks (small particles at hits, coloured by what was hit). A brighter glowing trail behind the live marble. A short screen shake and flash when a ghost slams a seesaw or hits you. Confetti burst and chime when the goal is reached.
 - [ ] **Level select screen.** A grid of board cards with a mini-render thumbnail of each board, a solved tick, and the best parts count. It opens on first load and from a header button.
 - [ ] **Tally glass pane** (new mechanic). A glass wall that shatters once touched by N *different* marbles (live plus armed ghosts) in one run. Show N−touches as cracks. Add a board that teaches it (2–3 takes).
 - [ ] **Stars and par.** Each board gets a par parts count, with ★ solve, ★★ at par, ★★★ using fewer takes. Show stars on the result card and in level select.
@@ -128,3 +130,5 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Tuning pass: added `TUNING` and `just audit`, learned that lower bounce hurts (see Findings), and widened Billiards' goal mouth.
   - Select-then-edit handles, and the seesaw short-arm marker.
   - Goal flash on reach, a takes caption, and the locked-part hover hint.
+- **2026-12-31 night (overnight loop):**
+  - Juice pass 1: `src/fx.js` particles, shake and flash; comet tail; `tools/moment.mjs`.
