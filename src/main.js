@@ -158,6 +158,44 @@ function makerTime(lv) {
   return makerTicks.get(lv.id);
 }
 
+/** What each ghost did in the winning run, in time order: the machine told as a story. */
+function machineStory() {
+  const rec = state.rec;
+  if (!state.committed.length) return '';
+  const secs = (t) => `${(t * DT).toFixed(1)} s`;
+  const lines = state.committed.map((take, i) => {
+    const facts = [];
+    const end = Math.min(rec.successTick >= 0 ? rec.successTick : rec.ticks, rec.mutedAt?.[i] >= 0 ? rec.mutedAt[i] : Infinity);
+    for (const p of state.level.plates || []) {
+      let best = 0;
+      let run = 0;
+      let from = 0;
+      let bestFrom = 0;
+      for (let t = 0; t < end; t++) {
+        const [x, y] = recPos(take.rec, t);
+        if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
+          if (!run) from = t;
+          if (++run > best) [best, bestFrom] = [run, from];
+        } else run = 0;
+      }
+      if (best * DT >= 0.3) facts.push([bestFrom, `held plate ${p.id} for ${secs(best)}`]);
+    }
+    const first = (kind, text) => {
+      const ev = rec.events.find((e) => e.kind === kind && e.echo === i);
+      if (ev) facts.push([ev.t, `${text} at ${secs(ev.t)}`]);
+    };
+    first('ghost-seesaw', 'slammed the seesaw');
+    first('echo-hit', 'knocked you');
+    first('tally-touch', 'touched the glass');
+    first('mute', 'was muted');
+    facts.sort((a, b) => a[0] - b[0]);
+    return facts.length ? `<li style="--c:${TAKE_COLORS[i]}"><b>ghost ${i + 1}</b> ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
+  });
+  const broke = rec.tallyBrokenAt?.find((t) => t >= 0);
+  if (broke != null) lines.push(`<li style="--c:#9be8ff">the glass broke at ${secs(broke)}</li>`);
+  return lines.some(Boolean) ? `<ul class="story">${lines.join('')}</ul>` : '';
+}
+
 function timeLine() {
   const secs = (t) => `${(t * DT).toFixed(2)}s`;
   const t = state.rec.successTick;
@@ -199,7 +237,7 @@ function finishRun(allowEncore = true) {
     const last = state.levelIndex >= LEVELS.length - 1;
     const check = (ok, text) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '·'} ${text}</li>`;
     showCard(
-      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${lv.star ? check(gotStar, 'a marble grabs the ★ (ghosts count)') : ''}</ul>${timeLine()}`,
+      `<div class="stars">${starString(stars)}</div><b>Solved!</b> ${takes} take${takes > 1 ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}<ul class="checks">${check(true, 'reach the goal')}${check(atPar, `par: ${lv.par} part${lv.par === 1 ? '' : 's'} or fewer`)}${lv.star ? check(gotStar, 'a marble grabs the ★ (ghosts count)') : ''}</ul>${machineStory()}${timeLine()}`,
       [
       ['↺ Replay', replay],
       decisiveMoment(state.rec) ? ['🎬 Encore', () => { hideCard(); startEncore(); }] : null,

@@ -977,6 +977,21 @@ await test('picker cards show each board\'s difficulty', async (open) => {
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('the solved card tells what each ghost did', async (open) => {
+  const { page, errors } = await open(board('step-aside'));
+  await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => { g.place(take); g.run(); g.finish(); if (k < sol.length - 1) g.keep(); });
+  });
+  const story = await page.textContent('#card .story');
+  expect(/ghost 1 held plate A for \d\.\d s, then was muted at \d\.\d s/.test(story), story);
+  await page.evaluate(() => game.loadLevel(0));
+  await page.evaluate(() => { game.place(game.state.level.solution[0]); game.run(); game.finish(); });
+  expect(await page.locator('#card .story').count() === 0, 'a one-take board told a ghost story');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

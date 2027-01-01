@@ -68,7 +68,7 @@ Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo placing, moving, turning and r
 
 ## Stars
 
-Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. The solved card also shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.
+Each solved board earns up to three stars: one for reaching the goal, one for using `par` parts or fewer, and one if any marble (a ghost counts) passes through the board's ★ token during the solving run. The picker shows the best per board. On boards with ghosts the solved card also tells what each ghost did in the winning run (held a plate and for how long, slammed a seesaw, knocked you, touched the glass, was muted), in time order. The solved card shows how long the marble took to reach the goal in the final take, your best time, and the maker's time: how long the board's golden solution takes.
 
 ## Accessibility
 
