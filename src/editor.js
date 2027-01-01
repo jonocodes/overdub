@@ -2,6 +2,7 @@
 // in the sidebar, Test (plays the draft in the normal UI) and verified #custom/ links.
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
 import { estimateBoard } from './estimate.js';
+import { theme } from './themes/index.js';
 import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
 
 const KEY = 'overdub.boards';
@@ -681,7 +682,7 @@ export function createEditor(api) {
   function draw(c) {
     const lv = preview();
     api.drawLevel(c, lv);
-    api.drawMarble(c, lv.spout.x, lv.spout.y, '#ffffff', 'live');
+    api.drawMarble(c, lv.spout.x, lv.spout.y, theme.colors.live, 'live');
     if (pendingPortal) {
       c.save();
       c.strokeStyle = '#b48cff';

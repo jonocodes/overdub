@@ -2,6 +2,8 @@
 // Render only: nothing here reads or writes sim state.
 import { W, H, WALL_H } from './sim.js';
 import { calm } from './fx.js';
+import { theme } from './themes/index.js';
+import { rgba } from './themes/space.js';
 
 const layers = new Map();
 const lastKey = {};
@@ -43,34 +45,35 @@ function lightCentre(lv) {
 }
 
 function paintBackdrop(g, lv) {
+  const C = theme.colors;
   const bg = g.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H / 2, W * 0.75);
-  bg.addColorStop(0, '#13204a');
-  bg.addColorStop(1, '#070b1c');
+  bg.addColorStop(0, C.backdrop[0]);
+  bg.addColorStop(1, C.backdrop[1]);
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   const [lx, ly] = lightCentre(lv);
   const glow = g.createRadialGradient(lx, ly, 0, lx, ly, 440);
-  glow.addColorStop(0, 'rgba(60,100,220,0.2)');
-  glow.addColorStop(0.5, 'rgba(50,80,200,0.08)');
-  glow.addColorStop(1, 'rgba(40,60,180,0)');
+  glow.addColorStop(0, C.backdropGlow[0]);
+  glow.addColorStop(0.5, C.backdropGlow[1]);
+  glow.addColorStop(1, C.backdropGlow[2]);
   g.fillStyle = glow;
   g.fillRect(0, 0, W, H);
   g.lineWidth = 1;
   for (let x = 0; x <= W; x += 20) {
-    g.strokeStyle = x % 100 ? '#5a7fd414' : '#6a8fe42c';
+    g.strokeStyle = x % 100 ? C.gridMinor : C.gridMajor;
     g.beginPath();
     g.moveTo(x + 0.5, 0);
     g.lineTo(x + 0.5, H);
     g.stroke();
   }
   for (let y = 0; y <= H; y += 20) {
-    g.strokeStyle = y % 100 ? '#5a7fd414' : '#6a8fe42c';
+    g.strokeStyle = y % 100 ? C.gridMinor : C.gridMajor;
     g.beginPath();
     g.moveTo(0, y + 0.5);
     g.lineTo(W, y + 0.5);
     g.stroke();
   }
-  g.strokeStyle = '#8fb0ff40';
+  g.strokeStyle = C.gridCross;
   g.beginPath();
   for (let x = 100; x < W; x += 100) {
     for (let y = 100; y < H; y += 100) {
@@ -82,8 +85,8 @@ function paintBackdrop(g, lv) {
   }
   g.stroke();
   const v = g.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.66);
-  v.addColorStop(0, 'rgba(2,3,10,0)');
-  v.addColorStop(1, 'rgba(2,3,10,0.6)');
+  v.addColorStop(0, rgba(C.vignette, 0));
+  v.addColorStop(1, rgba(C.vignette, 0.6));
   g.fillStyle = v;
   g.fillRect(0, 0, W, H);
 }
@@ -91,7 +94,7 @@ function paintBackdrop(g, lv) {
 /** The blueprint, its light and vignette, and the walls' shadows and dark rims, which sit under every board piece. */
 export function drawBackdrop(c, lv, thumb) {
   const wd = wallWidth(thumb);
-  layer(c, 'backdrop', `${JSON.stringify([lv.spout, lv.goal, lv.walls, wd])}`, (g, s) => {
+  layer(c, 'backdrop', `${theme.id}|${JSON.stringify([lv.spout, lv.goal, lv.walls, wd])}`, (g, s) => {
     paintBackdrop(g, lv);
     paintShade(g, lv.walls, wd, s);
   });
@@ -123,21 +126,23 @@ function strokeAll(g, walls, width, style) {
 }
 
 function paintShade(g, walls, wd, s) {
+  const C = theme.colors;
   g.save();
   g.lineCap = 'round';
-  g.shadowColor = 'rgba(0,0,8,0.45)';
+  g.shadowColor = rgba(C.wallShadow, 0.45);
   g.shadowBlur = 18 * s;
-  strokeAll(g, walls, wd, '#262c55');
-  g.shadowColor = 'rgba(0,0,8,0.6)';
+  strokeAll(g, walls, wd, C.wallRim);
+  g.shadowColor = rgba(C.wallShadow, 0.6);
   g.shadowBlur = 5 * s;
   g.shadowOffsetX = 3 * s;
   g.shadowOffsetY = 5 * s;
-  strokeAll(g, walls, wd + 2, '#262c55');
+  strokeAll(g, walls, wd + 2, C.wallRim);
   g.restore();
 }
 
 /** Wall bodies as lit tubes: a gradient across each wall and a highlight on the side facing the light. */
 export function drawWalls(c, walls, thumb) {
+  const C = theme.colors;
   const wd = wallWidth(thumb);
   c.save();
   c.lineCap = 'round';
@@ -148,16 +153,16 @@ export function drawWalls(c, walls, thumb) {
     const my = (ay + by) / 2;
     const h = wd / 2;
     const body = c.createLinearGradient(mx + nx * h, my + ny * h, mx - nx * h, my - ny * h);
-    body.addColorStop(0, '#d3daf8');
-    body.addColorStop(0.4, '#9ca6d8');
-    body.addColorStop(1, '#565f90');
+    body.addColorStop(0, C.wall[0]);
+    body.addColorStop(0.4, C.wall[1]);
+    body.addColorStop(1, C.wall[2]);
     c.strokeStyle = body;
     c.beginPath();
     c.moveTo(ax, ay);
     c.lineTo(bx, by);
     c.stroke();
   }
-  c.strokeStyle = 'rgba(255,255,255,0.75)';
+  c.strokeStyle = C.wallShine;
   c.lineWidth = Math.max(1, wd * 0.14);
   c.beginPath();
   for (const [ax, ay, bx, by] of walls) {
@@ -198,9 +203,8 @@ const MOTES = (() => {
   return Array.from({ length: 70 }, () => ({ x: rnd() * W, y: rnd() * H, v: 4 + rnd() * 8, f: 0.2 + rnd() * 0.5, p: rnd() * 6.3, size: 0.7 + rnd() * 1.1 }));
 })();
 
-const GOAL_GREEN = '#7dff9a';
-
 function beacon(c, g, near, now) {
+  const GOAL_GREEN = theme.colors.goal;
   const k = 0.25 + 0.75 * near;
   c.globalAlpha = 0.12 + 0.2 * near;
   c.drawImage(sprite(GOAL_GREEN), g.x - 50, g.y - 50, g.w + 100, g.h + 100);
@@ -209,7 +213,7 @@ function beacon(c, g, near, now) {
   c.globalAlpha = 0.08 + 0.2 * near;
   c.drawImage(sprite(GOAL_GREEN), g.x - 10, g.y - hgt, g.w + 20, hgt * 2);
   const t = calm.matches ? 0 : now / 1000;
-  c.fillStyle = '#c8ffd4';
+  c.fillStyle = theme.colors.goalSparks;
   for (let i = 0; i < 9; i++) {
     const rise = ((t * (0.18 + (i % 3) * 0.05) + i * 0.37) % 1);
     const x = g.x + 6 + ((i * 0.618) % 1) * (g.w - 12) + Math.sin(t * 1.3 + i) * 2;
@@ -230,12 +234,12 @@ export function drawAtmosphere(c, lv, lights, near, now = performance.now()) {
   beacon(c, lv.goal, near, now);
   const t = calm.matches ? 0 : now / 1000;
   const g = lv.goal;
-  const all = lights.concat([{ x: g.x + g.w / 2, y: g.y + g.h / 2, r: 90 + 60 * near, a: 0.1 + 0.3 * near, color: GOAL_GREEN }]);
+  const all = lights.concat([{ x: g.x + g.w / 2, y: g.y + g.h / 2, r: 90 + 60 * near, a: 0.1 + 0.3 * near, color: theme.colors.goal }]);
   for (const m of MOTES) {
     const x = (m.x + Math.sin(t * m.f + m.p) * 10 + W) % W;
     const y = (((m.y - t * m.v) % H) + H) % H;
     let best = 0;
-    let color = '#dfe6ff';
+    let color = theme.colors.mote;
     for (const l of all) {
       const d2 = ((x - l.x) ** 2 + (y - l.y) ** 2) / (l.r * l.r);
       const b = d2 < 1 ? l.a * (1 - d2) : 0;

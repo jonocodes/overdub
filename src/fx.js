@@ -1,3 +1,5 @@
+import { theme } from './themes/index.js';
+
 const particles = [];
 let spawned = 0;
 const add = (p) => {
@@ -6,7 +8,7 @@ const add = (p) => {
 };
 let shake = 0;
 let flash = 0;
-let flashColor = '#ffffff';
+let flashColor = null;
 export const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 export function sparks(x, y, color, n = 8, speed = 160) {
@@ -40,7 +42,7 @@ export function ring(x, y, color, radius = 40) {
   add({ x, y, vx: 0, vy: 0, life: 0.45, age: 0, color, size: radius, g: 0, kind: 'ring' });
 }
 
-export function kick(amount, color = '#ffffff', flashAmount = 0) {
+export function kick(amount, color = theme.colors.flash, flashAmount = 0) {
   if (calm.matches) return;
   shake = Math.max(shake, amount);
   if (flashAmount > flash) {

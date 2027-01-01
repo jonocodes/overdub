@@ -17,6 +17,7 @@
       <span id="board-num"></span>
       <button id="next-btn" title="Next board">▶</button>
       <button id="mute" title="Sound on/off (M)">🔊</button>
+      <button id="theme-btn" class="theme-btn" title="Theme" aria-label="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">🎨</button>
     </nav>
   </header>
   <main>
@@ -107,6 +108,7 @@
         <h2>Boards</h2>
         <span id="select-progress"></span>
         <button id="make-board" title="Build your own board and share it as a link">✎ Make a board</button>
+        <button id="theme-btn-picker" class="theme-btn" title="Theme" aria-label="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">🎨</button>
         <button id="select-close" title="Esc">✕</button>
       </div>
       <div id="select-stats" hidden></div>
@@ -117,6 +119,7 @@
       </div>
     </div>
   </div>
+  <div id="theme-menu" role="menu" aria-label="Theme" hidden></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

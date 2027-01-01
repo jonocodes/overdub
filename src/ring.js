@@ -2,6 +2,7 @@
 // tinted in the striking take's colour. Cosmetic only, so it never touches the sim.
 import { calm } from './fx.js';
 import { R, PLANK_H } from './sim.js';
+import { theme } from './themes/index.js';
 
 const LIFE = 1.2;
 const POINTS = 20;
@@ -170,7 +171,7 @@ export function tintOver(c, seg, width, key, bend) {
     c.globalCompositeOperation = 'lighter';
     if (k > 0.8) {
       c.globalAlpha = (k - 0.8) * 2.5;
-      strokeBent(c, seg, path, { width: 1.2, color: '#ffffff' });
+      strokeBent(c, seg, path, { width: 1.2, color: theme.colors.flash });
     }
     if (calm.matches) return;
     const age = now - s.born;
