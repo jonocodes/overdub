@@ -40,6 +40,9 @@ const state = {
 
 function loadLevel(i, attract = false) {
   state.encore = null;
+  canvas.classList.remove('enter');
+  void canvas.offsetWidth;
+  canvas.classList.add('enter');
   if (!attract) closeSelect();
   clearFx();
   state.demo = null;
@@ -1016,7 +1019,18 @@ function drawComet(c, rec, t) {
   c.restore();
 }
 
-function drawMarble(c, x, y, color, kind) {
+function spinAt(rec, t) {
+  if (!rec.spin) {
+    rec.spin = new Float32Array(rec.ticks);
+    for (let i = 1; i < rec.ticks; i++) {
+      const dx = rec.frames[i * 2] - rec.frames[i * 2 - 2];
+      rec.spin[i] = rec.spin[i - 1] + (Math.abs(dx) > JUMP ? 0 : dx / R);
+    }
+  }
+  return rec.spin[Math.min(t, rec.ticks - 1)];
+}
+
+function drawMarble(c, x, y, color, kind, spin = 0) {
   if (kind !== 'unarmed') {
     c.fillStyle = 'rgba(0,0,0,0.3)';
     c.beginPath();
@@ -1034,6 +1048,19 @@ function drawMarble(c, x, y, color, kind) {
     c.fillStyle = g;
     c.fill();
     c.shadowBlur = 0;
+    c.save();
+    c.translate(x, y);
+    c.rotate(spin);
+    c.strokeStyle = '#7f8fe0aa';
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.arc(0, 0, R * 0.55, -0.4, 1.4);
+    c.stroke();
+    c.strokeStyle = '#ff9fe088';
+    c.beginPath();
+    c.arc(0, 0, R * 0.55, 2.7, 4.5);
+    c.stroke();
+    c.restore();
   } else if (kind === 'armed') {
     c.fillStyle = color + '66';
     c.fill();
@@ -1044,6 +1071,12 @@ function drawMarble(c, x, y, color, kind) {
     c.beginPath();
     c.arc(x - 3.5, y - 3.5, 2.5, 0, Math.PI * 2);
     c.fill();
+    c.strokeStyle = color;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(x + Math.cos(spin) * R * 0.2, y + Math.sin(spin) * R * 0.2);
+    c.lineTo(x + Math.cos(spin) * R * 0.75, y + Math.sin(spin) * R * 0.75);
+    c.stroke();
   } else {
     c.strokeStyle = color + 'aa';
     c.lineWidth = 1.5;
@@ -1169,13 +1202,13 @@ function drawScene() {
     const [x, y] = recPos(take.rec, t);
     const armed = rec.armedAt[i] >= 0 && t >= rec.armedAt[i];
     if (armed) drawAfterimages(ctx, take.rec, t, TAKE_COLORS[i]);
-    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed');
+    drawMarble(ctx, x, y, TAKE_COLORS[i], armed ? 'armed' : 'unarmed', spinAt(take.rec, t));
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
   });
   drawTrail(ctx, rec, t, LIVE, 0.35);
   drawComet(ctx, rec, t);
   const [x, y] = recPos(rec, t);
-  drawMarble(ctx, x, y, LIVE, 'live');
+  drawMarble(ctx, x, y, LIVE, 'live', spinAt(rec, t));
 }
 
 function placeHandles() {

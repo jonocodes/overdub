@@ -180,5 +180,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Encore slow-mo replay of the decisive ghost moment.
   - First-run coach on First Take and the Keep button.
   - Title screen with attract mode behind the board picker.
+  - Marbles show a swirl that turns as they roll; boards fade in on load.
   - Bumper part + Pinball board.
   - Third Time Lucky (glass needs 3 over 3 takes); ghost labels stack instead of overlapping each other or plate letters.
