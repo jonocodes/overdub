@@ -12,6 +12,8 @@ just test    # node --test
 just check   # tests, then play every board's golden solution in Chromium (needs `just serve`)
 ```
 
+The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips it and opens board N. Solved boards and your best parts count are kept in `localStorage`.
+
 Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
 ## The ghost rules
@@ -33,9 +35,11 @@ Each board has a **Watch a solution** button that plays back its golden solution
 |---|---|
 | `src/sim.js` | A deterministic fixed-step physics sim (marble vs. segments and seesaws, ghost replay). It has no DOM, so the browser and the tests both import it. |
 | `src/levels.js` | Board data: walls, seesaws, plates, gates, goal, tray, take limit, and a golden `solution` with demo `notes` per board. |
-| `src/main.js` | Canvas rendering, input, the take workflow and sound. |
+| `src/main.js` | Canvas rendering, input, the take workflow, board picker and sound. |
+| `src/fx.js` | Particles, screen shake and flash. Cosmetic only, so it never touches the sim. |
 | `test/` | Golden solutions, determinism and the ghost-rule invariants. |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
+| `tools/moment.mjs` | Screenshots a board just after its first event of a kind (goal, echo-hit, ghost-seesaw, bounce), for checking effects. |
 | `tools/shots.mjs` | Plays every board's golden solution in Chromium, takes screenshots and reports page errors. It uses the Nix-store Chromium. |
 
 ## Designing a board

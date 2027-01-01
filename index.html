@@ -10,7 +10,12 @@
 <body>
   <header>
     <h1>OVERDUB <small>prototype</small></h1>
-    <nav id="levels"></nav>
+    <nav id="levels">
+      <button id="boards-btn" title="All boards (B)">▦ Boards</button>
+      <button id="prev-btn" title="Previous board">◀</button>
+      <span id="board-num"></span>
+      <button id="next-btn" title="Next board">▶</button>
+    </nav>
   </header>
   <main>
     <section id="stage">
@@ -67,11 +72,21 @@
           <li>Shortcuts: scroll / Q / E rotate, Delete removes</li>
           <li>Space runs, Enter keeps the take, R redoes it</li>
           <li>Hold F while running to fast-forward</li>
-          <li>M mutes</li>
+          <li>B opens the board picker, M mutes</li>
         </ul>
       </details>
     </aside>
   </main>
+  <div id="select" hidden>
+    <div class="select-inner">
+      <div class="select-head">
+        <h2>Boards</h2>
+        <span id="select-progress"></span>
+        <button id="select-close" title="Esc">✕</button>
+      </div>
+      <div id="select-grid"></div>
+    </div>
+  </div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

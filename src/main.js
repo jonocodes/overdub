@@ -25,6 +25,7 @@ const state = {
   mouse: { x: 0, y: 0 },
   fast: false,
   solved: new Set(JSON.parse(localStorage.getItem('overdub.solved') || '[]')),
+  best: JSON.parse(localStorage.getItem('overdub.best') || '{}'),
   nextId: 1,
   lastRec: null,
   trayDrag: false,
@@ -34,6 +35,7 @@ const state = {
 // ---------- level + take flow ----------
 
 function loadLevel(i) {
+  closeSelect();
   clearFx();
   state.demo = null;
   state.selected = null;
@@ -88,10 +90,16 @@ function finishRun() {
   if (state.rec.success) {
     state.solved.add(state.level.id);
     localStorage.setItem('overdub.solved', JSON.stringify([...state.solved]));
+    const prev = state.best[state.level.id];
+    const takes = takeIndex() + 1;
+    if (!prev || n < prev.parts || (n === prev.parts && takes < prev.takes)) {
+      state.best[state.level.id] = { parts: n, takes };
+      localStorage.setItem('overdub.best', JSON.stringify(state.best));
+    }
     const last = state.levelIndex >= LEVELS.length - 1;
     showCard(`<b>Solved!</b><br>${takeIndex() + 1} take${takeIndex() ? 's' : ''}, ${n} part${n === 1 ? '' : 's'}`, [
       ['↺ Replay', () => { state.tick = 0; state.mode = 'run'; hideCard(); }],
-      last ? null : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
+      last ? ['▦ All boards', openSelect, true] : ['Next board ▶', () => loadLevel(state.levelIndex + 1), true],
     ]);
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
@@ -274,6 +282,11 @@ canvas.addEventListener(
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
+  if (!$('select').hidden) {
+    if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
+    return;
+  }
+  if ((e.key === 'b' || e.key === 'B') && !state.demo) return openSelect();
   if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
   if (e.key === 'Escape' && state.demo) return stopDemo();
   const target = state.held?.part || state.selected || state.hover;
@@ -403,15 +416,9 @@ function statusText() {
 
 function renderChrome() {
   const lv = state.level;
-  $('levels').innerHTML = '';
-  LEVELS.forEach((l, i) => {
-    const b = document.createElement('button');
-    b.textContent = `${i + 1}. ${l.name}`;
-    if (i === state.levelIndex) b.classList.add('active');
-    if (state.solved.has(l.id)) b.classList.add('solved');
-    b.onclick = () => loadLevel(i);
-    $('levels').append(b);
-  });
+  $('board-num').textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
+  $('prev-btn').disabled = state.levelIndex === 0;
+  $('next-btn').disabled = state.levelIndex === LEVELS.length - 1;
   $('title').textContent = lv.name;
   $('status').textContent = statusText();
   $('hint').textContent = lv.hint;
@@ -534,7 +541,7 @@ function drawSeesaw(c, p, a, color, { glow = false } = {}) {
   c.fill();
 }
 
-function drawBase(c, t) {
+function drawBase(c, t, thumb = false) {
   const lv = state.level;
   c.fillStyle = '#1b2040';
   for (let x = 20; x < W; x += 40) for (let y = 20; y < H; y += 40) c.fillRect(x - 1, y - 1, 2, 2);
@@ -545,7 +552,7 @@ function drawBase(c, t) {
   const g = lv.goal;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
   const reached = t != null && state.rec.success && t >= state.rec.successTick;
-  c.fillStyle = reached ? `rgba(125,255,154,${0.35 + 0.15 * pulse})` : `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
+  c.fillStyle = thumb ? 'rgba(125,255,154,0.55)' : reached ? `rgba(125,255,154,${0.35 + 0.15 * pulse})` : `rgba(125,255,154,${0.1 + 0.08 * pulse})`;
   c.fillRect(g.x, g.y, g.w, g.h);
   c.fillStyle = '#7dff9a';
   c.font = '600 11px system-ui';
@@ -573,13 +580,13 @@ function drawBase(c, t) {
     c.font = '600 10px system-ui';
     c.fillText(`gate: ${gt.opensWhen.join('+')}`, ax - 24, ay - 6);
   });
-  for (const w of lv.walls) line(c, w[0], w[1], w[2], w[3], WALL_H * 2, '#c9cfee');
+  for (const w of lv.walls) line(c, w[0], w[1], w[2], w[3], WALL_H * (thumb ? 5 : 2), '#c9cfee');
   (lv.seesaws || []).forEach((p, i) => drawSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t), '#c9cfee'));
 
   const s = lv.spout;
-  c.fillStyle = '#c9cfee44';
+  c.fillStyle = thumb ? '#ffffff' : '#c9cfee44';
   c.beginPath();
-  c.arc(s.x, s.y, R + 2, 0, Math.PI * 2);
+  c.arc(s.x, s.y, thumb ? R * 1.6 : R + 2, 0, Math.PI * 2);
   c.fill();
 }
 
@@ -883,12 +890,64 @@ function playEvents(t) {
   });
 }
 
+// ---------- board select ----------
+
+const thumbs = new Map();
+function thumbnail(i) {
+  if (thumbs.has(i)) return thumbs.get(i);
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a0d1c';
+  g.fillRect(0, 0, W, H);
+  const saved = state.level;
+  state.level = LEVELS[i];
+  drawBase(g, null, true);
+  state.level = saved;
+  const url = c.toDataURL();
+  thumbs.set(i, url);
+  return url;
+}
+
+function openSelect() {
+  if (state.demo) stopDemo();
+  const grid = $('select-grid');
+  grid.innerHTML = '';
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.className = 'board-card' + (state.solved.has(l.id) ? ' solved' : '') + (i === state.levelIndex ? ' current' : '');
+    const best = state.best[l.id];
+    const takes = `${l.takes} take${l.takes > 1 ? 's' : ''}`;
+    b.innerHTML = `<img src="${thumbnail(i)}" alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span><span class="meta">${takes}</span></div><div class="meta">${best ? `best: ${best.parts} part${best.parts === 1 ? '' : 's'}, ${best.takes} take${best.takes === 1 ? '' : 's'}` : state.solved.has(l.id) ? 'solved' : '&nbsp;'}</div>`;
+    b.onclick = () => {
+      closeSelect();
+      loadLevel(i);
+    };
+    grid.append(b);
+  });
+  $('select-progress').textContent = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved`;
+  $('select').hidden = false;
+}
+
+function closeSelect() {
+  $('select').hidden = true;
+}
+
+$('boards-btn').onclick = openSelect;
+$('select-close').onclick = closeSelect;
+$('select').onclick = (e) => e.target === $('select') && closeSelect();
+$('prev-btn').onclick = () => state.levelIndex > 0 && loadLevel(state.levelIndex - 1);
+$('next-btn').onclick = () => state.levelIndex < LEVELS.length - 1 && loadLevel(state.levelIndex + 1);
+
 // ---------- boot ----------
 
 window.game = {
   state,
   LEVELS,
   loadLevel,
+  openSelect,
+  closeSelect,
   place(parts) {
     for (const p of parts) state.current.push({ id: state.nextId++, ...p });
     renderChrome();
@@ -903,4 +962,5 @@ window.game = {
 
 const params = new URLSearchParams(location.search);
 loadLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level') || 1) - 1)));
+if (!params.has('level')) openSelect();
 requestAnimationFrame(frame);
