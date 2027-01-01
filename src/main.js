@@ -1791,6 +1791,44 @@ function replay() {
   renderChrome();
 }
 
+const LANE_KINDS = new Set(['hit', 'bounce', 'bump', 'echo-hit', 'ghost-seesaw', 'tally-touch', 'portal']);
+
+/** One lane per take under the scrubber, a dot per collision: the takes' layers, like a loop pedal's. */
+function drawLanes() {
+  const lanes = $('tl-lanes');
+  const w = lanes.clientWidth;
+  const h = lanes.clientHeight;
+  lanes.width = w * DPR;
+  lanes.height = h * DPR;
+  const c = lanes.getContext('2d');
+  c.scale(DPR, DPR);
+  const rec = state.rec;
+  const recs = state.committed.map((t) => t.rec).concat([rec]);
+  const rowH = h / recs.length;
+  const span = Math.max(1, rec.ticks - 1);
+  recs.forEach((r, k) => {
+    const y = (k + 0.5) * rowH;
+    const color = TAKE_COLORS[k % TAKE_COLORS.length];
+    c.fillStyle = `${color}22`;
+    c.fillRect(0, y - 0.5, w, 1);
+    const from = k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
+    let lastX = -Infinity;
+    for (const ev of r.events) {
+      if (!LANE_KINDS.has(ev.kind) || ev.t > span) continue;
+      const x = (ev.t / span) * w;
+      if (x - lastX < 4) continue;
+      lastX = x;
+      const loud = Math.min(1, (ev.v || 600) / 900);
+      c.globalAlpha = ev.t < from ? 0.25 : 0.5 + 0.5 * loud;
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x, y, 1 + Math.min(rowH / 2 - 0.5, 1.5 + 2 * loud), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  });
+}
+
 function buildTimeline() {
   const rec = state.rec;
   const marks = $('tl-marks');
@@ -1805,6 +1843,7 @@ function buildTimeline() {
     i.title = title;
     marks.append(i);
   };
+  drawLanes();
   rec.armedAt.forEach((t, i) => t >= 0 && add(t, TAKE_COLORS[i], 'arm', `ghost ${i + 1} turns solid`));
   const seen = new Set();
   for (const ev of rec.events) {

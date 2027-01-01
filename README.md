@@ -18,6 +18,8 @@ The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips 
 
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
+The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. It shows where takes meet in time.
+
 Each board has a **Watch a solution** button that plays back its golden solution with a caption per take. The captions come from the board's `notes`.
 
 ## Making boards
