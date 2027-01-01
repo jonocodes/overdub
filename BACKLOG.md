@@ -136,7 +136,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Hint ladder** (4,3,3,4 = 14): after 3 misses on a take, the miss card offers 💡 Nudge: a soft glow over the area where the golden solution puts this take's part (not the exact spot). A second ask shows the part's outline. Keeps boards from being too hard without spoiling them.
 - [x] **New-piece tips** (3,3,4,4 = 14): the first board with scaffolding, fans, belts, portals, glass or plates shows a one-time tip card about that piece, pointing at it on the board.
 - [x] **Ambient bed** (3,3,4,3 = 13): a quiet drone pad per board that swells in the take's key when ghosts arm, so the loop-pedal sound has a floor.
-- [ ] **Chapters in the picker** (2,2,3,4 = 11): group boards under headers (Basics, Ghosts, Plates & gates, Air & belts, Finale).
+- [ ] ~~**Chapters in the picker**~~ (dropped: five header rows push 21 boards off one screen at 720px, and chapter breaks don't line up with 7-column rows) (2,2,3,4 = 11): group boards under headers (Basics, Ghosts, Plates & gates, Air & belts, Finale).
 
 ## Idea pool (unscored)
 
@@ -150,7 +150,8 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - Mute pad: background agent on `iter/mute-pad` (sim, render, sound, one board). Rebase, check, merge when it reports.
 - Playground seesaw star: background agent on `iter/playground-seesaw`.
-- Queue 8 next, top first.
+- Combo boards: workflow wf_fbdc0d7b-d05 designing Jet Stream (portal+fan), Brittle (glass+scaffold), Relay Race (3 takes, two pieces). Extract to /tmp/bs/<id>.level.js/.steps.js, integrate with /tmp/bs/integrate.py (move old /tmp/bs/*.level.js aside first: it overwrites by id!).
+- Queue 9: generate.
 
 ## Next (in priority order)
 
