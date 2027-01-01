@@ -119,13 +119,18 @@ function toBuild() {
   state.mode = 'build';
   state.rec = null;
   state.tick = 0;
+  state.peek = null;
+  state.peekPlaying = false;
   hideCard();
+  if (planning()) buildPlanTimeline();
   renderChrome();
 }
 
 function runCurrent({ scripted = !!state.demo } = {}) {
   if (state.mode === 'run') return;
   if (!scripted) dismissTip();
+  state.peek = null;
+  state.peekPlaying = false;
   dropHeld();
   state.rec = runTake(state.level, allParts(), state.committed.map((t) => t.rec));
   state.rec.scripted = scripted;
@@ -1524,12 +1529,19 @@ function drawScene() {
   });
 
   if (state.mode === 'build') {
+    const peek = state.peek;
     state.committed.forEach((take, i) => {
       drawTrail(ctx, take.rec, take.rec.ticks, TAKE_COLORS[i], 0.6, true);
-      const [x, y] = recPos(take.rec, take.rec.ticks);
-      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', 0, i + 1);
+      const [x, y] = recPos(take.rec, peek ?? take.rec.ticks);
+      if (peek != null) drawAfterimages(ctx, take.rec, peek, TAKE_COLORS[i]);
+      drawMarble(ctx, x, y, TAKE_COLORS[i], 'armed', peek == null ? 0 : spinAt(take.rec, peek), i + 1);
       label(ctx, x, y, `ghost ${i + 1}`, TAKE_COLORS[i]);
     });
+    if (peek != null && state.lastRec) {
+      const [x, y] = recPos(state.lastRec, peek);
+      drawMarble(ctx, x, y, LIVE, 'unarmed');
+      label(ctx, x, y, 'last run', '#aab3e0');
+    }
   }
 
   for (const p of state.current) {
@@ -1678,6 +1690,9 @@ function frame() {
       state.tick++;
     }
     if (state.tick >= state.rec.ticks) finishRun();
+  } else if (state.peekPlaying) {
+    state.peek = Math.min(planSpan() - 1, state.peek + TICKS_PER_FRAME);
+    if (state.peek >= planSpan() - 1) state.peekPlaying = false;
   }
   draw();
   placeHandles();
@@ -2098,16 +2113,17 @@ function drawLanes() {
   lanes.height = h * DPR;
   const c = lanes.getContext('2d');
   c.scale(DPR, DPR);
+  const plan = !state.rec;
   const rec = state.rec;
-  const recs = state.committed.map((t) => t.rec).concat([rec]);
+  const recs = state.committed.map((t) => t.rec).concat(plan ? (state.lastRec ? [state.lastRec] : []) : [rec]);
   const rowH = h / recs.length;
-  const span = Math.max(1, rec.ticks - 1);
+  const span = Math.max(1, (plan ? planSpan() : rec.ticks) - 1);
   recs.forEach((r, k) => {
     const y = (k + 0.5) * rowH;
     const color = TAKE_COLORS[k % TAKE_COLORS.length];
     c.fillStyle = `${color}22`;
     c.fillRect(0, y - 0.5, w, 1);
-    const from = k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
+    const from = !plan && k < recs.length - 1 && rec.armedAt[k] >= 0 ? rec.armedAt[k] : 0;
     let lastX = -Infinity;
     for (const ev of r.events) {
       if (!LANE_KINDS.has(ev.kind) || ev.t > span) continue;
@@ -2153,10 +2169,30 @@ function buildTimeline() {
   }
 }
 
+const planning = () => state.mode === 'build' && !state.demo && state.committed.length > 0;
+const planSpan = () => Math.max(state.lastRec?.ticks || 0, ...state.committed.map((t) => t.rec.ticks));
+
+/** In build mode the timeline previews the kept ghosts: where each one is at any moment. */
+function buildPlanTimeline() {
+  $('tl-marks').innerHTML = '';
+  $('scrub').max = planSpan() - 1;
+  drawLanes();
+}
+
 function syncTimeline() {
-  const show = state.mode !== 'build' && !!state.rec;
+  const plan = planning();
+  const show = plan || (state.mode !== 'build' && !!state.rec);
   $('timeline').hidden = !show;
   if (!show) return;
+  $('timeline').classList.toggle('plan', plan);
+  $('scrub').title = plan ? 'Drag to see where your ghosts will be at each moment' : '';
+  $('tl-play').title = plan ? 'Preview the ghosts' : 'Play or pause (P)';
+  if (plan) {
+    if (document.activeElement !== $('scrub') || state.peekPlaying) $('scrub').value = state.peek ?? 0;
+    $('tl-time').textContent = `${((state.peek ?? 0) / 120).toFixed(1)}s`;
+    $('tl-play').textContent = state.peekPlaying ? '⏸' : '▶';
+    return;
+  }
   if (document.activeElement !== $('scrub') || state.mode === 'run') $('scrub').value = Math.min(state.tick, state.rec.ticks - 1);
   $('tl-time').textContent = `${(Math.min(state.tick, state.rec.ticks) / 120).toFixed(1)}s`;
   $('tl-play').textContent = state.mode === 'run' && !state.paused ? '⏸' : '▶';
@@ -2170,6 +2206,11 @@ function fastForward() {
 
 function togglePlay() {
   if (state.encore) return endEncore();
+  if (planning()) {
+    if (!state.peekPlaying && (state.peek == null || state.peek >= planSpan() - 1)) state.peek = 0;
+    state.peekPlaying = !state.peekPlaying;
+    return renderChrome();
+  }
   if (state.mode === 'build' || state.demo) return;
   if (state.mode === 'result') {
     if (state.tick >= state.rec.ticks - 1) state.tick = 0;
@@ -2182,6 +2223,11 @@ function togglePlay() {
 
 function scrubTo(t) {
   if (state.encore) endEncore();
+  if (planning()) {
+    state.peek = Math.max(0, Math.min(planSpan() - 1, t));
+    state.peekPlaying = false;
+    return renderChrome();
+  }
   if (state.mode === 'build' || state.demo) return;
   state.tick = Math.max(0, Math.min(state.rec.ticks - 1, t));
   if (state.mode === 'run' && !state.paused) {

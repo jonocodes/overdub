@@ -864,6 +864,23 @@ await test('piece tips: the first board with a piece points at it once; Got it o
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('ghost scrub: in build mode the timeline previews where kept ghosts are', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('timeline')).visibility === 'hidden'), 'timeline shown with no ghosts');
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); });
+  expect(await page.evaluate(() => game.state.mode === 'build' && getComputedStyle(document.getElementById('timeline')).visibility === 'visible'), 'no timeline in build mode with a ghost');
+  await page.locator('#scrub').fill('240');
+  expect(await page.evaluate(() => game.state.peek) === 240, await page.evaluate(() => game.state.peek));
+  expect((await page.textContent('#tl-time')) === '2.0s', await page.textContent('#tl-time'));
+  await page.click('#tl-play');
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => ({ peek: game.state.peek, playing: game.state.peekPlaying }));
+  expect(st.playing && st.peek > 240, `play carries on from the scrubbed moment: ${JSON.stringify(st)}`);
+  await page.evaluate(() => game.run());
+  expect(await page.evaluate(() => game.state.peek === null && !game.state.peekPlaying), 'the preview leaked into the run');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('reduced motion: no shake or flash and a light confetti on a solve', async (open) => {
   const peak = async (reduce) => {
     const { page, errors } = await open(board('catapult'));

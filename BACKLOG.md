@@ -138,6 +138,12 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Ambient bed** (3,3,4,3 = 13): a quiet drone pad per board that swells in the take's key when ghosts arm, so the loop-pedal sound has a floor.
 - [ ] ~~**Chapters in the picker**~~ (dropped: five header rows push 21 boards off one screen at 720px, and chapter breaks don't line up with 7-column rows) (2,2,3,4 = 11): group boards under headers (Basics, Ghosts, Plates & gates, Air & belts, Finale).
 
+### Queue 9 (scored 2027-01-01 06:30: fun, fits ghosts, looks cool, cheapness)
+
+- [x] **Ghost scrub in build mode** (4,5,4,3 = 16): the timeline stays up while you build a later take and previews the kept ghosts (and your last run) at any moment; ▶ plays the preview.
+- [ ] **Build-mode undo** (3,2,1,4 = 10): Ctrl+Z / Ctrl+Shift+Z for placing, moving, rotating and removing parts in the current take.
+- [ ] **Difficulty dots** (2,1,3,4 = 10): ●●○○○ on picker cards from the audit's key-step counts (fewer solutions = harder), so players can pick their level of challenge.
+
 ## Idea pool (unscored)
 
 - Fan or blower zone, magnet, sticky pad, bumper, one-way flap, dominoes, a bucket elevator.
@@ -270,3 +276,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Hint ladder: after 3 unscripted misses on a board (`state.misses`, reset per board), miss and take-recorded cards offer 💡 Nudge (a jittered glow near the golden part, drawn only while building that take), then 💡 Show the part (dashed capsule outline). Targets the first take whose kept parts leave the golden route (type match within 40px) and says to undo back to it; empty golden takes say "run it empty and keep it". `notify(text, ms)` takes a duration.
   - New-piece tips: one-time DOM callout (`#tip`, arrow at the piece) for scaffolding, fans, portals, glass, belts, fixed seesaws, plates (that priority, one per board load); Got it or a run marks it seen (`overdub.tips`). Hidden while a card is up, in demos and attract. uitest: every test's contexts now close (leaked pages were starving the real-time golden tests), and the reduced-motion case counts spawned particles.
   - Ambient bed: `audio.bedStart/bedArm/bedStop`: root + detuned root + fifth an octave down through a 380 Hz lowpass at 0.022; each arming ghost adds a scale tone (attack 0.8 s), opens the filter +320 Hz and lifts the gain; stops on result (2.5 s ring-out after a solve) or build, and on mute. Starts at tick 0 of a run or replay, not in encores or attract. Relay clip: mean −32 dB, peak −11.7 dB (no clipping).
+  - Ghost scrub: planning mode for the timeline in build mode with kept ghosts (`planning()`, `state.peek`, `peekPlaying`): lanes for the ghosts + last run, scrubbing shows each ghost (with afterimages and spin) and a faint "last run" marble at that tick; ▶ plays from the scrubbed point. Reset on run and on returning to build.

@@ -20,7 +20,7 @@ The game opens on a board picker (**▦ Boards**, or press B). `?level=N` skips 
 
 **🎞 Clip** on the solved card records the winning take replayed in full, then its encore, with sound, and downloads it as a `.webm` (canvas `captureStream` + `MediaRecorder`).
 
-The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. It shows where takes meet in time.
+The timeline under the board has one lane per take, in that take's colour: a dot for every collision, portal and glass touch, sized by impact and faint until the ghost arms. It shows where takes meet in time. While you build a later take, the same timeline previews your kept ghosts: drag it (or press ▶) to see where each ghost, and your last run, will be at that moment.
 
 After three misses on a board, the miss card offers **💡 Nudge**: a glow near where the board's golden solution puts a part, for the first take where your ghosts leave the golden route. Asking again gives **💡 Show the part**, a dashed outline of the exact spot.
 
