@@ -116,7 +116,7 @@ function fan(v, plates) {
   return { ...r, push: push[0] || push[1] ? push : [0, -FAN_PUSH[1]], plate: num(v.plate, NONE, plates - 1) ?? ALL };
 }
 
-/** A mute pad; `take` is the ghost it silences, so it can never name the last take. */
+/** A mute pad; `take` is the ghost it silences. Drafts keep pads no later take can reach, in case Takes goes back up; levels and links drop them. */
 function mute(v) {
   const r = rect(v);
   const take = r && num(v.take, 0, LIMITS.takes - 2);
@@ -171,7 +171,7 @@ export function sanitizeDraft(v) {
       .map((b) => b && { wall: seg(b.wall), speed: num(b.speed, BELT_SPEEDS[0] / 2, BELT_SPEEDS.at(-1) * 2) ?? BELT_SPEEDS[1] })
       .filter((b) => b && b.wall),
     seesaws: list(v.seesaws, LIMITS.seesaws).map(seesaw).filter(Boolean),
-    mutes: list(v.mutes, LIMITS.mutes).map(mute).filter((m) => m && m.take < takes - 1),
+    mutes: list(v.mutes, LIMITS.mutes).map(mute).filter(Boolean),
     solution: null,
   };
   if (Array.isArray(v.solution) && v.solution.length) {
@@ -187,6 +187,7 @@ export function sanitizeDraft(v) {
 
 export const trayTotal = (d) => Object.values(d.tray).reduce((a, b) => a + b, 0);
 export const autoPar = (d) => (d.solution ? d.solution.flat().length : trayTotal(d));
+const reachableMutes = (d) => d.mutes.filter((m) => m.take < d.takes - 1);
 
 export function toLevel(d, { hint = '' } = {}) {
   const ids = d.plates.map((_, i) => plateId(i));
@@ -201,7 +202,7 @@ export function toLevel(d, { hint = '' } = {}) {
     scaffold: d.scaffold.map((w) => [...w]),
     belts: d.belts.map((b) => ({ wall: [...b.wall], speed: b.speed })),
     seesaws: d.seesaws.map((s) => ({ ...s })),
-    mutes: d.mutes.map((m) => ({ ...m })),
+    mutes: reachableMutes(d).map((m) => ({ ...m })),
     fans: d.fans.map(({ x, y, w, h, push, plate }) => ({ x, y, w, h, push: [...push], when: needs(plate) })),
     plates: d.plates.map((p, i) => ({ id: ids[i], ...p })),
     gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate), ...(g.delay ? { delay: g.delay } : {}) })),
@@ -305,7 +306,8 @@ function toCompact(d) {
   if (d.fans.length) c.fa = flat(d.fans.map((f) => [f.x, f.y, f.w, f.h, ...f.push, f.plate]));
   if (d.belts.length) c.be = flat(d.belts.map((b) => [...b.wall, b.speed]));
   if (d.seesaws.length) c.ss = flat(d.seesaws.map((s) => [s.x, s.y, s.angle, s.left, s.right]));
-  if (d.mutes.length) c.mu = flat(d.mutes.map((m) => [m.x, m.y, m.w, m.h, m.take]));
+  const mutes = reachableMutes(d);
+  if (mutes.length) c.mu = flat(mutes.map((m) => [m.x, m.y, m.w, m.h, m.take]));
   if (d.solution) c.so = encodeTakes(d.solution);
   return c;
 }

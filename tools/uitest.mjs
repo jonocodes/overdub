@@ -2,6 +2,7 @@
 // Usage: node tools/uitest.mjs [url] [name-prefix]
 import { execSync } from 'node:child_process';
 import { LEVELS } from '../src/levels.js';
+import { starterDraft, encodeBoard } from '../src/custom.js';
 
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
@@ -1043,6 +1044,99 @@ await test('editor: two tabs see each other\'s new and deleted boards and keep t
   await a.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
   const saved = await a.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')).list.map((d) => d.name));
   expect(JSON.stringify(saved) === '["Straight down"]', `a deleted board came back: ${saved}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: across tabs, Undo never wipes the other tab\'s edits, and a deleted board stays deleted', async (open) => {
+  const { page: a, errors, ctx } = await open('#edit', withDraft(DROP));
+  const b = await ctx.newPage();
+  b.on('pageerror', (e) => errors.push(e.message));
+  await b.goto(base + '#edit');
+  await b.waitForFunction(() => window.game?.editor.active);
+  const ma = await boardMouse(a);
+  const mb = await boardMouse(b);
+  const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')));
+  await a.keyboard.press('w');
+  await ma.drag([300, 300], [400, 300]);
+  await b.waitForFunction(() => game.editor.draft.walls.length === 2);
+  await b.keyboard.press('w');
+  await mb.drag([300, 400], [400, 400]);
+  await a.waitForFunction(() => game.editor.draft.walls.length === 3);
+  expect(await a.evaluate(() => document.getElementById('ed-undo').disabled), "tab A can still undo back past tab B's edit");
+  await a.keyboard.press('Control+z');
+  const walls = [await a.evaluate(() => game.editor.draft.walls.length), (await draft(a)).walls.length];
+  expect(JSON.stringify(walls) === '[3,3]', `Undo in tab A wiped tab B's wall: ${walls}`);
+
+  await b.click('#ed-new');
+  await b.fill('#ed-name', 'One');
+  await b.press('#ed-name', 'Enter');
+  await a.waitForFunction(() => document.querySelectorAll('#ed-board option').length === 2);
+  await a.selectOption('#ed-board', '1');
+  expect(await a.evaluate(() => game.editor.draft.name) === 'One', 'tab A did not open One');
+  const one = (await saved(a)).list[1];
+  await b.click('#ed-delete');
+  await b.locator('#card-buttons button', { hasText: 'Delete' }).click();
+  await a.waitForFunction(() => game.editor.draft.name === 'Straight down');
+  expect((await status(a)).includes('That board was deleted in another tab'), await status(a));
+  await a.keyboard.press('w');
+  await ma.drag([300, 500], [400, 500]);
+  const after = await saved(a);
+  expect(JSON.stringify(after.list.map((d) => d.name)) === '["Straight down"]' && after.list[0].walls.length === 4, `a deleted board came back: ${JSON.stringify(after.list.map((d) => [d.name, d.walls.length]))}`);
+  await b.evaluate((one) => {
+    const s = JSON.parse(localStorage.getItem('overdub.boards'));
+    s.list.push(one);
+    localStorage.setItem('overdub.boards', JSON.stringify(s));
+  }, one);
+  await a.locator('#ed-tray .stepper button', { hasText: '+' }).first().click();
+  const names = (await saved(a)).list.map((d) => d.name);
+  expect(JSON.stringify(names) === '["Straight down"]', `a stale save brought a deleted board back: ${names}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: Delete or R while dragging edits the dragged item and ends the drag', async (open) => {
+  const { page, errors } = await open('#edit');
+  await page.waitForFunction(() => window.game?.editor.active);
+  const m = await boardMouse(page);
+  const hold = async (from, key, to) => {
+    await page.mouse.move(...m.at(...from));
+    await page.mouse.down();
+    await page.keyboard.press(key);
+    await page.mouse.move(...m.at(...to), { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.keyboard.press('v');
+  await hold([400, 580], 'Delete', [400, 450]);
+  const d = await draft(page);
+  expect(JSON.stringify(d.walls) === '[[20,20,20,580],[780,580,780,20]]', `Delete mid-drag moved the wrong wall: ${JSON.stringify(d.walls)}`);
+  await page.keyboard.press('Control+z');
+  expect((await draft(page)).walls.length === 3, 'Undo did not bring the floor back');
+  await page.keyboard.press('d');
+  await m.drag([400, 150], [400, 250]);
+  await page.keyboard.press('v');
+  await hold([400, 200], 'Backspace', [500, 200]);
+  expect((await draft(page)).gates.length === 0, JSON.stringify((await draft(page)).gates));
+  await page.keyboard.press('e');
+  await hold([300, 400], 'r', [200, 200]);
+  const saw = (await draft(page)).seesaws;
+  expect(saw.length === 1 && saw[0].x === 300 && saw[0].y === 400 && saw[0].angle === 15, `R mid-drag: ${JSON.stringify(saw)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('my boards: a solved board on the starter layout is listed, asks before Delete, and Remix keeps it', async (open) => {
+  const solved = { ...starterDraft(), id: 'solved-starter', solution: [[{ type: 'plank', x: 60, y: 100, angle: 30 }]] };
+  const boards = { current: 0, list: [solved] };
+  const { page, errors } = await open('', `localStorage.getItem('overdub.boards') || localStorage.setItem('overdub.boards', ${JSON.stringify(JSON.stringify(boards))})`);
+  expect(!(await page.evaluate(() => document.getElementById('select-mine').hidden)), 'Your boards hidden');
+  expect(await page.$$eval('#mine-grid .board-card.mine', (els) => els.length) === 1, 'the solved board is not listed');
+  expect((await page.textContent('#make-board')).includes('Your board'), await page.textContent('#make-board'));
+  await page.evaluate((code) => (location.hash = `#custom/${code}`), encodeBoard({ ...starterDraft(), ...DROP, solution: null }));
+  await page.waitForFunction(() => game.state.custom?.label === 'Custom');
+  await page.click('#edit-board');
+  const list = (await page.evaluate(() => JSON.parse(localStorage.getItem('overdub.boards')).list)).map((d) => [d.name, !!d.solution]);
+  expect(JSON.stringify(list) === '[["My board",true],["Straight down",false]]', `Remix overwrote the solved board: ${JSON.stringify(list)}`);
+  await page.selectOption('#ed-board', '0');
+  await page.click('#ed-delete');
+  expect((await cardText(page)).includes("can't be undone"), 'deleting a solved board did not ask first');
   expect(errors.length === 0, errors.join('; '));
 });
 

@@ -7,6 +7,7 @@ import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText,
 const KEY = 'overdub.boards';
 const OLD_KEY = 'overdub.draft';
 const MAX_BOARDS = 20;
+const MAX_DELETED = 100;
 const GRID = 10;
 const HISTORY = 60;
 const snap = (v) => Math.round(v / GRID) * GRID;
@@ -85,16 +86,20 @@ export function createEditor(api) {
     return withId(typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 40) : fallbackId, d);
   }
 
-  /** The saved shelf, reusing `known` boards that are unchanged in storage (or `trustId`'s) so they aren't re-verified. */
+  /**
+   * The saved shelf, reusing `known` boards that are unchanged in storage (or `trustId`'s) so they aren't re-verified.
+   * `deleted` lists the ids of deleted boards, so a tab that still has one open can't save it back.
+   */
   function readShelf(known = [], trustId = null) {
     const saved = api.load(KEY, null, (v) => Array.isArray(v?.list));
     if (!saved) return null;
+    const deleted = Array.isArray(saved.deleted) ? saved.deleted.filter((id) => typeof id === 'string').slice(-MAX_DELETED) : [];
     const byId = new Map(known.map((d) => [d.id, d]));
     const list = saved.list.slice(0, MAX_BOARDS).map((raw, i) => {
       const mine = byId.get(raw?.id);
       return mine && (raw.id === trustId || JSON.stringify(mine) === JSON.stringify(raw)) ? mine : cleanDraft(raw, `legacy-${i}`);
-    }).filter(Boolean);
-    return { current: clamp(Math.trunc(saved.current) || 0, 0, Math.max(0, list.length - 1)), list };
+    }).filter((d) => d && !deleted.includes(d.id));
+    return { current: clamp(Math.trunc(saved.current) || 0, 0, Math.max(0, list.length - 1)), list, deleted };
   }
 
   /** Every saved board, and which one is open. Older saves kept a single board under OLD_KEY. */
@@ -102,11 +107,24 @@ export function createEditor(api) {
     const saved = readShelf();
     if (saved?.list.length) return saved;
     const old = api.load(OLD_KEY, null, (v) => !!sanitizeDraft(v));
-    return { current: 0, list: [(old && cleanDraft(old, 'legacy-0')) || withId(newId(), starterDraft())] };
+    return { current: 0, list: [(old && cleanDraft(old, 'legacy-0')) || withId(newId(), starterDraft())], deleted: [] };
   }
 
-  /** Puts the open board into `list` by id (back in at its old place if it's missing) and makes that the shelf. */
-  function adopt(list) {
+  /**
+   * Makes `saved` the shelf with the open board in it by id (back in at its old place if it's missing).
+   * If another tab deleted the open board, opens one of the boards left instead.
+   */
+  function adopt({ list, deleted }) {
+    shelf.deleted = deleted;
+    if (deleted.includes(draft.id)) {
+      if (!list.length) list.push(withId(newId(), starterDraft()));
+      shelf.list = list;
+      shelf.current = clamp(shelf.current, 0, list.length - 1);
+      replaceDraft(list[shelf.current]);
+      if (active) api.hideCard();
+      api.notify('That board was deleted in another tab.');
+      return;
+    }
     const i = list.findIndex((d) => d.id === draft.id);
     if (i >= 0) list[i] = draft;
     else list.splice(Math.min(shelf.current, list.length), 0, draft);
@@ -114,9 +132,24 @@ export function createEditor(api) {
     shelf.current = list.indexOf(draft);
   }
 
+  /** Opens `d` in place of the draft without a drag, selection or history that belonged to the old one. */
+  function replaceDraft(d) {
+    draft = d;
+    drag = null;
+    pendingPortal = null;
+    selected = null;
+    hover = null;
+    cached = null;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    if (nameBefore) nameBefore = JSON.stringify(draft);
+  }
+
   /** Saves the open board into what's in storage now, so boards added or deleted in another tab survive. */
   function store(dropId = null) {
-    adopt((readShelf([...shelf.list, draft], draft.id)?.list ?? shelf.list).filter((d) => d.id !== dropId));
+    const saved = readShelf([...shelf.list, draft], draft.id) ?? { list: shelf.list, deleted: shelf.deleted };
+    const deleted = dropId ? [...saved.deleted.filter((id) => id !== dropId), dropId].slice(-MAX_DELETED) : saved.deleted;
+    adopt({ list: saved.list.filter((d) => d.id !== dropId), deleted });
     api.save(KEY, shelf);
   }
 
@@ -125,12 +158,8 @@ export function createEditor(api) {
     const saved = readShelf([...shelf.list, draft]);
     if (!saved?.list.length) return;
     const theirs = saved.list.find((d) => d.id === draft.id);
-    if (theirs && theirs !== draft && !drag) {
-      draft = theirs;
-      selected = null;
-      cached = null;
-    }
-    adopt(saved.list);
+    if (theirs && theirs !== draft && !drag) replaceDraft(theirs);
+    adopt(saved);
     labelEntry();
     render();
   });
@@ -220,6 +249,17 @@ export function createEditor(api) {
   }
   const undo = () => step(undoStack, redoStack);
   const redo = () => step(redoStack, undoStack);
+
+  /** Ends a drag where it is, as if the mouse were let go, but drops a shape being drawn. */
+  function settleDrag() {
+    const d = drag;
+    drag = null;
+    if (d?.type !== 'move' || JSON.stringify(draft) === d.before) return false;
+    remember(d.before);
+    draft.solution = null;
+    persist();
+    return true;
+  }
 
   /** Drops a drag in progress; a move drag edits the draft live, so it goes back to how it was. */
   function cancelDrag() {
@@ -328,12 +368,16 @@ export function createEditor(api) {
 
   function erase(ref) {
     if (ref.kind === 'spout' || ref.kind === 'goal') return api.notify(`A board needs its ${ref.kind}. Drag it somewhere else instead.`);
+    settleDrag();
     change(() => {
       if (ref.kind === 'star') draft.star = null;
       else if (ref.kind === 'plate') {
-        const gates = draft.gates.filter((g) => g.plate === ref.i).length;
-        const fans = draft.fans.filter((f) => f.plate === ref.i).length;
-        const rewired = [gates && `${gates} gate${gates > 1 ? 's' : ''} now open${gates > 1 ? '' : 's'} only when every plate is pressed`, fans && `${fans} fan${fans > 1 ? 's' : ''} now always blow${fans > 1 ? '' : 's'}`].filter(Boolean);
+        const last = draft.plates.length === 1;
+        const hears = (p) => p === ref.i || (last && p === ALL);
+        const gates = draft.gates.filter((g) => hears(g.plate)).length;
+        const fans = draft.fans.filter((f) => hears(f.plate)).length;
+        const now = (n, thing, does) => `${n} ${thing}${n > 1 ? 's' : ''} now ${does}${n > 1 ? '' : 's'}`;
+        const rewired = [gates && (last ? `${now(gates, 'gate', 'stay')} open` : `${now(gates, 'gate', 'open')} only when every plate is pressed`), fans && now(fans, 'fan', 'always blow')].filter(Boolean);
         if (rewired.length) api.notify(`Plate erased: ${rewired.join(', and ')}.`);
         draft.plates.splice(ref.i, 1);
         for (const g of draft.gates) g.plate = g.plate === ref.i ? ALL : g.plate > ref.i ? g.plate - 1 : g.plate;
@@ -437,18 +481,15 @@ export function createEditor(api) {
   window.addEventListener('pointerup', () => {
     if (!active || !drag) return;
     const d = drag;
-    drag = null;
     if (d.type === 'move') {
-      if (JSON.stringify(draft) === d.before) return render();
-      remember(d.before);
-      draft.solution = null;
-      persist();
-    } else {
-      const item = drawn(d);
-      if (item) change(() => add(d.tool, item));
-      if (item && d.tool !== 'goal') selected = { kind: d.tool, i: draft[LISTS[d.tool]].length - 1 };
-      render();
+      if (!settleDrag()) render();
+      return;
     }
+    drag = null;
+    const item = drawn(d);
+    if (item) change(() => add(d.tool, item));
+    if (item && d.tool !== 'goal') selected = { kind: d.tool, i: draft[LISTS[d.tool]].length - 1 };
+    render();
   });
 
   const abandon = () => {
@@ -498,7 +539,10 @@ export function createEditor(api) {
       return erase(selected);
     }
     if (k === 'b') return api.openSelect();
-    if (k === 'r' && selected?.kind === 'seesaw') return change(() => rotate(draft.seesaws[selected.i], e.shiftKey ? -15 : 15));
+    if (k === 'r' && selected?.kind === 'seesaw') {
+      settleDrag();
+      return change(() => rotate(draft.seesaws[selected.i], e.shiftKey ? -15 : 15));
+    }
     const t = TOOLS.find((x) => x.key === k);
     if (t) pick(t.id);
   }
@@ -516,13 +560,13 @@ export function createEditor(api) {
 
   // ---------- drawing ----------
 
+  /** The level to draw: the draft plus any shape being drawn, with mute pads no take can reach yet. */
   function preview() {
-    if (drag?.type !== 'draw') return level();
-    const item = drawn(drag);
-    if (!item) return level();
+    const item = drag?.type === 'draw' && drawn(drag);
+    if (!item) return { ...level(), mutes: draft.mutes };
     const d = clone(draft);
     add(drag.tool, item, d);
-    return toLevel(d);
+    return { ...toLevel(d), mutes: d.mutes };
   }
 
   function outline(c, ref, color, handles) {
@@ -742,7 +786,7 @@ export function createEditor(api) {
   };
   $('ed-delete').onclick = deleteBoard;
 
-  const isBlank = ({ id, ...d }) => JSON.stringify({ ...d, solution: null }) === JSON.stringify(starterDraft());
+  const isBlank = ({ id, ...d }) => JSON.stringify(d) === JSON.stringify(starterDraft());
   const untouched = () => isBlank(draft);
   const escapeHtml = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   let boardsShown = '';
@@ -838,7 +882,7 @@ export function createEditor(api) {
       const at = GATE_DELAYS.indexOf(gate.delay);
       const last = GATE_DELAYS.length - 1;
       el.append(stepRow('Delay', at, (d) => change(() => (gate.delay = GATE_DELAYS[clamp(at + d, 0, last)])), 0, last, '', gate.delay ? delayText(gate.delay) : 'none'));
-      if (gate.delay) el.append(span(`Opens ${delayText(gate.delay)} after its plates are pressed, and shuts ${delayText(gate.delay)} after they're let go.`, 'ed-note'));
+      if (gate.delay && draft.plates.length) el.append(span(`Opens ${delayText(gate.delay)} after its plates are pressed, and shuts ${delayText(gate.delay)} after they're let go.`, 'ed-note'));
     } else if (ref.kind === 'glass') {
       const pane = draft.glass[ref.i];
       el.append(stepRow('Marbles to break it', pane.need, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))), 2, LIMITS.need));
