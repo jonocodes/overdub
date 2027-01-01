@@ -2,7 +2,7 @@
 // #custom/ share-link codec. No DOM, so the tests import it too.
 import { PART_TYPES, W, H, R, PLANK_H, runAll, validPlacement, wallSegment, beltSegment, partSegment, seesawSweep, segsCross, segDistance } from './sim.js';
 
-export const LIMITS = { walls: 60, scaffold: 20, plates: 6, gates: 6, glass: 6, portals: 2, noBuild: 6, fans: 4, belts: 6, seesaws: 4, mutes: 4, name: 40, tray: 5, takes: 3, par: 30, need: 4, link: 6000 };
+export const LIMITS = { walls: 60, scaffold: 20, plates: 6, gates: 6, glass: 6, portals: 2, noBuild: 6, fans: 4, belts: 6, seesaws: 4, mutes: 4, name: 40, tray: 5, takes: 4, par: 30, need: 4, link: 6000 };
 export const FAN_PUSH = [900, 1800, 2700];
 export const BELT_SPEEDS = [100, 200, 360];
 export const ARM = { min: 45, max: 220 };

@@ -482,7 +482,7 @@ for (const [label, hash, broken] of [
       return { title: document.getElementById('title').textContent, img: !!document.querySelector('#title img, #hud img'), pwned: !!window.pwned, takes: lv.takes, walls: lv.walls.length, plates: lv.plates.length, portals: lv.portals.length, spout: lv.spout, par: lv.par, tray: lv.tray, scaffold: lv.scaffold.length, fans: lv.fans, belts: lv.belts, seesaws: lv.seesaws };
     });
     expect(!st.img && !st.pwned && st.title === 'img src=x onerror="window.pwned=1"Evil', JSON.stringify(st));
-    expect(st.takes === 3 && st.walls <= 60 && st.plates <= 6 && st.portals <= 2 && st.par <= 30, JSON.stringify(st));
+    expect(st.takes === 4 && st.walls <= 60 && st.plates <= 6 && st.portals <= 2 && st.par <= 30, JSON.stringify(st));
     expect(st.spout.x <= 800 && st.spout.y >= 0 && Object.values(st.tray).every((n) => n <= 5), JSON.stringify(st));
     expect(st.scaffold <= 20 && st.fans.length <= 4 && st.belts.length <= 6 && st.seesaws.length <= 4, JSON.stringify(st));
     expect(st.fans.every((f) => f.push.every((v) => Number.isFinite(v) && Math.abs(v) <= 2700) && f.x + f.w <= 800 && f.y + f.h <= 600), JSON.stringify(st.fans));

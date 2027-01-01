@@ -189,7 +189,7 @@ test('decodeBoard returns null for malformed links instead of throwing', () => {
 test('take codec round-trips and drops junk', () => {
   const takes = [[{ type: 'plank', x: 160, y: 120, angle: 15 }], [], [{ type: 'bumper', x: 400, y: 300, angle: 0 }]];
   assert.deepEqual(decodeTakes(encodeTakes(takes)), takes);
-  assert.deepEqual(decodeTakes('z1.2.3_p10.20.30_pNaN.1.1~~~p1.1.1'), [[{ type: 'plank', x: 10, y: 20, angle: 30 }], [], []]);
+  assert.deepEqual(decodeTakes('z1.2.3_p10.20.30_pNaN.1.1~~~~p1.1.1'), [[{ type: 'plank', x: 10, y: 20, angle: 30 }], [], [], []]);
 });
 
 test('sanitizeDraft drops mute pads that no later take can reach', () => {
