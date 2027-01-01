@@ -10,7 +10,7 @@ import { theme } from './index.js';
 
 const colors = {
   page: '#1c120b',
-  takes: ['#2fc0ac', '#f0503f', '#5a8cff', '#c070f0'],
+  takes: ['#2fc0ac', '#f0503f', '#5a8cff', '#b567b6'],
   live: '#efe9dc',
   liveLight: '#ffd9a0',
   lastRun: '#cbbfa8',

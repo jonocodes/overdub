@@ -3,6 +3,7 @@
 import { execSync } from 'node:child_process';
 import { LEVELS } from '../src/levels.js';
 import { starterDraft, encodeBoard } from '../src/custom.js';
+import { closest, marbleColors, themeColors, MIN_DE } from './cvd.mjs';
 
 const pwPath = process.env.PLAYWRIGHT_CORE || execSync('ls -d /nix/store/*-playwright-test-*/lib/node_modules/playwright-core | tail -1').toString().trim();
 const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chromium/chrome-linux64/chrome | tail -1').toString().trim();
@@ -2427,6 +2428,15 @@ await test('themes: picking one crossfades through a view transition, or switche
   const q = await pick(b.page, 'chalk');
   expect(q.on && q.vt === 0, `reduced motion: ${JSON.stringify(q)}`);
   expect(a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join('; '));
+});
+
+await test('themes: every take colour and the live marble stay apart under protanopia, deuteranopia and tritanopia', async (open) => {
+  const { page, errors } = await open(board('quartet'));
+  const themes = await themeColors(page);
+  expect(themes.length >= 4, `only ${themes.length} themes listed`);
+  const close = themes.flatMap((t) => closest(marbleColors(t)).filter((p) => p.de < MIN_DE).map((p) => `${t.id} ${p.vision}: ${p.a}/${p.b} ΔE ${p.de.toFixed(1)}`));
+  expect(!close.length, close.join('; '));
+  expect(!errors.length, errors.join('; '));
 });
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };

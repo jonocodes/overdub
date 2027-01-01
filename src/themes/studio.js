@@ -11,7 +11,7 @@ import { theme } from './index.js';
 
 const colors = {
   page: '#161615',
-  takes: ['#45c4f5', '#ff5b9e', '#bde34a', '#a98cff'],
+  takes: ['#5bc8f4', '#ff5b9e', '#bde34a', '#9e82fe'],
   live: '#e9e6df',
   liveLight: '#ffe2b8',
   lastRun: '#b9b2a4',

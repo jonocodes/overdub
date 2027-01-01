@@ -8,7 +8,7 @@ import { theme } from './index.js';
 
 const colors = {
   page: '#0d1020',
-  takes: ['#4fd1ff', '#ff7ad9', '#ffd166', '#7dff9a'],
+  takes: ['#5ec4fd', '#fd77ca', '#f8c84a', '#82ffa3'],
   live: '#ffffff',
   liveLight: '#c4d0ff',
   lastRun: '#aab3e0',

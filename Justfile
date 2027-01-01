@@ -31,6 +31,10 @@ contact theme="":
 readme-shots:
     node tools/readme-shots.mjs http://127.0.0.1:{{port}}/
 
+# Each theme's closest marble colours under three kinds of colour blindness (needs `just serve`)
+colourblind:
+    node tools/cvd.mjs http://127.0.0.1:{{port}}/
+
 # The README animation docs/demo.gif (needs `just serve` and ffmpeg)
 demo-gif:
     node tools/demo-gif.mjs http://127.0.0.1:{{port}}/
