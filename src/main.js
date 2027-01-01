@@ -1058,10 +1058,16 @@ function recPos(rec, t) {
   return [rec.frames[i], rec.frames[i + 1]];
 }
 
+const placedLabels = [];
 function label(c, x, y, text, color) {
   c.font = '600 11px system-ui';
+  const w = c.measureText(text).width;
+  let lx = x + 13;
+  let ly = y - 10;
+  while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly -= 12;
+  placedLabels.push({ x: lx, y: ly, w });
   c.fillStyle = color;
-  c.fillText(text, x + 13, y - 10);
+  c.fillText(text, lx, ly);
 }
 
 function draw() {
@@ -1107,6 +1113,8 @@ function draw() {
 }
 
 function drawScene() {
+  placedLabels.length = 0;
+  for (const p of state.level.plates || []) placedLabels.push({ x: p.x + p.w / 2 - 6, y: p.y - 4, w: 14 });
   const lv = state.level;
   const t = state.mode === 'build' ? null : state.tick;
   drawBase(ctx, t);

@@ -29,7 +29,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - Look: blueprint-grid background, drop shadows and a shine on walls and parts, wood grain on planks and seesaws, metal seesaw stand with a bolt, trampoline frame, animated striped goal, marble shadows. The canvas renders at devicePixelRatio (max 2).
 - Conveyor part: a one-way strip running a→b, so rotation sets direction; ⇄ reverses. Level `belts` supported. Animated chevrons.
 - Placement rules: on screen, clear of the spout, and seesaws can't swing into walls or parts.
-- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Pinball (bumper), Knock Twice (glass), Wormhole (portal), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
+- Boards: First Take, Boing (trampoline), Hold the Door, Catapult, Billiards With Yesterday, Uphill (conveyor), Pinball (bumper), Knock Twice (glass), Third Time Lucky (glass ×3), Wormhole (portal), Relay (3-take chain), Playground. Each has a golden solution and demo captions.
 - UI:
   - A status line with the next step, and a result card with action buttons.
   - A how-it-works panel and legend. The live marble is always white; ghosts use their take's colour.
@@ -109,8 +109,6 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ## Later
 
-- Ghost labels can overlap plate labels, for example "ghost 1" next to "A" on Hold the Door.
-
 - **Mobile support.** The board and tray already use pointer events, and `touch-action: none` is set. Still to do:
   - Select-then-edit handles exist (DOM buttons over the canvas), but they need bigger touch sizes.
   - A portrait layout with the board on top and the tray and controls as a bottom bar.
@@ -142,6 +140,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   | Pinball | one bumper | 7 (bumpers have no angle, so ×12 to compare with planks); with one bumper fixed, the second has 18–30 |
   | Knock Twice | take 1 touches glass | 796 |
   | Knock Twice | take 2 | 262 |
+  | Third Time Lucky | take 3 | 143 (2-take solve 0) |
   | Wormhole | take 2 | 532 (take 1 alone 0) |
   | Relay | take 2 to plate A | 137 |
   | Relay | take 3 | 371 (cheese: take 1 to A 0, 2-take solve 0) |
@@ -182,3 +181,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - First-run coach on First Take and the Keep button.
   - Title screen with attract mode behind the board picker.
   - Bumper part + Pinball board.
+  - Third Time Lucky (glass needs 3 over 3 takes); ghost labels stack instead of overlapping each other or plate letters.
