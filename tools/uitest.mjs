@@ -3826,6 +3826,54 @@ await test('Fast Rewind: ghost 1 plays backwards at double time, marked ◀◀ a
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Half Time: the quick drop reaches the trapdoor long before ghost 1, at half time, gets to plate A; the golden takes the long way round and crosses the trapdoor while the slow ghost holds A, which a normal-speed ghost cannot', async (open) => {
+  const { page, errors } = await open(board('half-time'));
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('plays at half time'), await page.textContent('#tip-text'));
+  await page.click('#tip-ok');
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays at half time as ghost 1'), await cardText(page));
+  const got = await page.evaluate(async () => {
+    const { runAll } = await import('/src/sim.js');
+    const g = window.game;
+    const level = g.state.level;
+    const [x0, y0, x1, y1] = level.gates[0].wall;
+    const reachesDoor = (rec) => {
+      for (let t = 0; t < rec.ticks; t++) {
+        const x = rec.frames[2 * t], y = rec.frames[2 * t + 1];
+        if (x > x0 && x < x1 && y > Math.min(y0, y1) - 25 && y < Math.max(y0, y1)) return t;
+      }
+      return -1;
+    };
+    const held = (rec) => [rec.platesDown.findIndex((d) => d.includes('A')), rec.platesDown.findLastIndex((d) => d.includes('A'))];
+    const quick = runAll(level, [[], [{ type: 'plank', x: 440, y: 70, angle: 135 }]]).at(-1);
+    g.keep();
+    g.place(level.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    return {
+      take1: held(runAll(level, [[]])[0]),
+      ghost: held(rec),
+      door: reachesDoor(rec),
+      quick: { door: reachesDoor(quick), success: quick.success },
+      success: rec.success,
+      normal: runAll({ ...level, speed: {} }, level.solution).at(-1).success,
+    };
+  });
+  expect(got.success, 'the golden did not solve');
+  expect(got.ghost[0] > 1.8 * got.take1[0] && got.ghost[1] - got.ghost[0] > 1.8 * (got.take1[1] - got.take1[0]), `ghost 1 should reach A about twice as late and stay twice as long: ${JSON.stringify(got)}`);
+  expect(got.door > got.take1[1] && got.door >= got.ghost[0] && got.door <= got.ghost[1], `the long way should reach the trapdoor after take 1 left A, while the slow ghost is on it: ${JSON.stringify(got)}`);
+  expect(!got.quick.success && got.quick.door > 0 && got.quick.door < got.ghost[0], `the quick drop should reach the trapdoor before the slow ghost reaches A: ${JSON.stringify(got.quick)}`);
+  expect(!got.normal, 'at normal speed the same machine should miss');
+  await page.waitForFunction(() => game.state.mode === 'result' || game.state.encore, null, { timeout: 30000 });
+  if (await page.evaluate(() => !!game.state.encore)) await page.keyboard.press('Escape');
+  await page.waitForFunction(() => game.state.mode === 'result' && !game.state.encore, null, { timeout: 30000 });
+  const story = await cardText(page);
+  expect(story.includes('ghost 1, at half time, held plate A'), story);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
