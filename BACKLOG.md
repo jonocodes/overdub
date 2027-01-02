@@ -235,7 +235,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Drop the prototype label** (0,3,1,5 = 9, asked by Jono): public on Pages with 21+ boards and four themes, it's past being a throwaway.
 - [ ] **Toggle + reverse board** (4,4,3,2 = 13): a reversed ghost un-flips a switch it flipped going forward. After the second reverse board and varispeed land.
 - [x] **README screenshot refresh** (0,3,4,4 = 11): the README grid predates toggle plates, Rewind and the new picker.
-- [ ] **Haptics on toggle flips** (2,3,0,5 = 10): a short `navigator.vibrate` on phones when a switch latches, behind the sound toggle.
+- [x] **Haptics on toggle flips** (2,3,0,5 = 10): a short `navigator.vibrate` on phones when a switch latches, behind the sound toggle.
 
 ## Archive tags
 
@@ -542,3 +542,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Landscape picker compaction: the returning-player picker rules now also apply to landscape phones (height up to 540px): one-row icon chips, no tagline, and Next pushed right; on landscape phones up to 760px wide the "Boards" heading is visually hidden. At 667×375 and 844×390 the grid starts at about 135px instead of 196–247. The phone-picker uitest now also covers both landscape sizes in every theme.
   - Drop the prototype label: the README title and intro, and the small "prototype" after OVERDUB in the in-game header (with its per-theme styling) are gone.
   - README screenshot refresh: the desktop grid now shows Light Switch (Steampunk, toggle plates) and Rewind (Studio, a reversed ghost) in place of Chord and Echo of an Echo, plus the picker on a desktop (Studio) and a phone (Steampunk) after solving the first nine boards through the game, so the cards show real machines and the stats strip. The new shots showed Studio's desktop picker card line breaking mid-phrase ("2 takes · par / 1"); the line now wraps whole phrases ("best 2 parts" drops to its own line), with a uitest in every theme that fails on the old CSS.
+  - Haptics on toggle flips: a switch plate flipping clicks a vibrating phone, a double click ([14, 50, 14]) when it latches on and a single one ([14]) when it goes off, for the live marble and ghosts alike, under the same gate as the other haptics (sound on, playing, no reduced motion). A uitest plays Light Switch's golden run with a stubbed `navigator.vibrate` and checks the clicks follow the recorded flips one for one; it fails without the change.

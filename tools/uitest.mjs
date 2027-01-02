@@ -2407,6 +2407,30 @@ await test('haptics: a phone buzzes when a ghost arms and at the goal, but not w
   expect(on.errors.length + muted.errors.length + picker.errors.length === 0, [...on.errors, ...muted.errors, ...picker.errors].join('; '));
 });
 
+await test('haptics: a switch clicks on a phone, twice when it latches on and once when it goes off', async (open) => {
+  const { page, errors } = await open(board('light-switch'), () => {
+    window.__buzz = [];
+    navigator.vibrate = (p) => (window.__buzz.push(p), true);
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => {
+      g.place(take);
+      if (k < sol.length - 1) { g.run(); g.finish(); g.keep(); }
+    });
+    window.__buzz.length = 0;
+    g.run();
+  });
+  await page.waitForFunction(() => game.state.rec && game.state.tick >= game.state.rec.ticks - 1, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  const { buzzes, flips } = await page.evaluate(() => ({ buzzes: window.__buzz, flips: game.state.rec.events.filter((e) => e.kind === 'flip' && e.t <= game.state.rec.ticks - 1).map((e) => e.on) }));
+  const clicks = buzzes.filter((b) => Array.isArray(b) && (b.join() === '14' || b.join() === '14,50,14')).map((b) => b.length > 1);
+  expect(flips.length > 0 && flips.includes(true), `Light Switch's golden run never latches a switch on: ${JSON.stringify(flips)}`);
+  expect(JSON.stringify(clicks) === JSON.stringify(flips), `switch buzzes ${JSON.stringify(buzzes)} don't follow the flips ${JSON.stringify(flips)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('themes: picking one crossfades through a view transition, or switches at once under reduced motion', async (open) => {
   const spy = () => {
     window.__vt = 0;

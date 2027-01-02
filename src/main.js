@@ -1874,6 +1874,7 @@ function playEvents(t) {
       const p = state.level.plates.find((q) => q.id === ev.plate);
       audio.note(p.x + p.w / 2, ev.on ? 700 : 450, { bright: ev.on, octave: ev.on ? 1 : 0, gain: gain * 0.7, voice: ev.echo >= 0 ? ev.echo : voice });
       ring(p.x + p.w / 2, p.y + p.h / 2, theme.colors.plate, Math.min(60, Math.max(p.w, p.h) / 2 + 6));
+      buzz(ev.on ? [14, 50, 14] : [14]);
     } else if (ev.kind === 'goal') {
       audio.accent(ev.x);
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
