@@ -3567,6 +3567,29 @@ await test('Slow Fuse: ghost 1 landing on A starts the fan at once and drops the
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Hairpin: ghost 1 rides the whole road onto the short end late, so the golden take 2 waits on the long end and is thrown up the chimney', async (open) => {
+  const { page, errors } = await open(board('hairpin'));
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    g.place(sol[0]);
+    g.run();
+    g.finish();
+    const missed = !g.state.rec.success;
+    g.keep();
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const slam = rec.events.find((e) => e.kind === 'ghost-seesaw' && e.echo === 0);
+    return { missed, slamAt: slam?.t, liveXAtSlam: slam && rec.frames[slam.t * 2], goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  expect(got.missed, `take 1 alone should miss: ${JSON.stringify(got)}`);
+  expect(got.slamAt > 0 && got.liveXAtSlam > 700 && got.goalAt > got.slamAt, JSON.stringify(got));
+  expect(got.success && got.saved?.includes('hairpin'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
