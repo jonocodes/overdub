@@ -10,8 +10,8 @@ const url = process.argv[2] || 'http://127.0.0.1:8123/';
 const SHOTS = [
   ['space', 'quartet', 'desktop'],
   ['steampunk', 'light-switch', 'desktop'],
-  ['studio', 'rewind', 'desktop'],
-  ['chalk', 'bellows', 'desktop'],
+  ['studio', 'fast-forward', 'desktop'],
+  ['chalk', 'round-trip', 'desktop'],
   ['space', 'relay-race', 'phone'],
   ['chalk', 'quartet', 'phone'],
   ['steampunk', 'picker', 'phone'],
