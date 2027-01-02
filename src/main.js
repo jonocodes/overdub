@@ -1212,7 +1212,7 @@ function crosses([ax, ay, bx, by], r, pad = 3) {
 }
 
 const spots = new WeakMap();
-/** Where a label sits in its box: its corner (`br`, `bl`, `tr` or `tl`), or the nearest spot along that corner's row, then the opposite row, then rows up from the bottom, that no wall crosses. */
+/** Where a label sits in its box: its corner (`br`, `bl`, `tr` or `tl`), or the nearest spot along that corner's row, then the opposite row, then rows up from the bottom, that no wall or plate letter crosses. */
 function clearSpot(lv, { box: b, corner }, w, h, usual = false) {
   const key = `${Math.round(w)}|${h}|${b.x},${b.y},${b.w},${b.h}|${corner}|${usual}`;
   let cache = spots.get(lv);
@@ -1227,16 +1227,12 @@ function clearSpot(lv, { box: b, corner }, w, h, usual = false) {
     const rows = corner[0] === 't' ? [top, bottom] : [bottom, top];
     for (let y = bottom - 2 * h; y > b.y + 2 * h; y -= h) rows.push(y);
     const walls = obstacles(lv);
-    search: for (const y of rows) {
-      for (let d = 0; d <= b.w - w - 10; d += 10) {
-        const x = right ? home.x - d : home.x + d;
-        const r = { x: right ? x - w : x, y: y - h, w, h: h + 2 };
-        if (!walls.some((wl) => crosses(wl, r))) {
-          pick = { x, y };
-          break search;
-        }
-      }
-    }
+    const letters = (lv.plates || []).map((p) => ({ x: p.x + p.w / 2 - 12, y: p.y - 24, w: 24, h: 24 }));
+    const meets = (a, r) => a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y;
+    const places = rows.flatMap((y) => Array.from({ length: Math.max(0, Math.floor((b.w - w - 10) / 10) + 1) }, (_, i) => ({ x: right ? home.x - 10 * i : home.x + 10 * i, y })));
+    const box = ({ x, y }) => ({ x: right ? x - w : x, y: y - h, w, h: h + 2 });
+    const wallFree = (s) => !walls.some((wl) => crosses(wl, box(s)));
+    pick = places.find((s) => wallFree(s) && !letters.some((a) => meets(a, box(s)))) ?? places.find(wallFree) ?? home;
   }
   cache.set(key, pick);
   return pick;
@@ -1422,7 +1418,7 @@ function label(c, x, y, text, color, avoid = null) {
     const spotOf = ([dx, dy]) => [dx < 0 ? x + dx - w : x + dx, y + dy];
     const onBoard = ([lx, ly]) => lx > 2 && lx + w < W - 2 && ly > 12 && ly < H - 2;
     const hits = ([lx, ly]) => walls.filter((wl) => crosses(wl, { x: lx, y: ly - 10, w, h: 12 }, 1)).length + (taken(lx, ly) ? 2 : 0);
-    const tries = [[13, -10], [-13, -10], [13, -30], [-13, -30], [13, 22], [-13, 22], [13, 38], [-13, 38], [13, -46], [-13, -46]];
+    const tries = [[13, -10], [-13, -10], [13, -30], [-13, -30], [13, 22], [-13, 22], [13, 38], [-13, 38], [13, -46], [-13, -46], [26, -10], [-26, -10], [40, -10], [-40, -10], [26, 22], [-26, 22], [40, 22], [-40, 22]];
     const kept = lastSpot.get(text);
     const clear = (d) => onBoard(spotOf(d)) && !hits(spotOf(d));
     let spot = [kept, ...tries].find((d) => d && clear(d));

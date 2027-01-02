@@ -2941,6 +2941,39 @@ await test('editor: ⇄ Toggle turns a plate into a switch, undoes, and survives
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('labels: no plate letter sits inside a no-parts or fan label on any board (Space); Muffle\'s plate A sat in its NO PARTS HERE', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const bad = await page.evaluate(async () => {
+    const { theme } = await import('/src/themes/index.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const seen = [];
+    const draw = theme.draw.labels;
+    theme.draw.labels = (c, list) => {
+      seen.push(...list.filter((l) => l.room).map((l) => ({ ...l, w: theme.draw.labelWidth(c, l) })));
+      return draw(c, list);
+    };
+    const out = [];
+    for (let i = 0; i < game.LEVELS.length; i++) {
+      game.loadLevel(i);
+      seen.length = 0;
+      await frame();
+      const lv = game.state.level;
+      for (const l of seen) {
+        const x0 = l.align === 'right' ? l.x - l.w : l.x;
+        for (const p of lv.plates || []) {
+          const lx = p.x + p.w / 2 - 5;
+          const ly = p.y - 15;
+          if (lx < x0 + l.w && lx + 11 > x0 && ly < l.y + 1 && ly + 12 > l.y - 9) out.push(`${lv.id}: plate ${p.id} in "${l.text}"`);
+        }
+      }
+    }
+    theme.draw.labels = draw;
+    return [...new Set(out)];
+  });
+  expect(bad.length === 0, bad.join('; '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 await test('labels: a ghost resting on a toggle plate puts its label clear of the latch, in every theme', async (open) => {
   const out = [];
   for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {

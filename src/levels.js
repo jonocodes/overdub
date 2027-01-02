@@ -1217,7 +1217,7 @@ export const LEVELS = [
       [170, 485, 140, 470],
       [140, 470, 20, 485],
     ],
-    noBuild: [{ x: 200, y: 420, w: 120, h: 80 }],
+    noBuild: [{ x: 200, y: 420, w: 120, h: 95 }],
     plates: [{ id: 'A', x: 227, y: 465, w: 26, h: 23 }],
     gates: [{ wall: [600, 260, 600, 417], opensWhen: ['A'] }],
     mutes: [{ x: 265, y: 175, w: 80, h: 50, take: 0 }, { x: 510, y: 395, w: 80, h: 45, take: 0 }],
