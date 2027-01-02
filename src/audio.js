@@ -5,7 +5,7 @@
 //   scales, roots  per-board scale (semitones) and root (Hz), picked by board index
 //   voices         one instrument per take: { partials: [[type, ratio, amp, decay?]], decay, octave, lp, q?, sweep?, click? }
 //                  type is an OscillatorType or 'pulse' (25% duty); a partial's own decay (a fraction of the note's)
-//                  makes metal ring inharmonically; sweep [mult, seconds] starts the lowpass mult× higher and
+//                  makes metal ring inharmonically (a reverse swell plays it backwards, so high modes swell in last); sweep [mult, seconds] starts the lowpass mult× higher and
 //                  closes it; click is a noise burst on every struck note
 //   pick           the noise burst when a marble plucks a part
 //   bed            { gain, lp, open (Hz per armed ghost), swell, q?, tones: [[ratio, type, amp]], arm: [type, amp, attack], hiss?, tremolo? }
@@ -242,10 +242,15 @@ export function createAudio({ kit, level, live, silent, later = (fn, ms) => setT
           o.frequency.setValueAtTime(f * mult * 1.02, now);
           o.frequency.exponentialRampToValueAtTime(f * mult, now + 0.045);
         }
-        if (own && !swell) {
+        if (!own) g.gain.value = amp;
+        else if (swell) {
+          g.gain.setValueAtTime(amp * 0.001, now);
+          g.gain.setValueAtTime(amp * 0.001, now + decay * Math.max(0, 1 - own));
+          g.gain.exponentialRampToValueAtTime(amp, now + decay);
+        } else {
           g.gain.setValueAtTime(amp, now);
           g.gain.exponentialRampToValueAtTime(amp * 0.001, now + decay * own);
-        } else g.gain.value = amp;
+        }
         o.connect(g).connect(lp);
         o.start(now);
         o.stop(now + decay + 0.1);

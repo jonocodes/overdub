@@ -60,9 +60,13 @@ test('each theme plays its own instruments, over the same per-board keys', () =>
 
 /** Just enough of a Web Audio context to see which oscillators and bursts the engine makes. */
 function fakeContext(log) {
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const param = () => {
+    const p = { value: 0, calls: [] };
+    for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues']) p[m] = (...a) => p.calls.push([m, ...a]);
+    return p;
+  };
   const node = (kind) => {
-    const n = { kind, connect: (d) => d, start() {}, stop() {}, setPeriodicWave: () => (n.type = 'pulse'), gain: param(), frequency: param(), Q: param(), pan: param(), delayTime: param(), threshold: param(), ratio: param() };
+    const n = { kind, connect: (d) => (n.to = d), start() {}, stop() {}, setPeriodicWave: () => (n.type = 'pulse'), gain: param(), frequency: param(), Q: param(), pan: param(), delayTime: param(), threshold: param(), ratio: param() };
     return n;
   };
   return {
@@ -109,4 +113,23 @@ test('the engine reads the kit on every note, and stays silent while told to', (
   quiet = true;
   assert.equal(played(() => [audio.note(400, 800), audio.cut(400, 0), audio.valve(1), audio.accent(1), audio.bedStart()]), '');
   assert.equal(audio.bed, null);
+});
+
+test("a reverse swell plays each partial's own decay backwards, so metal swells in to the strike it ends on", () => {
+  const log = [];
+  const audio = createAudio({ kit: () => KITS.steampunk, level: () => 0, live: () => 0, silent: () => false, AudioContext: function () { return fakeContext(log); } });
+  audio.unlock();
+  const voice = KITS.steampunk.voices[2];
+  const gains = (swell) => {
+    log.length = 0;
+    audio.note(400, 800, { voice: 2, swell });
+    return log.filter((n) => n.kind === 'osc').map((o) => o.to.gain.calls);
+  };
+  const struck = gains(false);
+  gains(true).forEach((calls, i) => {
+    const [, , amp, own] = voice.partials[i];
+    const decay = voice.decay;
+    assert.deepEqual(struck[i], [['setValueAtTime', amp, 0], ['exponentialRampToValueAtTime', amp * 0.001, decay * own]], `partial ${i} struck`);
+    assert.deepEqual(calls, [['setValueAtTime', amp * 0.001, 0], ['setValueAtTime', amp * 0.001, decay * Math.max(0, 1 - own)], ['exponentialRampToValueAtTime', amp, decay]], `partial ${i} swelled`);
+  });
 });

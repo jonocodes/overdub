@@ -7,7 +7,7 @@ export default {
     { partials: [['sine', 1, 1.3, 1], ['sine', 3.932, 0.33, 0.25], ['sine', 9.538, 0.05, 0.1]], decay: 0.5, octave: 0, lp: 4000, click: knock },
     { partials: [['triangle', 1, 1.35, 1], ['sine', 2.53, 0.45, 0.4]], decay: 0.22, octave: 0, lp: 2600, click: { ...knock, fx: 3, gain: 0.7 } },
     { partials: [['sine', 1, 1.35, 1], ['sine', 5.9, 0.15, 0.15], ['triangle', 2, 0.12, 0.4]], decay: 1.0, octave: 1, lp: 3500, click: { ...knock, gain: 0.25 } },
-    { partials: [['sine', 1, 1.1, 1], ['sine', 4, 0.17, 0.3], ['triangle', 1, 0.22, 0.6]], decay: 0.6, octave: -1, lp: 1200, click: { ...knock, fx: 6, gain: 0.35 } },
+    { partials: [['sine', 1, 0.99, 1], ['sine', 4, 0.15, 0.3], ['triangle', 1, 0.2, 0.6]], decay: 0.6, octave: -1, lp: 1200, click: { ...knock, fx: 6, gain: 0.35 } },
   ],
   pick: { len: 0.012, shape: 2, fx: 2.5, q: 2, gain: 0.5 },
   bed: {
@@ -18,6 +18,7 @@ export default {
     tones: [[1, 'sine', 1], [2, 'sine', 0.15], [1.5, 'sine', 0.3]],
     arm: ['triangle', 0.45, 1],
   },
+  keep: { gap: 80, velocity: 600, gain: 0.6 },
   cut: {
     fade: 0.08,
     blip: { type: 'sine', from: 300, to: 60, drop: 0.15, gain: 0.12, end: 0.2 },
