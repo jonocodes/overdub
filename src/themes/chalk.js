@@ -7,6 +7,7 @@ import { strokeBent } from '../ring.js';
 import { layer } from '../atmosphere.js';
 import { strung, ringArc } from './space.js';
 import { theme } from './index.js';
+import sound from './chalk-sound.js';
 
 const colors = {
   page: '#1f322b',
@@ -1669,6 +1670,7 @@ export default {
   id: 'chalk',
   name: 'Chalkboard',
   colors,
+  sound,
   draw: {
     backdrop,
     walls,

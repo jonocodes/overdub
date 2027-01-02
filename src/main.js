@@ -5,7 +5,7 @@ import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playb
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
-import { echoSend } from './mix.js';
+import { createAudio } from './audio.js';
 import { goalNear } from './atmosphere.js';
 import { theme, themeList, setTheme, onThemeChange } from './themes/index.js';
 import { line, rgba } from './themes/space.js';
@@ -1669,269 +1669,33 @@ function drawLooper() {
 
 // ---------- audio ----------
 
-const SCALES = [
-  [0, 2, 4, 7, 9],
-  [0, 3, 5, 7, 10],
-  [0, 2, 5, 7, 9],
-  [0, 2, 4, 7, 11],
-];
-const ROOTS = [196, 220, 174.6, 233.1, 207.7, 246.9];
-const BED_GAIN = 0.022;
-
-/** One instrument per take, so kept takes layer up like a loop pedal. */
-const VOICES = [
-  { partials: [['sine', 1, 1], ['triangle', 2, 0.25]], decay: 0.5, octave: 0, lp: 2200 },
-  { partials: [['sine', 1, 1], ['sine', 4, 0.35], ['sine', 9.9, 0.08]], decay: 0.35, octave: -1, lp: 3000 },
-  { partials: [['sine', 1, 0.8], ['sine', 2.76, 0.4], ['sine', 5.4, 0.18]], decay: 1.5, octave: 1, lp: 6000 },
-  { partials: [['sawtooth', 1, 0.5], ['sine', 1, 0.6]], decay: 0.4, octave: -1, lp: 1100 },
-];
-
-const audio = {
-  ctx: null,
-  out: null,
-  muted: load('overdub.muted', 0, (v) => v === 0 || v === 1) === 1,
-  unlock() {
-    if (this.ctx) return;
-    this.ctx = new AudioContext();
-    const c = this.ctx;
-    this.out = c.createGain();
-    this.out.gain.value = 0.8;
-    const verb = c.createConvolver();
-    const len = c.sampleRate * 1.6;
-    const ir = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = ir.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    }
-    verb.buffer = ir;
-    const wet = c.createGain();
-    wet.gain.value = 0.22;
-    const limiter = c.createDynamicsCompressor();
-    limiter.threshold.value = -10;
-    limiter.ratio.value = 8;
-    limiter.connect(c.destination);
-    this.out.connect(limiter);
-    this.out.connect(verb).connect(wet).connect(limiter);
+const audio = Object.assign(
+  createAudio({
+    kit: () => theme.sound,
+    level: () => state.levelIndex,
+    live: () => takeIndex(),
+    silent: () => audio.muted || state.attract,
+  }),
+  {
+    muted: load('overdub.muted', 0, (v) => v === 0 || v === 1) === 1,
+    setMuted(m) {
+      this.muted = m;
+      save('overdub.muted', m ? 1 : 0);
+      $('mute').textContent = m ? '🔇' : '🔊';
+      if (m) this.bedStop(0.2);
+      else if (state.mode === 'run' && !state.paused) this.bedSync(state.tick);
+    },
+    /** Rebuilds the bed for a run resumed at tick t: the drone plus every ghost armed and unmuted by then. */
+    bedSync(t) {
+      if (state.encore || !state.rec) return;
+      this.bedStart();
+      state.committed.forEach((_, i) => {
+        const at = state.rec.armedAt[i];
+        if (at >= 0 && at <= t && !(mutedAt(i) >= 0 && t > mutedAt(i))) this.bedArm(i);
+      });
+    },
   },
-  setMuted(m) {
-    this.muted = m;
-    save('overdub.muted', m ? 1 : 0);
-    $('mute').textContent = m ? '🔇' : '🔊';
-    if (m) this.bedStop(0.2);
-    else if (state.mode === 'run' && !state.paused) this.bedSync(state.tick);
-  },
-  /** A low drone in the board's key under a run; each ghost that arms adds a tone and opens it up. */
-  bedStart() {
-    if (!this.ctx || this.muted || state.attract || this.bed) return;
-    const c = this.ctx;
-    const now = c.currentTime;
-    const k = Math.max(0, state.levelIndex);
-    const root = ROOTS[k % ROOTS.length] / 2;
-    const gain = c.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(BED_GAIN, now + 1.2);
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 380;
-    lp.connect(gain).connect(this.out);
-    this.bed = { gain, lp, oscs: [], root, scale: SCALES[k % SCALES.length], armed: new Set() };
-    this.bedTone(root, 'sine', 1);
-    this.bedTone(root * 1.003, 'triangle', 0.4);
-    this.bedTone(root * 1.5, 'sine', 0.35);
-  },
-  bedTone(f, type, amp, attack = 0) {
-    const c = this.ctx;
-    const now = c.currentTime;
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = type;
-    o.frequency.value = f;
-    if (attack) {
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(amp, now + attack);
-    } else g.gain.value = amp;
-    o.connect(g).connect(this.bed.lp);
-    o.start(now);
-    this.bed.oscs.push(o);
-  },
-  bedArm(i) {
-    const b = this.bed;
-    if (!b || b.armed.has(i)) return;
-    const now = this.ctx.currentTime;
-    b.armed.add(i);
-    this.bedTone(b.root * Math.pow(2, (b.scale[(2 + 2 * i) % 5] + 12) / 12), 'sine', 0.5, 0.8);
-    b.lp.frequency.setTargetAtTime(380 + 320 * b.armed.size, now, 0.4);
-    b.gain.gain.setTargetAtTime(BED_GAIN * (1 + 0.3 * b.armed.size), now, 0.5);
-  },
-  /** Rebuilds the bed for a run resumed at tick t: the drone plus every ghost armed and unmuted by then. */
-  bedSync(t) {
-    if (state.encore || !state.rec) return;
-    this.bedStart();
-    state.committed.forEach((_, i) => {
-      const at = state.rec.armedAt[i];
-      if (at >= 0 && at <= t && !(mutedAt(i) >= 0 && t > mutedAt(i))) this.bedArm(i);
-    });
-  },
-  bedStop(fade = 0.8) {
-    const b = this.bed;
-    if (!b) return;
-    this.bed = null;
-    const now = this.ctx.currentTime;
-    b.gain.gain.cancelScheduledValues(now);
-    b.gain.gain.setTargetAtTime(0.0001, now, fade / 4);
-    for (const o of b.oscs) o.stop(now + fade + 0.2);
-  },
-  /** Keeping a take: three quick rising notes in that take's voice. */
-  keep(i, down = false) {
-    const xs = down ? [0.3, 0.55, 0.75] : [0.75, 0.55, 0.3];
-    xs.forEach((x, k) => setTimeout(() => this.note(W * x, 0.5, { voice: i, gain: 0.6 }), 80 * k));
-  },
-  /** A note in the take's voice, pitched by x; a struck part (`len`, its ringing length in px) plucks it like a string instead, shorter ringing higher. */
-  note(x, velocity, { bright = false, gain = 1, octave = 0, voice = takeIndex(), len = 0, swell = false } = {}) {
-    if (!this.ctx || this.muted || state.attract) return;
-    const c = this.ctx;
-    const vc = VOICES[voice % VOICES.length];
-    const k = Math.max(0, state.levelIndex);
-    const scale = SCALES[k % SCALES.length];
-    const root = ROOTS[k % ROOTS.length];
-    const step = len ? Math.max(0, Math.min(9, 2 + Math.round(5 * Math.log2(150 / len)))) : Math.floor((1 - x / W) * 10);
-    const semis = scale[step % 5] + 12 * (Math.floor(step / 5) + octave + vc.octave);
-    const f = root * Math.pow(2, semis / 12) * (bright ? 2 : 1);
-    const now = c.currentTime;
-    const v = Math.min(0.2, velocity / 2500) * gain;
-    const env = c.createGain();
-    const decay = (bright ? Math.max(1.1, vc.decay) : vc.decay) * (len ? Math.max(0.8, Math.min(1.3, Math.sqrt(len / 90))) : 1);
-    env.gain.setValueAtTime(0.0001, now);
-    if (swell) {
-      env.gain.exponentialRampToValueAtTime(v + 0.0001, now + decay);
-      env.gain.linearRampToValueAtTime(0.0001, now + decay + 0.03);
-    } else {
-      env.gain.exponentialRampToValueAtTime(v + 0.0001, now + (len ? 0.003 : 0.006));
-      env.gain.exponentialRampToValueAtTime(0.0001, now + decay);
-    }
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    const cutoff = bright ? vc.lp * 1.9 : vc.lp;
-    lp.frequency.value = cutoff;
-    if (len) {
-      lp.frequency.setValueAtTime(Math.min(14000, cutoff * 3.5), now);
-      lp.frequency.setTargetAtTime(cutoff, now + 0.004, 0.06);
-    }
-    const pan = c.createStereoPanner();
-    pan.pan.value = Math.max(-0.8, Math.min(0.8, (x / W) * 1.6 - 0.8));
-    for (const [type, mult, amp] of vc.partials) {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = type;
-      o.frequency.value = f * mult;
-      if (len) {
-        o.frequency.setValueAtTime(f * mult * 1.02, now);
-        o.frequency.exponentialRampToValueAtTime(f * mult, now + 0.045);
-      }
-      g.gain.value = amp;
-      o.connect(g).connect(lp);
-      o.start(now);
-      o.stop(now + decay + 0.1);
-    }
-    if (len && !swell) {
-      if (!this.pick) {
-        const n = Math.floor(c.sampleRate * 0.015);
-        this.pick = c.createBuffer(1, n, c.sampleRate);
-        const d = this.pick.getChannelData(0);
-        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-      }
-      const src = c.createBufferSource();
-      src.buffer = this.pick;
-      const bp = c.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = Math.min(9000, f * 3);
-      bp.Q.value = 3;
-      const pg = c.createGain();
-      pg.gain.value = 0.6;
-      src.connect(bp).connect(pg).connect(lp);
-      src.start(now);
-    }
-    lp.connect(env).connect(pan).connect(this.bus(voice));
-  },
-  /** One gain per voice between its notes and the mix, so a muted ghost's voice can be cut. */
-  bus(voice) {
-    this.buses ||= [];
-    if (!this.buses[voice]) {
-      const c = this.ctx;
-      const bus = c.createGain();
-      bus.connect(this.out);
-      const send = c.createGain();
-      send.gain.value = 0;
-      const delay = c.createDelay(1);
-      const lp = c.createBiquadFilter();
-      lp.type = 'lowpass';
-      const fb = c.createGain();
-      fb.gain.value = 0;
-      bus.connect(send).connect(delay).connect(lp).connect(this.out);
-      lp.connect(fb).connect(delay);
-      const wow = c.createOscillator();
-      const depth = c.createGain();
-      wow.frequency.value = 0.3;
-      depth.gain.value = 0.0015;
-      wow.connect(depth).connect(delay.delayTime);
-      wow.start();
-      bus.echo = { send, delay, lp, fb };
-      this.buses[voice] = bus;
-    }
-    return this.buses[voice];
-  },
-  /** Sets each take's tape-echo send for a run: older ghosts sit further back, the live take is dry. */
-  mixFor(live) {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (let v = 0; v <= live; v++) {
-      const { send, delay, lp, fb } = this.bus(v).echo;
-      const e = echoSend(live - v);
-      send.gain.setTargetAtTime(e.wet, now, 0.05);
-      delay.delayTime.setTargetAtTime(e.time, now, 0.05);
-      lp.frequency.setTargetAtTime(e.lp, now, 0.05);
-      fb.gain.setTargetAtTime(e.feedback, now, 0.05);
-    }
-  },
-  /** Cuts a voice mid-note with a soft thump and a falling blip, then lets it back in for later runs. */
-  cut(x, voice) {
-    if (!this.ctx || this.muted || state.attract) return;
-    const c = this.ctx;
-    const now = c.currentTime;
-    const g = this.bus(voice).gain;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0, now + 0.05);
-    g.setValueAtTime(0, now + 0.6);
-    g.linearRampToValueAtTime(1, now + 0.7);
-    const pan = c.createStereoPanner();
-    pan.pan.value = Math.max(-0.8, Math.min(0.8, (x / W) * 1.6 - 0.8));
-    pan.connect(this.out);
-    const o = c.createOscillator();
-    const env = c.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(420, now);
-    o.frequency.exponentialRampToValueAtTime(70, now + 0.18);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(0.12, now + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-    o.connect(env).connect(pan);
-    o.start(now);
-    o.stop(now + 0.25);
-    const noise = c.createBufferSource();
-    const len = Math.floor(c.sampleRate * 0.12);
-    noise.buffer = c.createBuffer(1, len, c.sampleRate);
-    const d = noise.buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 900;
-    const ng = c.createGain();
-    ng.gain.value = 0.1;
-    noise.connect(lp).connect(ng).connect(pan);
-    noise.start(now);
-  },
-};
+);
 $('mute').onclick = () => {
   audio.unlock();
   audio.setMuted(!audio.muted);
@@ -1970,6 +1734,20 @@ function strings(who, rec, t) {
   if (who >= state.committed.length) state.current.forEach((p) => add(p, p.id));
   (state.level.seesaws || []).forEach((p, i) => add(p, `L${i}`));
   return out;
+}
+
+/** The x of a gate that opened or shut, or a plate that went down, at tick t. */
+function movedAt(t) {
+  const { gateOpen, platesDown } = state.rec;
+  if (t < 1 || t >= gateOpen.length) return null;
+  const gates = state.level.gates || [];
+  const flipped = gates.findIndex((_, i) => (gateOpen[t] ^ gateOpen[t - 1]) & (1 << i));
+  if (flipped >= 0) {
+    const [ax, , bx] = gates[flipped].wall;
+    return (ax + bx) / 2;
+  }
+  const plate = (state.level.plates || []).find((p) => platesDown[t].includes(p.id) && !platesDown[t - 1].includes(p.id));
+  return plate ? plate.x + plate.w / 2 : null;
 }
 
 function playEvents(t) {
@@ -2022,6 +1800,7 @@ function playEvents(t) {
       ring(ev.x, ev.y, theme.colors.flash, 34);
       kick(2);
     } else if (ev.kind === 'star') {
+      audio.accent(ev.x);
       [7, 12].forEach((s, i) => setTimeout(() => audio.note(W * (0.3 + 0.2 * i), 900, { bright: true, octave: 1 }), i * 70));
       sparks(ev.x, ev.y, theme.colors.star, 16, 240);
       ring(ev.x, ev.y, theme.colors.star, 40);
@@ -2043,6 +1822,7 @@ function playEvents(t) {
       const m = (state.level.mutes || []).find((p) => p.take === ev.echo);
       if (m) ring(m.x + m.w / 2, m.y + m.h / 2, c, Math.max(m.w, m.h) / 2 + 10);
     } else if (ev.kind === 'goal') {
+      audio.accent(ev.x);
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;
       confetti(g.x + g.w / 2, g.y + g.h / 2, [theme.colors.goal, theme.colors.flash, ...theme.colors.takes]);
@@ -2056,6 +1836,8 @@ function playEvents(t) {
     audio.mixFor(takeIndex());
   }
   for (const ev of state.rec.events) if (ev.t === t) emit(ev, 1);
+  const moved = movedAt(t);
+  if (moved != null && fxReady('valve', t)) audio.valve(moved);
   state.committed.forEach((take, i) => {
     const armedAt = state.rec.armedAt[i];
     if (armedAt < 0 || t < armedAt) return;

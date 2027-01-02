@@ -5,6 +5,7 @@ import { calm } from '../fx.js';
 import { bendFor, strokeBent, tintUnder, tintOver } from '../ring.js';
 import { drawBackdrop, drawWalls, drawAtmosphere } from '../atmosphere.js';
 import { theme } from './index.js';
+import sound from './space-sound.js';
 
 const colors = {
   page: '#0d1020',
@@ -1027,6 +1028,7 @@ export default {
   id: 'space',
   name: 'Space',
   colors,
+  sound,
   draw: {
     backdrop,
     walls: drawWalls,

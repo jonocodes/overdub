@@ -8,6 +8,7 @@ import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
 import { strung, ringArc, rewindGlyph } from './space.js';
 import { theme } from './index.js';
+import sound from './studio-sound.js';
 
 const colors = {
   page: '#161615',
@@ -2010,6 +2011,7 @@ export default {
   id: 'studio',
   name: 'Studio',
   colors,
+  sound,
   draw: {
     backdrop,
     walls,

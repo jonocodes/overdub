@@ -7,6 +7,7 @@ import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
 import { strung, ringArc, rewindGlyph } from './space.js';
 import { theme } from './index.js';
+import sound from './steampunk-sound.js';
 
 const colors = {
   page: '#1c120b',
@@ -1875,6 +1876,7 @@ export default {
   id: 'steampunk',
   name: 'Steampunk',
   colors,
+  sound,
   draw: {
     backdrop,
     walls,
