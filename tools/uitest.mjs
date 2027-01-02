@@ -3374,13 +3374,15 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('Ballast: ghost 1 rests on the short arm and pins the seesaw, take 2 rolls down the long arm onto A, and ghost 2 holds the gate open for the golden take 3', async (open) => {
+await test('Ballast: an empty take 1 is dumped off the long arm, the golden ghost 1 pins the seesaw from the short arm, take 2 rolls down the long arm onto A, and ghost 2 holds the gate open for take 3', async (open) => {
   const { page, errors } = await open(board('seesaw-relay'));
-  const got = await page.evaluate(() => {
+  const got = await page.evaluate(async () => {
     const g = window.game;
     const sol = g.state.level.solution;
     const pinned = ((g.state.level.seesaws[0].angle - 25) * Math.PI) / 180;
     const out = {};
+    const empty = (await import('./src/sim.js')).runAll(g.state.level, [[]])[0];
+    out.emptyDumped = Math.max(...empty.seesaws[0].angles) > pinned + 0.8 && Math.abs(empty.seesaws[0].angles.at(-1) - pinned) > 0.05;
     g.place(sol[0]);
     g.run();
     g.finish();
@@ -3403,6 +3405,7 @@ await test('Ballast: ghost 1 rests on the short arm and pins the seesaw, take 2 
     out.saved = localStorage.getItem('overdub.solved');
     return out;
   });
+  expect(got.emptyDumped, `an empty take 1 should tip the seesaw and not pin it: ${JSON.stringify(got)}`);
   expect(Math.abs(got.oneAngle) < 1e-6, `take 1 should leave the seesaw pinned: ${JSON.stringify(got)}`);
   expect(got.twoOnA === 'A', `take 2 should end on A: ${JSON.stringify(got)}`);
   expect(got.heldPinned && got.gateOpenThere, JSON.stringify(got));
