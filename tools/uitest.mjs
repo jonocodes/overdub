@@ -3374,8 +3374,8 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('Round Trip: ghost 1 plays backwards through the portal, in at the exit ring and out of the entrance, and knocks the golden take 2 up the tube onto the goal shelf', async (open) => {
-  const { page, errors } = await open(board('round-trip'));
+await test('Return Ticket: ghost 1 plays backwards through the portal, in at the exit ring and out of the entrance, and knocks the golden take 2 up the tube onto the goal shelf', async (open) => {
+  const { page, errors } = await open(board('return-ticket'));
   await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
   expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
   const got = await page.evaluate(() => {
@@ -3395,7 +3395,7 @@ await test('Round Trip: ghost 1 plays backwards through the portal, in at the ex
   });
   expect(got.reversed && got.inAtExit, `ghost 1 should go in at the exit ring and out of the entrance: ${JSON.stringify(got)}`);
   expect(got.jumpAt < got.knockAt && got.knockAt < got.goalAt, JSON.stringify(got));
-  expect(got.success && got.saved?.includes('round-trip'), `not solved: ${JSON.stringify(got)}`);
+  expect(got.success && got.saved?.includes('return-ticket'), `not solved: ${JSON.stringify(got)}`);
   expect(got.restsInGoal, `the winning marble should come to rest on the goal's shelf: ${JSON.stringify(got)}`);
   expect(errors.length === 0, errors.join('; '));
 });

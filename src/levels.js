@@ -481,8 +481,8 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'round-trip',
-    name: 'Round Trip',
+    id: 'return-ticket',
+    name: 'Return Ticket',
     hint: 'Played backwards, ghost 1 goes in at the ring it came out of and out of the ring it went into, back up the way it fell.',
     takes: 2,
     difficulty: 3,

@@ -99,7 +99,7 @@ const STEPS = {
     { label: 'cheese: no reverse', prior: 'golden:1', type: 'plank', goal: 'success', level: { reverse: [] } },
     { label: 'cheese: no reverse, high take 1', prior: [[{ type: 'plank', x: 400, y: 80, angle: 165 }]], type: 'plank', goal: 'success', level: { reverse: [] } },
   ],
-  'round-trip': [
+  'return-ticket': [
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
     { label: 'take 2 after a low take 1', prior: [[{ type: 'plank', x: 300, y: 200, angle: 150 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
