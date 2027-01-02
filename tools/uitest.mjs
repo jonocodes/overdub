@@ -3772,6 +3772,60 @@ await test('Pre-echo: a take 1 that rolls on past the glass leaves the backwards
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Fast Rewind: ghost 1 plays backwards at double time, marked ◀◀ and 2× in every theme, and the golden take 2 meets it head-on and is knocked up above the spout into the goal', async (open) => {
+  const { page, errors } = await open(board('fast-rewind'));
+  await page.waitForTimeout(100);
+  if (await page.isVisible('#tip')) await page.click('#tip-ok');
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards at double time as ghost 1'), await cardText(page));
+  await page.evaluate(() => game.keep());
+  expect((await status(page)).includes('replay take 1 backwards at double time'), await status(page));
+  const got = await page.evaluate(async () => {
+    const themes = await import('/src/themes/index.js');
+    const { runAll } = await import('/src/sim.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = window.game;
+    const lv = g.state.level;
+    const view = g.state.committed[0].view;
+    const out = { reversed: !!view.reversed, speed: view.speed, themes: {} };
+    for (const id of ['space', 'steampunk', 'studio', 'chalk']) {
+      g.setTheme(id, false);
+      const theme = themes.theme;
+      const [rev, spd] = [theme.draw.reverseBadge, theme.draw.speedBadge];
+      const marks = { rev: 0, spd: 0 };
+      theme.draw.reverseBadge = (c, ...a) => (c.canvas.id === 'board' && marks.rev++, rev(c, ...a));
+      theme.draw.speedBadge = (c, ...a) => (c.canvas.id === 'board' && a[4] === 2 && marks.spd++, spd(c, ...a));
+      g.setTheme(id === 'space' ? 'chalk' : 'space', false);
+      g.setTheme(id, false);
+      await frame();
+      out.themes[id] = marks;
+      theme.draw.reverseBadge = rev;
+      theme.draw.speedBadge = spd;
+    }
+    g.setTheme('space', false);
+    out.forwards = runAll({ ...lv, reverse: [] }, lv.solution)[1].success;
+    out.normal = runAll({ ...lv, speed: {} }, lv.solution)[1].success;
+    g.place(lv.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
+    out.knock = knock && { t: knock.t, x: knock.x };
+    out.goalAt = rec.successTick;
+    out.peak = Math.min(...rec.frames.filter((_, i) => i % 2));
+    out.spoutY = lv.spout.y;
+    out.success = rec.success;
+    out.saved = localStorage.getItem('overdub.solved');
+    return out;
+  });
+  expect(got.reversed && got.speed === 2, `ghost 1 should be reversed and at double time: ${JSON.stringify(got)}`);
+  for (const [id, t] of Object.entries(got.themes)) expect(t.rev > 0 && t.spd > 0, `${id} should mark ghost 1 ◀◀ and 2×: ${JSON.stringify(t)}`);
+  expect(!got.forwards && !got.normal, `the golden should need ghost 1 both backwards and at double time: ${JSON.stringify(got)}`);
+  expect(got.knock && got.knock.x > 430 && got.goalAt > got.knock.t && got.peak < got.spoutY, `ghost 1 should meet you past the hump and knock you above the spout: ${JSON.stringify(got)}`);
+  expect(got.success && got.saved?.includes('fast-rewind'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

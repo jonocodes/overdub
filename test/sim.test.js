@@ -676,6 +676,17 @@ test('a double-time ghost knocks twice as hard: on fast-forward it lifts you abo
   assert.ok(fastKnock.v > 1.6 * slowKnock.v, `knock ${fastKnock.v.toFixed(0)} vs ${slowKnock.v.toFixed(0)}`);
 });
 
+test('fast-rewind: the nine take-1 planks that let an empty take 2 work still need ghost 1 backwards and at double time', () => {
+  const level = LEVELS.find((l) => l.id === 'fast-rewind');
+  const planks = [[140, 290, 165], [170, 260, 165], [190, 240, 165], [200, 330, 30], [150, 280, 165], [190, 220, 165], [150, 220, 165], [150, 290, 165], [190, 300, 30]];
+  const wins = (lvl, [x, y, angle]) => runAll(lvl, [[{ type: 'plank', x, y, angle }], []])[1].success;
+  for (const p of planks) {
+    assert.ok(wins(level, p), `${p} solves`);
+    assert.ok(!wins({ ...level, reverse: [] }, p), `${p} fails forwards`);
+    assert.ok(!wins({ ...level, speed: {} }, p), `${p} fails at normal speed`);
+  }
+});
+
 test('a half-time ghost holds a plate twice as long and arrives twice as late; it arms once you pull away', () => {
   const level = { walls: [[20, 560, 780, 560]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, plates: [{ id: 'A', x: 380, y: 280, w: 40, h: 40 }], gates: [] };
   const pass = ghost((t) => (t >= 100 && t < 160 ? [400, 300] : [700, 100]), 300);
