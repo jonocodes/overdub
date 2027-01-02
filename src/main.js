@@ -1389,26 +1389,35 @@ const homeFor = (take, t) => (take.view.reversed && t >= take.view.ticks ? t - t
 const HOME_FADE = 24;
 
 /** The ◀◀ beside a reversed ghost and the 2× or ½× beside a retimed one, kept at least ~11 CSS px tall however small the board is shown. */
+/** Returns the box the badges cover, so the ghost's tag can keep off them. */
 function ghostMarks(c, x, y, view, color, alpha = 1) {
-  if (!view.reversed && !view.speed) return;
+  if (!view.reversed && !view.speed) return null;
   const k = Math.max(1, 11 / (9 * ((canvas.clientWidth || W) / W)));
-  let by = y - R + 1 + 3 * (k - 1);
+  const top = y - R + 1 + 3 * (k - 1);
+  let by = top;
+  let left = x;
   c.globalAlpha = alpha;
   if (view.reversed) {
     theme.draw.reverseBadge(c, x - R - 3 - 6 * k, by, color, k);
+    left = Math.min(left, x - R - 3 - 11.8 * k);
     by += 10 * k;
   }
-  if (view.speed) theme.draw.speedBadge(c, x - R - 3 - 7.6 * k, by, color, k, view.speed);
+  if (view.speed) {
+    theme.draw.speedBadge(c, x - R - 3 - 7.6 * k, by, color, k, view.speed);
+    left = Math.min(left, x - R - 3 - 15.2 * k);
+  } else by -= 10 * k;
   c.globalAlpha = 1;
+  return { x: left, y: top - 4.5 * k, w: x - R - left, h: by - top + 9 * k };
 }
 
 const placedLabels = [];
 const lastSpot = new Map();
 /** A ghost's name tag: beside it, or the first of a few spots round it that's clear of walls and other labels, keeping last frame's spot while that stays clear. */
-function label(c, x, y, text, color) {
+function label(c, x, y, text, color, avoid = null) {
   theme.draw.ghostLabel(c, x, y, text, color, (w) => {
     const walls = [...obstacles(state.level), ...seesawWalls];
-    const taken = (lx, ly) => placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12);
+    const onBadges = (lx, ly) => avoid && lx < avoid.x + avoid.w && lx + w > avoid.x && ly - 10 < avoid.y + avoid.h && ly + 2 > avoid.y;
+    const taken = (lx, ly) => onBadges(lx, ly) || placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12);
     const spotOf = ([dx, dy]) => [dx < 0 ? x + dx - w : x + dx, y + dy];
     const onBoard = ([lx, ly]) => lx > 2 && lx + w < W - 2 && ly > 12 && ly < H - 2;
     const hits = ([lx, ly]) => walls.filter((wl) => crosses(wl, { x: lx, y: ly - 10, w, h: 12 }, 1)).length + (taken(lx, ly) ? 2 : 0);
@@ -1572,8 +1581,8 @@ function drawScene() {
       ctx.globalAlpha = fade;
       theme.draw.marble(ctx, x, y, theme.colors.takes[i], 'armed', peek == null ? 0 : spinAt(v, peek), i + 1);
       ctx.globalAlpha = 1;
-      ghostMarks(ctx, x, y, v, theme.colors.takes[i], fade);
-      if (home < 0) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
+      const badges = ghostMarks(ctx, x, y, v, theme.colors.takes[i], fade);
+      if (home < 0) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i], badges);
     });
     drawRewind(ctx);
     if (peek != null && state.lastRec) {
@@ -1633,8 +1642,8 @@ function drawScene() {
     }
     if (armed) theme.draw.afterimages(ctx, v, t, theme.colors.takes[i]);
     theme.draw.marble(ctx, x, y, theme.colors.takes[i], armed ? 'armed' : 'unarmed', spinAt(v, t), i + 1);
-    ghostMarks(ctx, x, y, v, theme.colors.takes[i]);
-    if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
+    const badges = ghostMarks(ctx, x, y, v, theme.colors.takes[i]);
+    if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i], badges);
   });
   theme.draw.trail(ctx, rec, t, theme.colors.live, 0.35);
   theme.draw.comet(ctx, rec, t, { avoid: state.level.goal });

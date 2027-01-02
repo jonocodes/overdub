@@ -4242,6 +4242,42 @@ await test('steampunk: picking it from the 🎨 menu restyles the page and redra
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('phone: a ghost tag keeps off its own ◀◀ and 2× badges (Fast Rewind, Overtake, Half Time, Rewind, Fast Forward), in every theme', async (open) => {
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    for (const id of ['fast-rewind', 'double-relay', 'half-time', 'rewind', 'fast-forward']) {
+      const { page, errors } = await open(`${board(id)}&theme=${theme}`, null, PHONE);
+      await themed(page, theme);
+      const bad = await page.evaluate(async () => {
+        const { theme } = await import('./src/themes/index.js');
+        const g = window.game;
+        const lv = g.state.level;
+        lv.solution.forEach((take, k) => { g.place(take); g.run(); if (k < lv.solution.length - 1) { g.finish(); g.keep(); } });
+        g.state.paused = true;
+        const { ghostLabel, reverseBadge, speedBadge } = theme.draw;
+        const found = [];
+        for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          g.state.tick = Math.floor(g.state.rec.ticks * f);
+          const badges = [];
+          const tags = [];
+          theme.draw.reverseBadge = (c, x, y, color, s = 1) => (badges.push({ x: x - 5.8 * s, y: y - 4.5 * s, w: 11.6 * s, h: 9 * s }), reverseBadge(c, x, y, color, s));
+          theme.draw.speedBadge = (c, x, y, color, s = 1, sp) => (badges.push({ x: x - 7.6 * s, y: y - 4.5 * s, w: 15.2 * s, h: 9 * s }), speedBadge(c, x, y, color, s, sp));
+          theme.draw.ghostLabel = (c, x, y, text, color, place) => ghostLabel(c, x, y, text, color, (w) => { const at = place(w); tags.push({ text, x: at[0], y: at[1] - 10, w, h: 12 }); return at; });
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          theme.draw.reverseBadge = reverseBadge;
+          theme.draw.speedBadge = speedBadge;
+          theme.draw.ghostLabel = ghostLabel;
+          const meet = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+          for (const t of tags) if (badges.some((b) => meet(t, b))) found.push(`${t.text} at ${f}`);
+        }
+        return [...new Set(found)];
+      });
+      if (bad.length || errors.length) out.push(`${theme} ${id}: ${bad.join(', ')} ${errors.join('; ')}`);
+    }
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 await browser.close();
 if (failed) {
   console.log(`${failed} failed`);
