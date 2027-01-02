@@ -3374,7 +3374,39 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+await test('Half Time: the golden waits on the trapdoor until ghost 1, at half time, crosses plate A long after you did, and solves; at normal speed it cannot', async (open) => {
+  const { page, errors } = await open(board('half-time'));
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('plays at half time'), await page.textContent('#tip-text'));
+  await page.click('#tip-ok');
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays at half time as ghost 1'), await cardText(page));
+  const got = await page.evaluate(async () => {
+    const { runAll } = await import('/src/sim.js');
+    const g = window.game;
+    g.keep();
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const presses = [];
+    rec.platesDown.forEach((d, t) => d.includes('A') && !rec.platesDown[t - 1]?.includes('A') && presses.push(t));
+    const opened = presses.at(-1);
+    return { success: rec.success, presses, yAtOpen: rec.frames[2 * opened + 1], normal: runAll({ ...g.state.level, speed: {} }, g.state.level.solution).at(-1).success };
+  });
+  expect(got.success, 'the golden did not solve');
+  expect(got.presses.length === 2 && got.presses[1] > 1.8 * got.presses[0], `you cross A, then ghost 1 crosses it about twice as late: ${JSON.stringify(got.presses)}`);
+  expect(got.yAtOpen > 420, `you should already be at the trapdoor when the slow ghost reaches A: y ${got.yAtOpen}`);
+  expect(!got.normal, 'at normal speed the same machine should miss');
+  await page.waitForFunction(() => game.state.mode === 'result' || game.state.encore, null, { timeout: 30000 });
+  if (await page.evaluate(() => !!game.state.encore)) await page.keyboard.press('Escape');
+  await page.waitForFunction(() => game.state.mode === 'result' && !game.state.encore, null, { timeout: 30000 });
+  const story = await cardText(page);
+  expect(story.includes('ghost 1, at half time, held plate A'), story);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+const PHONE ={ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const centre = async (page, sel) => {
