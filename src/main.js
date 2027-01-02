@@ -1149,16 +1149,17 @@ function tagged(labels, hook, fit) {
   for (const l of labels.slice(n)) l.room = fit;
 }
 
-const zoneFit = (z) => ({ box: z, corner: 'br', longest: (text) => text });
-const fanFit = (f) => ({ box: f, corner: 'bl', longest: (text) => (f.when?.length && !text.endsWith(' (off)') ? `${text} (off)` : text) });
+const zoneFit = (z) => ({ box: z, drawn: 'br', corner: z.corner || 'br', longest: (text) => text });
+const fanFit = (f) => ({ box: f, drawn: 'bl', corner: 'bl', longest: (text) => (f.when?.length && !text.endsWith(' (off)') ? `${text} (off)` : text) });
 const labelSize = (l) => l.size ?? +(/(\d+(?:\.\d+)?)px/.exec(l.font || '')?.[1] ?? 10);
 
-/** Shifts a theme's label by as much as its clear spot is from its usual corner. */
+/** Shifts a theme's label from the corner the theme drew it in to its clear spot in the board's chosen corner. */
 function moveClear(c, lv, l) {
   const w = theme.draw.labelWidth(c, { ...l, text: l.room.longest(l.text) });
-  const home = clearSpot(lv, l.room, w, labelSize(l), true);
+  const left = (s, corner) => (corner[1] === 'r' ? s.x - w : s.x);
+  const home = clearSpot(lv, { ...l.room, corner: l.room.drawn }, w, labelSize(l), true);
   const to = clearSpot(lv, l.room, w, labelSize(l));
-  l.x += to.x - home.x;
+  l.x += left(to, l.room.corner) - left(home, l.room.drawn);
   l.y += to.y - home.y;
 }
 
@@ -1176,18 +1177,19 @@ function crosses([ax, ay, bx, by], r, pad = 3) {
 }
 
 const spots = new WeakMap();
-/** Where a label sits in its box: its usual corner, or the nearest spot along the bottom row, then the top row, then rows up from the bottom, that no wall crosses. */
+/** Where a label sits in its box: its corner (`br`, `bl`, `tr` or `tl`), or the nearest spot along that corner's row, then the opposite row, then rows up from the bottom, that no wall crosses. */
 function clearSpot(lv, { box: b, corner }, w, h, usual = false) {
   const key = `${Math.round(w)}|${h}|${b.x},${b.y},${b.w},${b.h}|${corner}|${usual}`;
   let cache = spots.get(lv);
   if (!cache) spots.set(lv, (cache = new Map()));
   if (cache.has(key)) return cache.get(key);
-  const right = corner === 'br';
+  const right = corner[1] === 'r';
   const bottom = b.y + b.h - 5;
-  const home = { x: right ? b.x + b.w - 6 : b.x + 4, y: bottom };
+  const top = b.y + h + 4;
+  const home = { x: right ? b.x + b.w - 6 : b.x + 4, y: corner[0] === 't' ? top : bottom };
   let pick = home;
   if (!usual) {
-    const rows = [bottom, b.y + h + 4];
+    const rows = corner[0] === 't' ? [top, bottom] : [bottom, top];
     for (let y = bottom - 2 * h; y > b.y + 2 * h; y -= h) rows.push(y);
     const walls = obstacles(lv);
     search: for (const y of rows) {
@@ -1381,7 +1383,7 @@ function reserveLabels(lv) {
   const fitted = (fit, text) => {
     const w = theme.draw.labelWidth(ctx, { text: fit.longest(text), font: '600 10px system-ui' });
     const s = clearSpot(lv, fit, w, 10);
-    add(fit.corner === 'br' ? s.x - w : s.x, s.y, w);
+    add(fit.corner[1] === 'r' ? s.x - w : s.x, s.y, w);
   };
   for (const z of lv.noBuild || []) fitted(zoneFit(z), 'NO PARTS HERE');
   for (const f of lv.fans || []) fitted(fanFit(f), f.when?.length ? `fan: ${f.when.join('+')}` : 'fan');

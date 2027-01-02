@@ -151,6 +151,7 @@ const STEPS = {
     { label: 'cheese: take 3, empty 1', prior: [[], [{ type: 'plank', x: 260, y: 180, angle: 90 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 3, empty 2', prior: [[{ type: 'plank', x: 370, y: 130, angle: 150 }], []], type: 'plank', goal: 'success' },
     { label: 'cheese: no reverse', prior: 'golden:2', type: 'plank', goal: 'success', level: { reverse: [] } },
+    { label: 'alt: take 3, empty 2 (knocked onto A)', prior: [[{ type: 'plank', x: 360, y: 90, angle: 165 }], []], type: 'plank', goal: 'success' },
   ],
   'echo-of-an-echo': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },

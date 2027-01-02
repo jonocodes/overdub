@@ -3127,6 +3127,27 @@ await test('Retrograde: ghost 1 plays backwards and knocks the golden take 3 up 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('labels: a no-parts zone can put its label in another corner (Retrograde keeps its pit label clear of the resting ghost), in every theme', async (open) => {
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    const { page, errors } = await open(`${board('retrograde')}&theme=${theme}`);
+    await themed(page, theme);
+    const got = await page.evaluate(async () => {
+      const { theme } = await import('./src/themes/index.js');
+      const real = theme.draw.labels;
+      let seen = [];
+      theme.draw.labels = (c, labels) => ((seen = labels.filter((l) => /^no parts here$/i.test(l.text)).map((l) => ({ x: l.x, y: l.y }))), real(c, labels));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      theme.draw.labels = real;
+      const z = window.game.state.level.noBuild.find((q) => q.corner === 'tr');
+      return { seen, z };
+    });
+    const inTopRight = got.z && got.seen.some((l) => l.y < got.z.y + 40 && l.x > got.z.x + got.z.w / 2);
+    if (!inTopRight || errors.length) out.push(`${theme}: ${JSON.stringify(got)} ${errors.join('; ')}`);
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
