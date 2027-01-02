@@ -261,6 +261,44 @@ function plate(c, p, { on }, labels) {
   labels.push({ text: p.id, x: p.x + p.w / 2 - 4, y: p.y - 4, color: on ? C.plate : C.plate + '99', font: '700 13px system-ui' });
 }
 
+/** Scales what's drawn next by `k` about (x, y), so a small mark stays readable on a phone-sized board. */
+export function grow(c, x, y, k) {
+  c.translate(x, y);
+  c.scale(k, k);
+  c.translate(-x, -y);
+}
+
+/** Where a toggle plate's latch sits: centred, in the plate's upper half. */
+export const latchAt = (p) => [p.x + p.w / 2, p.y + Math.min(p.h * 0.45, 18)];
+
+/**
+ * A toggle plate's two-position latch, drawn over its plate: the knob sits right and filled while the plate is
+ * flipped on, left and hollow while it's off. A ⇄ beside the plate's letter marks it as a switch.
+ */
+function latch(c, p, { on, scale = 1 }, labels) {
+  const C = theme.colors;
+  const [cx, cy] = latchAt(p);
+  const w = 26;
+  const h = 12;
+  c.save();
+  grow(c, cx, cy, scale);
+  c.beginPath();
+  c.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+  c.fillStyle = on ? C.plate + '55' : C.plate + '14';
+  c.fill();
+  c.lineWidth = 1.5;
+  c.strokeStyle = on ? C.plate : C.plate + '99';
+  c.stroke();
+  c.beginPath();
+  c.arc(cx + (on ? 1 : -1) * (w / 2 - h / 2), cy, h / 2 - 2.5, 0, Math.PI * 2);
+  if (on) {
+    c.fillStyle = C.plate;
+    c.fill();
+  } else c.stroke();
+  c.restore();
+  labels.push({ text: '⇄', x: p.x + p.w / 2 + 8, y: p.y - 4, color: on ? C.plate : C.plate + '99', font: '700 13px system-ui' });
+}
+
 function gate(c, [ax, ay, bx, by], { open }) {
   const C = theme.colors;
   if (open) {
@@ -1038,6 +1076,7 @@ export default {
     portal,
     star,
     plate,
+    latch,
     mute,
     gate,
     gateDelay,

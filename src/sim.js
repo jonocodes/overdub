@@ -309,6 +309,7 @@ export function runTake(level, parts, echoes = []) {
   const gates = (level.gates || []).map((g) => ({ seg: wallSegment(g.wall), needs: g.opensWhen, delay: g.delay || 0, held: [] }));
   const tallies = (level.tallies || []).map((t) => ({ seg: wallSegment(t.wall), need: t.need, touched: new Set(), touches: [], brokenAt: -1 }));
   const plates = level.plates || [];
+  const toggles = plates.filter((p) => p.toggle).map((p) => ({ p, on: false, live: false }));
   const fans = level.fans || [];
   const portals = level.portals || [];
   const mutes = level.mutes || [];
@@ -332,11 +333,13 @@ export function runTake(level, parts, echoes = []) {
   for (; t < MAX_TICKS; t++) {
     const pressed = new Set();
     for (const p of plates) {
+      if (p.toggle) continue;
       if (inRect(b.x, b.y, p)) pressed.add(p.id);
       echoes.forEach((e, i) => {
         if (heard(i) && inRect(...echoPos(e, t), p)) pressed.add(p.id);
       });
     }
+    for (const tg of toggles) flipToggle(tg, t, b, echoes, (i) => armedAt[i] >= 0 && heard(i), events, pressed);
     platesDown.push([...pressed].sort().join(''));
     let openMask = 0;
     gates.forEach((g, i) => {
@@ -512,6 +515,28 @@ export function runTake(level, parts, echoes = []) {
     starAt,
     successTick,
   };
+}
+
+/**
+ * A toggle plate flips on each arrival: a marble in it this tick that wasn't last tick. A ghost's arrivals come from
+ * its recording, one tick behind like the live marble's, so it replays them at the ticks it made them, and only
+ * count while it is solid and heard.
+ */
+function flipToggle(tg, t, b, echoes, counts, events, pressed) {
+  const { p } = tg;
+  const flip = (x, y, echo) => {
+    tg.on = !tg.on;
+    events.push({ t, kind: 'flip', x, y, plate: p.id, on: tg.on, echo });
+  };
+  const live = inRect(b.x, b.y, p);
+  if (live && !tg.live) flip(b.x, b.y, -1);
+  tg.live = live;
+  echoes.forEach((e, i) => {
+    if (t < 1 || !counts(i)) return;
+    const [x, y] = echoPos(e, t - 1);
+    if (inRect(x, y, p) && !(t >= 2 && inRect(...echoPos(e, t - 2), p))) flip(x, y, i);
+  });
+  if (tg.on) pressed.add(p.id);
 }
 
 /** Whether a delayed gate still has a press or release on its way, so a marble waiting at it isn't done yet. */

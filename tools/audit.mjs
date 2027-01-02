@@ -57,6 +57,13 @@ const STEPS = {
     { label: 'cheese: fan first, then A', prior: [[{ type: 'plank', x: 430, y: 130, angle: 30 }], [{ type: 'plank', x: 380, y: 220, angle: 150 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 3, no fan', prior: 'golden:2', type: 'plank', goal: 'success', level: { fans: [] } },
   ],
+  'light-switch': [
+    { label: 'take 1 -> plate B', prior: [], type: 'plank', goal: 'B' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: A holds, not flips', prior: 'golden:1', type: 'plank', goal: 'success', level: { plates: [{ id: 'A', x: 300, y: 253, w: 200, h: 50 }, { id: 'B', x: 24, y: 520, w: 132, h: 38 }] } },
+  ],
   'third-time': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },

@@ -5,7 +5,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung, ringArc, rewindGlyph } from './space.js';
+import { strung, ringArc, rewindGlyph, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './steampunk-sound.js';
 
@@ -665,6 +665,46 @@ function plate(c, p, { on }, labels) {
   }
   c.restore();
   labels.push({ tag: p.id, x: p.x + p.w / 2, y: p.y - 8, lit: on });
+}
+
+/** A toggle plate's latch as a brass lever on an escutcheon: thrown right, with a lamp lit, while the plate is flipped on. */
+function latch(c, p, { on, scale = 1 }, labels) {
+  const [cx, cy] = latchAt(p);
+  c.save();
+  grow(c, cx, cy, scale);
+  if (on) {
+    const glow = c.createRadialGradient(cx + 16, cy - 2, 1, cx + 16, cy - 2, 12);
+    glow.addColorStop(0, 'rgba(255,200,100,.8)');
+    glow.addColorStop(1, 'rgba(255,160,60,0)');
+    c.fillStyle = glow;
+    c.fillRect(cx + 4, cy - 14, 24, 24);
+  }
+  c.fillStyle = 'rgba(0,0,0,.45)';
+  c.beginPath();
+  c.roundRect(cx - 14, cy - 4, 30, 13, 4);
+  c.fill();
+  c.fillStyle = brassGradient(c, cy - 6, cy + 7, ['#efd38a', '#c29340', '#86591c', '#3e260a']);
+  c.beginPath();
+  c.roundRect(cx - 15, cy - 6, 30, 13, 4);
+  c.fill();
+  c.strokeStyle = '#3a2208';
+  c.lineWidth = 0.8;
+  c.stroke();
+  line(c, cx - 9, cy + 2, cx + 9, cy + 2, 2.2, 'rgba(30,15,3,.85)');
+  const tx = cx + (on ? 9 : -9);
+  line(c, cx, cy + 3, tx, cy - 9, 2.6, '#2a1806');
+  line(c, cx, cy + 2, tx, cy - 10, 1.5, on ? '#fff0c0' : '#d7a84f');
+  rivet(c, tx, cy - 10, 2.6);
+  rivet(c, cx, cy + 2, 2);
+  c.fillStyle = on ? '#ffd27a' : '#4a2e0c';
+  c.beginPath();
+  c.arc(cx + 16, cy - 2, 2.4, 0, TAU);
+  c.fill();
+  c.strokeStyle = '#2a1806';
+  c.lineWidth = 0.8;
+  c.stroke();
+  c.restore();
+  labels.push({ text: '⇄', x: p.x + p.w / 2 + 11, y: p.y - 4, color: theme.colors.plate, font: '700 13px system-ui' });
 }
 
 function mute(c, m, { t, at, thumb }, labels) {
@@ -1885,6 +1925,7 @@ export default {
     portal,
     star,
     plate,
+    latch,
     mute,
     gate,
     gateDelay,

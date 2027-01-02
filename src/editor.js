@@ -27,7 +27,7 @@ const TOOLS = [
   { id: 'goal', label: 'Goal', key: 'g', help: 'Drag a box for the goal. There is one goal, so drawing a new one moves it.', icon: (C) => svg(`<rect x="3.5" y="7.5" width="17" height="11" fill="${C.goal}" fill-opacity=".19" stroke="${C.goal}" stroke-dasharray="3 2"/>`) },
   { id: 'spout', label: 'Spout', key: 's', help: 'Click where the marble starts.', icon: (C) => svg(`<circle cx="12" cy="12" r="6.5" fill="${C.live}"/><path d="M8.6 11.2a3.6 3.6 0 0 1 4.6-2.6" stroke="${C.spout}" stroke-width="1.6" fill="none"/>`) },
   { id: 'star', label: 'Star', key: 't', help: 'Click to place the bonus ★ that a marble (or ghost) can grab.', icon: (C) => svg(`<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="${C.star}"/>`) },
-  { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down.', icon: (C) => svg(`<rect x="3" y="9" width="18" height="9" fill="${C.plate}" fill-opacity=".2"/><rect x="3" y="15" width="18" height="3" fill="${C.plate}"/>`) },
+  { id: 'plate', label: 'Plate', key: 'p', help: 'Drag a box for a pressure plate (A, B, …). A marble resting in it, or a ghost, holds it down; select it to make it a toggle.', icon: (C) => svg(`<rect x="3" y="9" width="18" height="9" fill="${C.plate}" fill-opacity=".2"/><rect x="3" y="15" width="18" height="3" fill="${C.plate}"/>`) },
   { id: 'gate', label: 'Gate', key: 'd', help: 'Drag a line for a gate. It opens while every plate is pressed; select it to tie it to one plate or add a delay.', icon: (C) => svg(`<rect x="10" y="3" width="4.5" height="18" rx="2" fill="${C.gate}"/>`) },
   { id: 'glass', label: 'Glass', key: 'l', help: 'Drag a line for a glass pane. It shatters once enough different marbles touch it.', icon: (C) => svg(`<rect x="9" y="3" width="6" height="18" fill="${C.glass}" fill-opacity=".25" stroke="${C.glass}" stroke-width="1.2"/><path d="M10 10l4-3M10 16l4-3" stroke="${C.glassShine}" stroke-width=".9"/>`) },
   { id: 'fan', label: 'Fan', key: 'f', help: 'Drag a box of moving air. Select it to set which way it blows and which plate switches it on.', icon: (C) => svg(`<rect x="4.5" y="3.5" width="15" height="17" fill="${C.fan}" fill-opacity=".08" stroke="${C.fan}" stroke-opacity=".53" stroke-dasharray="2.5 2"/><path d="M9 18V7.5M15 18V7.5M6.6 10L9 7.5l2.4 2.5M12.6 10L15 7.5l2.4 2.5" stroke="${C.fan}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`) },
@@ -915,6 +915,19 @@ export function createEditor(api) {
         el.append(stepRow('Delay', at, (d) => change(() => (gate.delay = GATE_DELAYS[clamp(at + d, 0, last)])), 0, last, '', gate.delay ? delayText(gate.delay) : 'none'));
       }
       if (gate.delay && draft.plates.length) el.append(span(`Opens ${delayText(gate.delay)} after its plates are pressed, and shuts ${delayText(gate.delay)} after they're let go.`, 'ed-note'));
+    } else if (ref.kind === 'plate') {
+      const p = draft.plates[ref.i];
+      const row = chips('', []);
+      const b = document.createElement('button');
+      b.textContent = '⇄ Toggle';
+      b.className = 'ed-toggle';
+      b.classList.toggle('active', !!p.toggle);
+      b.setAttribute('aria-pressed', !!p.toggle);
+      b.title = 'Each arrival flips the plate on or off, instead of holding it only while a marble sits on it';
+      b.onclick = () => change(() => (p.toggle ? delete p.toggle : (p.toggle = true)));
+      row.append(b);
+      el.append(row);
+      el.append(span(p.toggle ? 'A switch: every marble or solid ghost that arrives flips it, so a second arrival shuts it again.' : 'Held down while a marble or a ghost sits on it.', 'ed-note'));
     } else if (ref.kind === 'glass') {
       const pane = draft.glass[ref.i];
       el.append(stepRow('Marbles to break it', pane.need, (d) => change(() => (pane.need = clamp(pane.need + d, 2, LIMITS.need))), 2, LIMITS.need));

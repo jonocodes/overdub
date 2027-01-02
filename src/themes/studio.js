@@ -6,7 +6,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung, ringArc, rewindGlyph } from './space.js';
+import { strung, ringArc, rewindGlyph, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './studio-sound.js';
 
@@ -676,6 +676,58 @@ function plate(c, p, { on }, labels) {
   c.fill();
   c.restore();
   labels.push({ key: p.id, x: p.x + p.w / 2, y: p.y - 10, lit: on });
+}
+
+/** A toggle plate's latch as a bat-handle switch on a hex nut, printed OFF and ON either side: thrown right, LED lit, while flipped on. */
+function latch(c, p, { on, scale = 1 }, labels) {
+  const [cx, cy] = latchAt(p);
+  c.save();
+  grow(c, cx, cy, scale);
+  print(c, 'OFF', cx - 9, cy + 7, on ? 'rgba(255,236,200,.35)' : 'rgba(255,236,200,.9)', 6, 'right');
+  print(c, 'ON', cx + 9, cy + 7, on ? '#ffd27a' : 'rgba(255,236,200,.35)', 6, 'left');
+  c.fillStyle = 'rgba(0,0,0,.6)';
+  c.beginPath();
+  for (let k = 0; k < 6; k++) c.lineTo(cx + 1 + Math.cos((k * TAU) / 6) * 5, cy + 5 + Math.sin((k * TAU) / 6) * 5);
+  c.fill();
+  const nut = c.createLinearGradient(0, cy - 2, 0, cy + 8);
+  nut.addColorStop(0, '#d9dce2');
+  nut.addColorStop(1, '#5d6068');
+  c.fillStyle = nut;
+  c.beginPath();
+  for (let k = 0; k < 6; k++) c.lineTo(cx + Math.cos((k * TAU) / 6) * 5, cy + 3 + Math.sin((k * TAU) / 6) * 5);
+  c.fill();
+  const tx = cx + (on ? 8 : -8);
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(0,0,0,.7)';
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(cx + 1, cy + 4);
+  c.lineTo(tx + 1, cy - 8);
+  c.stroke();
+  c.strokeStyle = '#eef0f4';
+  c.lineWidth = 2.6;
+  c.beginPath();
+  c.moveTo(cx, cy + 3);
+  c.lineTo(tx, cy - 9);
+  c.stroke();
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.arc(tx, cy - 9, 2.4, 0, TAU);
+  c.fill();
+  const lx = cx + 18;
+  if (on) {
+    const g = c.createRadialGradient(lx, cy - 4, 0.5, lx, cy - 4, 8);
+    g.addColorStop(0, 'rgba(90,255,150,.7)');
+    g.addColorStop(1, 'rgba(90,255,150,0)');
+    c.fillStyle = g;
+    c.fillRect(lx - 8, cy - 12, 16, 16);
+  }
+  c.fillStyle = on ? '#8dffb0' : '#1c3324';
+  c.beginPath();
+  c.arc(lx, cy - 4, 2.2, 0, TAU);
+  c.fill();
+  c.restore();
+  labels.push({ text: '⇄', x: p.x + p.w / 2 + 11, y: p.y - 5, color: on ? '#ffd27a' : 'rgba(255,177,59,.7)', font: '700 15px system-ui' });
 }
 
 function mute(c, m, { t, at, thumb }, labels) {
@@ -2020,6 +2072,7 @@ export default {
     portal,
     star,
     plate,
+    latch,
     mute,
     gate,
     gateDelay,

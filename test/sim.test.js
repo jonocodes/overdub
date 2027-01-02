@@ -460,3 +460,82 @@ test('a reversed ghost that has rolled home into the spout is gone: it no longer
   const stuck = runTake({ ...level, reverse: [] }, parts, [parked]);
   assert.ok(late(stuck).length > 0, 'the same frames left parked in the spout would keep knocking you');
 });
+
+const TOGGLE_LEVEL = {
+  walls: [[20, 560, 780, 560]],
+  spout: { x: 700, y: 30 },
+  goal: { x: 0, y: 0, w: 1, h: 1 },
+  plates: [{ id: 'A', x: 80, y: 280, w: 40, h: 40, toggle: true }],
+  gates: [{ wall: [300, 400, 300, 560], opensWhen: ['A'] }],
+};
+const flips = (rec) => rec.events.filter((e) => e.kind === 'flip').map(({ t, on, echo }) => ({ t, on, echo }));
+
+test('a toggle plate flips on each arrival and its gate follows the latched state, not the press', () => {
+  const twice = ghost((t) => ((t >= 50 && t < 100) || (t >= 200 && t < 250) ? [100, 300] : [500, 100]));
+  const rec = runTake(TOGGLE_LEVEL, [], [twice]);
+  assert.deepEqual(flips(rec), [{ t: 51, on: true, echo: 0 }, { t: 201, on: false, echo: 0 }], 'a ghost flips it one tick behind its frames, like the live marble');
+  rec.platesDown.forEach((down, t) => assert.equal(down, t >= 51 && t < 201 ? 'A' : '', `plate at tick ${t}`));
+  rec.gateOpen.forEach((open, t) => assert.equal(!!open, t >= 51 && t < 201, `gate at tick ${t}`));
+  const sitting = runTake(TOGGLE_LEVEL, [], [ghost((t) => (t >= 50 ? [100, 300] : [500, 100]))]);
+  assert.equal(flips(sitting).length, 1, 'resting on it is one arrival');
+  assert.equal(sitting.platesDown.at(-1), 'A');
+  const two = runTake(TOGGLE_LEVEL, [], [ghost((t) => (t >= 50 ? [100, 300] : [500, 100])), ghost((t) => (t >= 80 ? [100, 300] : [500, 150]))]);
+  assert.equal(two.platesDown.at(-1), '', 'a second ghost arriving flips it back off');
+});
+
+test('a toggle plate ignores a ghost while it still overlaps you, so a take with no new parts flips it the same', () => {
+  const level = { ...TOGGLE_LEVEL, spout: { x: 100, y: 30 } };
+  const one = runTake(level, [], []);
+  assert.deepEqual(flips(one).map((f) => f.echo), [-1]);
+  const two = runTake(level, [], [one]);
+  assert.equal(two.armedAt[0], -1);
+  assert.deepEqual(flips(two), flips(one), 'only you count: the ghost in your shadow is not a second arrival');
+  assert.deepEqual(two.frames.slice(0, one.frames.length), one.frames);
+});
+
+test('a ghost replays its toggle arrivals at the ticks it made them live, once it is solid', () => {
+  const level = { ...TOGGLE_LEVEL, spout: { x: 100, y: 30 } };
+  const one = runTake(level, [], []);
+  const two = runTake(level, [{ type: 'plank', x: 100, y: 90, angle: 30 }], [one]);
+  assert.ok(two.armedAt[0] >= 0 && two.armedAt[0] < flips(one)[0].t);
+  assert.deepEqual(flips(two), [{ ...flips(one)[0], echo: 0 }]);
+});
+
+test('a muted ghost no longer flips a toggle plate', () => {
+  const level = { ...MUTE_LEVEL, plates: [{ id: 'A', x: 380, y: 280, w: 40, h: 40, toggle: true }] };
+  const late = ghost((t) => (t < 100 ? [700, 100] : [400, 300]));
+  const heard = runTake({ ...level, mutes: [] }, [], [late]);
+  assert.deepEqual(flips(heard), [{ t: 101, on: true, echo: 0 }]);
+  const muted = runTake(level, [], [late]);
+  assert.ok(muted.mutedAt[0] > 0 && muted.mutedAt[0] < 100);
+  assert.deepEqual(flips(muted), []);
+  assert.ok(muted.platesDown.every((p) => p === ''));
+});
+
+test('a delayed gate follows a toggle plate late: it opens `delay` ticks after the flip on and shuts `delay` after the flip off', () => {
+  const twice = ghost((t) => ((t >= 50 && t < 100) || (t >= 200 && t < 250) ? [100, 300] : [500, 100]));
+  const rec = runTake({ ...TOGGLE_LEVEL, gates: [{ ...TOGGLE_LEVEL.gates[0], delay: 60 }] }, [], [twice]);
+  rec.gateOpen.forEach((open, t) => assert.equal(!!open, t >= 111 && t < 261, `gate at tick ${t}`));
+});
+
+test('boards without toggle plates replay bit for bit whether or not they say so', () => {
+  for (const level of LEVELS.filter((l) => l.plates?.length && !l.plates.some((p) => p.toggle))) {
+    const plain = runAll(level, level.solution);
+    const said = runAll({ ...level, plates: level.plates.map((p) => ({ ...p, toggle: false })) }, level.solution);
+    assert.deepEqual(said.map(hashRecording), plain.map(hashRecording), level.id);
+    assert.deepEqual(said.map((r) => r.platesDown), plain.map((r) => r.platesDown), level.id);
+    assert.ok(plain.every((r) => !r.events.some((e) => e.kind === 'flip')), level.id);
+  }
+});
+
+test('light-switch: landing on A again shuts the trapdoor ghost 1 opened, and as a hold plate A opens nothing', () => {
+  const level = LEVELS.find((l) => l.id === 'light-switch');
+  const [one, two] = runAll(level, level.solution);
+  assert.deepEqual(flips(one).map((f) => f.on), [true]);
+  assert.ok(two.success && !flips(two).some((f) => f.echo === -1), 'the golden take 2 flies over A');
+  const [, landed] = runAll(level, [level.solution[0], [{ type: 'plank', x: 400, y: 120, angle: 30 }]]);
+  assert.deepEqual(flips(landed).map(({ on, echo }) => [echo, on]), [[0, true], [-1, false]]);
+  assert.equal(landed.success, false);
+  const [, held] = runAll({ ...level, plates: level.plates.map(({ toggle, ...p }) => p) }, level.solution);
+  assert.equal(held.success, false, 'as a hold plate nothing is on A when you land');
+});

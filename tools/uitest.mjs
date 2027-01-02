@@ -2775,6 +2775,103 @@ await test('sound kits: picking a theme switches the kit on the next note, and g
   expect(steam.errors.length === 0, steam.errors.join('; '));
 });
 
+await test('toggle plates: Light Switch tips the switch once, badges it, marks flips, says why the trapdoor stayed shut, and the golden solves', async (open) => {
+  const { page, errors } = await open(board('light-switch'), `localStorage.getItem('overdub.tips') || localStorage.setItem('overdub.tips', '["plates"]')`);
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('is a switch'), await page.textContent('#tip-text'));
+  await page.click('#tip-ok');
+  const badge = await page.evaluate(() => {
+    game.openSelect();
+    const text = [...document.querySelectorAll('#select-grid .board-card')].find((c) => c.querySelector('.name').textContent.includes('Light Switch'))?.querySelector('.new-piece')?.textContent;
+    game.closeSelect();
+    return text;
+  });
+  expect(badge === 'new: toggle plate', `picker badge: ${badge}`);
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('flipped plate A once, leaving it on'), await cardText(page));
+  await page.evaluate(() => { game.keep(); game.place([{ type: 'plank', x: 400, y: 120, angle: 30 }]); game.run(); game.finish(); });
+  expect((await cardText(page)).includes('plate A was flipped off') && (await cardText(page)).includes('2 arrivals'), await cardText(page));
+  const marks = await page.evaluate(() => [...document.querySelectorAll('#tl-marks i.flip')].map((i) => [i.title, i.classList.contains('on')]));
+  expect(JSON.stringify(marks) === JSON.stringify([['ghost 1 flipped plate A on', true], ['you flipped plate A off', false]]), JSON.stringify(marks));
+  await page.evaluate(() => { game.state.current = []; game.place(game.state.level.solution[1]); game.run(); game.finish(); });
+  const story = await page.evaluate(() => ({ success: game.state.rec.success, text: document.getElementById('card-text').textContent }));
+  expect(story.success && story.text.includes('ghost 1 flipped plate A on at'), JSON.stringify(story));
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  await page.waitForTimeout(100);
+  expect(await page.isHidden('#tip'), 'the toggle tip came back');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('toggle plates: each theme draws the latch in its place, knob or lever moved by the flip, with ⇄ by the letter', async (open) => {
+  const { page, errors } = await open(board('light-switch'));
+  const got = await page.evaluate(async () => {
+    const themes = await import('/src/themes/index.js');
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = window.game;
+    const sol = g.state.level.solution;
+    g.place(sol[0]);
+    g.run();
+    g.finish();
+    g.keep();
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    g.state.paused = true;
+    const out = {};
+    for (const id of ['space', 'steampunk', 'studio', 'chalk']) {
+      g.setTheme(id, false);
+      const theme = themes.theme;
+      const draw = theme.draw.latch;
+      const labels = theme.draw.labels;
+      const seen = [];
+      let arrows = 0;
+      theme.draw.latch = (c, p, o, list) => (c.canvas.id === 'board' && seen.push(o.on), draw(c, p, o, list));
+      theme.draw.labels = (c, list) => ((arrows += list.filter((l) => l.text === '⇄').length), labels(c, list));
+      const at = (t) => { g.state.tick = t; return frame(); };
+      await at(0);
+      const before = seen.at(-1);
+      const canvas = document.getElementById('board');
+      const sample = () => { const k = canvas.width / 800; return [...canvas.getContext('2d').getImageData(Math.round(380 * k), Math.round(262 * k), Math.round(40 * k), Math.round(20 * k)).data].join(','); };
+      const off = sample();
+      await at(g.state.rec.ticks - 1);
+      out[id] = { before, after: seen.at(-1), arrows: arrows > 0, changed: sample() !== off };
+      theme.draw.latch = draw;
+      theme.draw.labels = labels;
+    }
+    return out;
+  });
+  for (const [id, t] of Object.entries(got)) expect(t.before === false && t.after === true && t.arrows && t.changed, `${id}: ${JSON.stringify(t)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('editor: ⇄ Toggle turns a plate into a switch, undoes, and survives the link and Test', async (open) => {
+  const { page, errors } = await open('#edit');
+  const m = await boardMouse(page);
+  await page.keyboard.press('p');
+  await m.drag([60, 540], [180, 570]);
+  const button = page.locator('#ed-inspect button.ed-toggle');
+  expect((await button.getAttribute('aria-pressed')) === 'false', 'a new plate is a hold plate');
+  await button.click();
+  expect((await page.locator('#ed-inspect button.ed-toggle').getAttribute('aria-pressed')) === 'true', 'the toggle did not stick');
+  expect((await page.textContent('#ed-inspect')).includes('every marble or solid ghost that arrives flips it'), await page.textContent('#ed-inspect'));
+  let d = await draft(page);
+  expect(d.plates.length === 1 && d.plates[0].toggle === true, JSON.stringify(d.plates));
+  const round = await page.evaluate(async (d) => {
+    const c = await import('./src/custom.js');
+    const back = c.decodeBoard(c.encodeBoard(c.sanitizeDraft(d)));
+    return { plates: back.plates, level: c.toLevel(back).plates };
+  }, d);
+  expect(round.plates[0].toggle === true && round.level[0].toggle === true && round.level[0].id === 'A', JSON.stringify(round));
+  await page.keyboard.press('Control+z');
+  d = await draft(page);
+  expect(!d.plates[0].toggle, `undo kept the toggle: ${JSON.stringify(d.plates)}`);
+  await page.keyboard.press('Control+Shift+z');
+  await page.click('#ed-test');
+  expect((await page.evaluate(() => game.state.level.plates[0].toggle)) === true, 'Test lost the toggle');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

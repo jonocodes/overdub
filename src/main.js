@@ -202,6 +202,11 @@ function machineStory() {
     const facts = [];
     const end = Math.min(rec.successTick >= 0 ? rec.successTick : rec.ticks, rec.mutedAt?.[i] >= 0 ? rec.mutedAt[i] : Infinity);
     for (const p of state.level.plates || []) {
+      if (p.toggle) {
+        const flips = rec.events.filter((e) => e.kind === 'flip' && e.echo === i && e.plate === p.id && e.t < end);
+        if (flips.length) facts.push([flips[0].t, flips.length > 1 ? `flipped plate ${p.id} ${flips.length} times from ${secs(flips[0].t)}` : `flipped plate ${p.id} ${flips[0].on ? 'on' : 'off'} at ${secs(flips[0].t)}`]);
+        continue;
+      }
       let best = 0;
       let run = 0;
       let from = 0;
@@ -284,14 +289,14 @@ function finishRun(allowEncore = true) {
     ]);
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
-    const down = state.rec.platesDown;
+    const plates = (state.level.plates || []).filter((p) => !p.toggle);
+    const down = state.rec.platesDown.map((d) => [...d].filter((id) => plates.some((p) => p.id === id)).join(''));
     const held = down[state.rec.ticks - 1];
     const first = down.findIndex(Boolean);
-    const plates = state.level.plates || [];
-    const ended = held
+    const ended = (held
       ? ` It ended holding plate ${held.split('').join(' + ')}.`
       : first >= 0 ? ` It pressed plate ${[...new Set(down.join(''))].sort().join(' + ')} at ${(first * DT).toFixed(1)} s, then let go.`
-      : plates.length ? ` It never touched plate ${plates.map((p) => p.id).join(' or ')}${untouched(state.level)}.` : '';
+      : plates.length ? ` It never touched plate ${plates.map((p) => p.id).join(' or ')}${untouched(state.level)}.` : '') + flipSummary(state.rec);
     showCard(
       `<b>Take ${k} recorded.</b>${ended}<br>${reversedTake(k - 1) ? `Keep it and it replays backwards as ghost ${k} next take, from where it ended to the spout, or redo it.` : `Keep it and it replays as ghost ${k} next take, or redo it.`}`,
       [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake], hintOffer()],
@@ -337,11 +342,33 @@ function missReason() {
     if (rec.platesDown.slice(0, t + 1).some(held)) return `It reached the gate late: it shut ${d} after ${plate} was let go.`;
     return `It hit the shut gate: nothing pressed ${plate}, and the gate hears a press ${d} late.`;
   }
-  if (gate) return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
+  if (gate) {
+    const t = shut[lv.gates.indexOf(gate)];
+    const toggle = (lv.plates || []).find((p) => p.toggle && gate.opensWhen.includes(p.id) && !rec.platesDown[t].includes(p.id));
+    if (toggle) {
+      const n = rec.events.filter((e) => e.kind === 'flip' && e.plate === toggle.id && e.t <= t).length;
+      return n
+        ? `It hit the shut gate: plate ${toggle.id} was flipped off. Every marble arriving on it flips it, and it had ${n} arrivals, an even count.`
+        : `It hit the shut gate: nothing had flipped plate ${toggle.id} on. Every marble arriving on it flips it.`;
+    }
+    return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
+  }
   const glass = (lv.tallies || []).findIndex((g, i) => rec.tallyBrokenAt[i] < 0 && segDistance(x, y, wallSegment(g.wall)) < 4 * R);
   if (glass >= 0) return `The glass needs ${lv.tallies[glass].need} different marbles to touch it; it got ${rec.tallyTouches[glass].length}.`;
   if (rec.ticks >= MAX_TICKS) return 'Time ran out before it reached the goal.';
   return 'It came to rest short of the goal.';
+}
+
+/** What the live marble did to the board's toggle plates this take, for the take card. */
+function flipSummary(rec) {
+  return (state.level.plates || [])
+    .filter((p) => p.toggle)
+    .map((p) => {
+      const n = rec.events.filter((e) => e.kind === 'flip' && e.echo === -1 && e.plate === p.id).length;
+      const on = rec.platesDown[rec.ticks - 1].includes(p.id);
+      return n ? ` It flipped plate ${p.id} ${n === 1 ? 'once' : `${n} times`}, leaving it ${on ? 'on' : 'off'}.` : ` It never flipped plate ${p.id}, so it's ${on ? 'on' : 'off'}.`;
+    })
+    .join('');
 }
 
 function keepTake() {
@@ -1078,6 +1105,7 @@ function drawBase(c, t, thumb = false) {
   for (const p of lv.plates || []) {
     const from = labels.length;
     D.plate(c, p, { on: down.includes(p.id) }, labels);
+    if (p.toggle) D.latch(c, p, { on: down.includes(p.id), thumb, scale: thumb ? 1 : Math.min(1.6, Math.max(1, (0.75 * W) / (canvas.clientWidth || W))) }, labels);
     if ((lv.gates || []).some((g) => segDistance(p.x + p.w / 2, p.y - 8, wallSegment(g.wall)) < 14)) for (const l of labels.slice(from)) l.y += p.h / 2 + 10;
   }
   for (const m of lv.mutes || []) D.mute(c, m, { t, at: t == null ? -1 : mutedAt(m.take), thumb }, labels);
@@ -1491,8 +1519,14 @@ const TIPS = [
   ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
   ['delay', (lv) => delayTip(lv.gates.find((g) => g.delay)), (lv) => (lv.gates || []).some((g) => g.delay)],
   ['reverse', (lv) => [lv.spout.x, lv.spout.y, reverseTip(lv.reverse[0])]],
+  ['toggle', (lv) => toggleTip(lv, lv.plates.find((p) => p.toggle)), (lv) => (lv.plates || []).some((p) => p.toggle)],
   ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, plateTip(lv, lv.plates[0].id)]],
 ];
+
+function toggleTip(lv, p) {
+  const drives = [(lv.gates || []).some((g) => g.opensWhen.includes(p.id)) && 'its gate', (lv.fans || []).some((f) => f.when?.includes(p.id)) && 'its fan'].filter(Boolean);
+  return [p.x + p.w / 2, p.y, `⇄ Plate ${p.id} is a switch: every marble that arrives on it flips it on or off, ghosts too, and ${drives.length ? drives.join(' and ') : 'anything it drives'} follows. Count the arrivals: a second one shuts it again.`];
+}
 
 function delayTip(g) {
   const d = delayText(g.delay);
@@ -1516,7 +1550,7 @@ function plateTip(lv, id) {
 }
 
 const hasPiece = (lv, [key, , has]) => (has ? has(lv) : lv[key]?.length);
-const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', reverse: 'reverse take', plates: 'plate + gate' };
+const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', reverse: 'reverse take', toggle: 'toggle plate', plates: 'plate + gate' };
 
 /** The pieces each built-in board is the first to use, for the picker's "new" badges. */
 const NEW_PIECES = LEVELS.map((lv, i) => {
@@ -1825,6 +1859,10 @@ function playEvents(t) {
       sparks(ev.x, ev.y, c, 8, 90);
       const m = (state.level.mutes || []).find((p) => p.take === ev.echo);
       if (m) ring(m.x + m.w / 2, m.y + m.h / 2, c, Math.max(m.w, m.h) / 2 + 10);
+    } else if (ev.kind === 'flip') {
+      const p = state.level.plates.find((q) => q.id === ev.plate);
+      audio.note(p.x + p.w / 2, ev.on ? 700 : 450, { bright: ev.on, octave: ev.on ? 1 : 0, gain: gain * 0.7, voice: ev.echo >= 0 ? ev.echo : voice });
+      ring(p.x + p.w / 2, p.y + p.h / 2, theme.colors.plate, Math.min(60, Math.max(p.w, p.h) / 2 + 6));
     } else if (ev.kind === 'goal') {
       audio.accent(ev.x);
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
@@ -1963,6 +2001,7 @@ function buildTimeline() {
     else if (ev.kind === 'star') add(ev.t, theme.colors.star, '', 'star');
     else if (ev.kind === 'goal') add(ev.t, theme.colors.goal, '', 'goal');
     else if (ev.kind === 'portal' && ev.echo == null) add(ev.t, theme.colors.portals[ev.pair % theme.colors.portals.length], '', 'portal');
+    else if (ev.kind === 'flip') add(ev.t, ev.echo >= 0 ? theme.colors.takes[ev.echo] : theme.colors.live, ev.on ? 'flip on' : 'flip', `${ev.echo >= 0 ? `ghost ${ev.echo + 1}` : 'you'} flipped plate ${ev.plate} ${ev.on ? 'on' : 'off'}`);
   }
 }
 
