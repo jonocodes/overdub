@@ -1,7 +1,7 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, buzz, gateHaptics, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { struck, strike, stringLength, clearRings, ringState } from './ring.js';
-import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, speedOf, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, jumped } from './sim.js';
+import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, speedOf, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, jumped, inRect } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
@@ -310,7 +310,8 @@ function finishRun(allowEncore = true) {
   } else if (takesLeft() > 0) {
     const k = takeIndex() + 1;
     const plates = (state.level.plates || []).filter((p) => !p.toggle);
-    const down = state.rec.platesDown.map((d) => [...d].filter((id) => plates.some((p) => p.id === id)).join(''));
+    const f = state.rec.frames;
+    const down = Array.from({ length: state.rec.ticks }, (_, t) => plates.filter((p) => inRect(f[2 * t], f[2 * t + 1], p)).map((p) => p.id).join(''));
     const held = down[state.rec.ticks - 1];
     const first = down.findIndex(Boolean);
     const ended = (held
@@ -1646,7 +1647,7 @@ function drawScene() {
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i], badges);
   });
   theme.draw.trail(ctx, rec, t, theme.colors.live, 0.35);
-  theme.draw.comet(ctx, rec, t, { avoid: state.level.goal });
+  theme.draw.comet(ctx, rec, t, { avoid: [state.level.goal, ...placedLabels.map((r) => ({ x: r.x, y: r.y - 10, w: r.w, h: 12 }))] });
   const [x, y] = recPos(rec, t);
   theme.draw.marble(ctx, x, y, theme.colors.live, 'live', spinAt(rec, t));
 }

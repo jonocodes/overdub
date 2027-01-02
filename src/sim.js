@@ -246,7 +246,7 @@ function collideSeesaw(b, s, vx, vy, invMass) {
   return -rel;
 }
 
-function inRect(x, y, r) {
+export function inRect(x, y, r) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 

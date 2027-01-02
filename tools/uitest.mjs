@@ -2656,7 +2656,7 @@ await test('studio: the REC tag beside the live marble keeps off the goal, and g
       const seen = [];
       const real = c.fillText;
       c.fillText = (text, tx, ty) => text === 'REC' && seen.push([tx, ty]);
-      theme.draw.comet(c, { ticks: 10, frames: Array.from({ length: 20 }, (_, i) => (i % 2 ? y : x)) }, 5, { avoid: goal });
+      theme.draw.comet(c, { ticks: 10, frames: Array.from({ length: 20 }, (_, i) => (i % 2 ? y : x)) }, 5, { avoid: [goal] });
       c.fillText = real;
       return seen[0] ?? null;
     };
@@ -3871,6 +3871,18 @@ await test('Half Time: the quick drop reaches the trapdoor long before ghost 1, 
   await page.waitForFunction(() => game.state.mode === 'result' && !game.state.encore, null, { timeout: 30000 });
   const story = await cardText(page);
   expect(story.includes('ghost 1, at half time, held plate A'), story);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('a take card describes the live marble\'s own plate presses, not a ghost resting on the plate (Overtake take 2)', async (open) => {
+  const { page, errors } = await open(board('double-relay'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  const one = await cardText(page);
+  await page.evaluate(() => { const g = window.game; g.keep(); g.place(g.state.level.solution[1]); g.run(); g.finish(); });
+  const two = await cardText(page);
+  const ghostEnds = await page.evaluate(() => window.game.state.rec.platesDown.at(-1));
+  expect(one.includes('ended holding plate A'), `take 1 rests on A: ${one}`);
+  expect(ghostEnds.includes('A') && !two.includes('ended holding plate A'), `take 2's marble is not on A, ghost 1 is: ${two}`);
   expect(errors.length === 0, errors.join('; '));
 });
 

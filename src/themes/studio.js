@@ -1704,8 +1704,10 @@ function comet(c, rec, t, { avoid } = {}) {
   const blink = calm.matches || Math.sin(performance.now() / 160) > -0.6;
   c.drawImage(recRing(), x - R - 10, y - R - 10, R * 2 + 20, R * 2 + 20);
   const spots = [[x < W - 60, y > 40], [x >= W - 60, y > 40], [x < W - 60, y <= 40], [x >= W - 60, y <= 40]].map(([right, up]) => [right ? x + R + 6 : x - R - 34, up ? y - R - 8 : y + R + 10]);
-  const clear = ([sx, sy]) => !avoid || sx + 28 < avoid.x || sx - 2 > avoid.x + avoid.w || sy + 5 < avoid.y || sy - 7 > avoid.y + avoid.h;
-  const [tx, ty] = spots.find(clear) ?? [];
+  const off = ([sx, sy], b) => sx + 28 < b.x || sx - 2 > b.x + b.w || sy + 5 < b.y || sy - 7 > b.y + b.h;
+  const [goal, ...labels] = avoid || [];
+  const clearOfGoal = (s) => !goal || off(s, goal);
+  const [tx, ty] = spots.find((s) => clearOfGoal(s) && labels.every((b) => off(s, b))) ?? spots.find(clearOfGoal) ?? [];
   if (tx == null) return;
   c.fillStyle = 'rgba(12,6,5,.85)';
   c.beginPath();
