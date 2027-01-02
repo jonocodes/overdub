@@ -217,7 +217,7 @@ const STEPS = {
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
-    { label: 'cheese: shaft first', prior: [[{ type: 'plank', x: 390, y: 90, angle: 165 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: shaft first', prior: [[{ type: 'plank', x: 410, y: 90, angle: 15 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: 2 -> A, no ring', prior: 'golden:1', type: 'plank', goal: 'A', level: { portals: [] } },
     { label: 'cheese: take 3, no fan', prior: 'golden:2', type: 'plank', goal: 'success', level: { fans: [] } },
     { label: 'cheese: take 3, no seesaw', prior: 'golden:2', type: 'plank', goal: 'success', level: { seesaws: [] } },
