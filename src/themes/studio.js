@@ -1628,7 +1628,7 @@ function afterimages(c, rec, t, color) {
 }
 
 /** The recording head: a warm streak behind the live marble and, until the take ends, its red REC ring and a REC tag beside it. */
-function comet(c, rec, t) {
+function comet(c, rec, t, { avoid } = {}) {
   const n = Math.min(t, rec.ticks - 1);
   const len = 28;
   c.save();
@@ -1650,10 +1650,10 @@ function comet(c, rec, t) {
   const [x, y] = recPos(rec, n);
   const blink = calm.matches || Math.sin(performance.now() / 160) > -0.6;
   c.drawImage(recRing(), x - R - 10, y - R - 10, R * 2 + 20, R * 2 + 20);
-  const right = x < W - 60;
-  const up = y > 40;
-  const tx = right ? x + R + 6 : x - R - 34;
-  const ty = up ? y - R - 8 : y + R + 10;
+  const spots = [[x < W - 60, y > 40], [x >= W - 60, y > 40], [x < W - 60, y <= 40], [x >= W - 60, y <= 40]].map(([right, up]) => [right ? x + R + 6 : x - R - 34, up ? y - R - 8 : y + R + 10]);
+  const clear = ([sx, sy]) => !avoid || sx + 28 < avoid.x || sx - 2 > avoid.x + avoid.w || sy + 5 < avoid.y || sy - 7 > avoid.y + avoid.h;
+  const [tx, ty] = spots.find(clear) ?? [];
+  if (tx == null) return;
   c.fillStyle = 'rgba(12,6,5,.85)';
   c.beginPath();
   c.roundRect(tx - 2, ty - 7, 30, 12, 3);

@@ -2612,6 +2612,28 @@ await test('offline: after one visit the service worker has every runtime file, 
   }
 });
 
+await test('studio: the REC tag beside the live marble keeps off the goal, and goes out once the marble is at it', async (open) => {
+  const { page, errors } = await open(`${board('quartet')}&theme=studio`);
+  const tags = await page.evaluate(async () => {
+    const { theme } = await import('./src/themes/index.js');
+    const goal = { x: 400, y: 300, w: 120, h: 60 };
+    const c = document.createElement('canvas').getContext('2d');
+    const at = (x, y) => {
+      const seen = [];
+      const real = c.fillText;
+      c.fillText = (text, tx, ty) => text === 'REC' && seen.push([tx, ty]);
+      theme.draw.comet(c, { ticks: 10, frames: Array.from({ length: 20 }, (_, i) => (i % 2 ? y : x)) }, 5, { avoid: goal });
+      c.fillText = real;
+      return seen[0] ?? null;
+    };
+    return { left: at(375, 335), under: at(460, 390), far: at(150, 150), at: at(460, 330) };
+  });
+  const inside = (p) => p && p[0] + 20 > 400 && p[0] - 10 < 520 && p[1] + 4 > 300 && p[1] - 8 < 360;
+  expect(tags.left && !inside(tags.left) && tags.under && !inside(tags.under) && tags.far, JSON.stringify(tags));
+  expect(tags.at === null, `REC still drawn with the marble in the goal: ${JSON.stringify(tags.at)}`);
+  expect(!errors.length, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

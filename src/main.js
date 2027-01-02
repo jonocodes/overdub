@@ -1071,7 +1071,11 @@ function drawBase(c, t, thumb = false) {
   if (lv.star) D.star(c, lv.star, { got: t != null && state.rec.starAt >= 0 && t >= state.rec.starAt, thumb });
 
   const down = t == null ? '' : state.rec.platesDown[recAt(t)];
-  for (const p of lv.plates || []) D.plate(c, p, { on: down.includes(p.id) }, labels);
+  for (const p of lv.plates || []) {
+    const from = labels.length;
+    D.plate(c, p, { on: down.includes(p.id) }, labels);
+    if ((lv.gates || []).some((g) => segDistance(p.x + p.w / 2, p.y - 8, wallSegment(g.wall)) < 14)) for (const l of labels.slice(from)) l.y += p.h / 2 + 10;
+  }
   for (const m of lv.mutes || []) D.mute(c, m, { t, at: t == null ? -1 : mutedAt(m.take), thumb }, labels);
   (lv.gates || []).forEach((gt, i) => {
     const open = t == null ? gt.opensWhen.every((id) => down.includes(id)) : state.rec.gateOpen[recAt(t)] & (1 << i);
@@ -1467,7 +1471,7 @@ function drawScene() {
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
   });
   theme.draw.trail(ctx, rec, t, theme.colors.live, 0.35);
-  theme.draw.comet(ctx, rec, t);
+  theme.draw.comet(ctx, rec, t, { avoid: state.level.goal });
   const [x, y] = recPos(rec, t);
   theme.draw.marble(ctx, x, y, theme.colors.live, 'live', spinAt(rec, t));
 }
