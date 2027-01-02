@@ -2494,7 +2494,7 @@ function openSelect() {
   document.body.classList.add('picking');
   for (const el of document.querySelectorAll('header, main')) el.inert = true;
   const grid = $('select-grid');
-  (grid.querySelector('.current') || grid.querySelector('button'))?.focus({ preventScroll: true });
+  (grid.querySelector('.current:not([hidden])') || grid.querySelector('button:not([hidden])'))?.focus({ preventScroll: true });
 }
 
 /** The picker's cards, progress, stats and your boards. */
@@ -2529,8 +2529,41 @@ function renderSelect() {
     $('select-progress').innerHTML = `That link is for a board this version doesn't have, so here are the boards. · ${$('select-progress').innerHTML}`;
     state.badLink = false;
   }
+  renderFilter();
   renderStats();
   renderMine();
+}
+
+const FILTERS = {
+  all: ['All', () => true],
+  unsolved: ['Unsolved', (l) => !state.solved.has(l.id)],
+  stars: ['★ to get', (l) => state.solved.has(l.id) && (state.best[l.id]?.stars || 1) < 3],
+};
+let boardFilter = load('overdub.filter', 'all', (v) => v in FILTERS);
+
+/** All / Unsolved / ★ to get over the picker's boards, once something is solved. */
+function renderFilter() {
+  const el = $('select-filter');
+  el.hidden = !state.solved.size;
+  if (el.hidden) boardFilter = 'all';
+  el.replaceChildren();
+  for (const [id, [label, keep]] of Object.entries(FILTERS)) {
+    const n = LEVELS.filter(keep).length;
+    const b = document.createElement('button');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', id === boardFilter);
+    b.dataset.filter = id;
+    b.textContent = id === 'all' ? label : `${label} ${n}`;
+    b.disabled = !n && id !== boardFilter;
+    b.onclick = () => {
+      boardFilter = id;
+      save('overdub.filter', id);
+      renderFilter();
+    };
+    el.append(b);
+  }
+  const keep = FILTERS[boardFilter][1];
+  [...$('select-grid').children].forEach((card, i) => (card.hidden = !keep(LEVELS[i])));
 }
 
 /** A strip of lifetime numbers under the picker header, and a shortcut to the first unsolved board. */

@@ -2680,6 +2680,25 @@ await test('keyboard only: Hold the Door solves with Tab, Enter, arrows, E and F
   expect(!errors.length, errors.join('; '));
 });
 
+await test('picker filter: All, Unsolved and ★ to get show the right boards, stick across a reload, and hide until something is solved', async (open) => {
+  const fresh = await open('');
+  expect(await fresh.page.evaluate(() => document.getElementById('select-filter').hidden), 'filter shown with nothing solved');
+  const seed = `localStorage.setItem('overdub.solved', JSON.stringify(['first-take', 'boing', 'hold-the-door']));
+    localStorage.setItem('overdub.best', JSON.stringify({ 'first-take': { parts: 1, takes: 1, stars: 3 }, boing: { parts: 1, takes: 1, stars: 2 } }));`;
+  const { page, errors } = await open('', seed);
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('#select-grid .board-card')].filter((c) => !c.hidden).length);
+  expect((await shown()) === LEVELS.length, 'All hides boards');
+  await page.click('#select-filter [data-filter="unsolved"]');
+  expect((await shown()) === LEVELS.length - 3, `Unsolved shows ${await shown()}`);
+  await page.click('#select-filter [data-filter="stars"]');
+  const names = await page.evaluate(() => [...document.querySelectorAll('#select-grid .board-card:not([hidden]) .name')].map((n) => n.textContent.replace(/^\d+\. /, '')));
+  expect(JSON.stringify(names.sort()) === JSON.stringify(['Boing', 'Hold the Door']), JSON.stringify(names));
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  expect((await page.getAttribute('#select-filter [data-filter="stars"]', 'aria-checked')) === 'true' && (await shown()) === 2, 'filter did not stick');
+  expect(!errors.length && !fresh.errors.length, [...errors, ...fresh.errors].join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
