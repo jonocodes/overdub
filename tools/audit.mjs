@@ -280,7 +280,7 @@ function count(base, step) {
 
 /** 1-5 from the scarcest key step: fewer solutions is harder, and a third take adds one. */
 function suggestDifficulty(level, counts) {
-  const key = (STEPS[level.id] || []).filter((s) => !s.label.startsWith('cheese')).map((s) => counts[s.label]);
+  const key = (STEPS[level.id] || []).filter((s) => !/^(cheese|alt|compare):/.test(s.label)).map((s) => counts[s.label]);
   if (!key.length) return null;
   return difficultyFor(Math.min(...key), level.takes);
 }

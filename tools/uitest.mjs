@@ -1786,6 +1786,7 @@ await test('a long status line never moves the board, and its title holds the wh
   const long = `▶ ${'ghost 1 rolls down the ramp and holds the gate open while you '.repeat(6)}(Esc to stop)`;
   for (const device of [undefined, { viewport: { width: 901, height: 700 } }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]) {
     const { page, errors } = await open(board('hold-the-door'), null, device);
+    await page.waitForFunction(() => document.getElementById('board').getAnimations().length === 0);
     const st = await page.evaluate(async (long) => {
       const top = () => document.getElementById('board').getBoundingClientRect().top;
       const el = document.getElementById('status');
@@ -2750,7 +2751,7 @@ await test('new boards: a board added since your last visit wears NEW until you 
   expect((await page.getAttribute('#select-filter [data-filter="all"]', 'aria-checked')) === 'true', 'an empty New filter did not fall back to All');
   const back = await open('', "if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('overdub.solved', '[\"first-take\"]'); }");
   const carried = await back.page.evaluate(() => [...document.querySelectorAll('.board-card.fresh .name')].map((n) => n.textContent.replace(/^\d+\. /, '')));
-  expect(JSON.stringify(carried) === '["Rewind"]', `a player from before overdub.seen sees ${JSON.stringify(carried)} as new`);
+  expect(JSON.stringify(carried) === JSON.stringify(['Call and Response', 'Rewind', 'Fast Forward', 'Light Switch', 'Porch Light', 'Left On', 'Retrograde', 'Odd One Out', 'Round Trip']), `a player from before overdub.seen sees ${JSON.stringify(carried)} as new`);
   expect(!errors.length && !fresh.errors.length && !back.errors.length, [...errors, ...fresh.errors, ...back.errors].join('; '));
 });
 
