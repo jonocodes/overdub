@@ -212,6 +212,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Keyboard-only play pass** (2,3,1,4 = 10): place, rotate and keep with the keyboard alone (tray keys, arrow-key nudging of the held part, Enter to drop), checked by a uitest that never touches the mouse.
 - [x] **Stale branch tidy** (0,2,0,5 = 7): about 40 merged `iter/*` branches; delete the merged ones (they are all on main), keep tags.
 
+### Queue 19 (scored 2027-01-01 night, three workflows running: sound kits, toggle plates, a second reverse board)
+
+- [ ] ~~**Hint ladder**~~ (dropped: it exists. After a few misses the card offers 💡 Nudge, a glow near the maker's part, then 💡 Show the part, a dashed outline) (3,4,2,3 = 12).
+- [ ] **Second reverse board** (4,5,3,2 = 14): Rewind is the only board with reverse takes. A 3-take board where reversal meets another piece (a forward and a reversed ghost on one plate, or a reversed ghost climbing back up to meet you). Running as workflow wf_ba5e733a-286.
+- [ ] **Picker filter** (2,3,2,4 = 11): with 31+ boards, a returning player wants Unsolved or Missing ★ at a glance: a small segmented control in the picker header that dims the rest.
+- [ ] **Varispeed takes** waits for toggle plates (both change `sim.js`).
+
 ## Archive tags
 
 - `archive/hold-pad-wip`: an unfinished Hold pad (freeze a ghost mid-flight) with sim, render and codec but no board. Cancelled when new levels were ruled out.
