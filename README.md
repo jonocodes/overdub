@@ -1,6 +1,6 @@
-# OVERDUB (prototype)
+# OVERDUB
 
-A throwaway browser prototype of the contraption-puzzle idea picked in [BRAINSTORM.md](BRAINSTORM.md). You build a machine in **takes**, the way a loop pedal builds a song in layers. When you keep a take, it replays as a **ghost** in later takes. The code calls ghosts *echoes*.
+A browser marble-machine puzzle, grown from the idea picked in [BRAINSTORM.md](BRAINSTORM.md). You build a machine in **takes**, the way a loop pedal builds a song in layers. When you keep a take, it replays as a **ghost** in later takes. The code calls ghosts *echoes*.
 
 This is a hobby project for the browser only, with no build step and no dependencies.
 
