@@ -1551,9 +1551,10 @@ await test('stats strip: lifetime numbers and a jump to the first unsolved board
     localStorage.setItem('overdub.best', JSON.stringify({ 'first-take': { parts: 1, takes: 1, stars: 3, time: 1 }, 'hold-the-door': { parts: 3, takes: 2, stars: 1, time: 99999, machine: [[], []] } }));
   });
   const text = await page.evaluate(() => document.getElementById('select-stats').textContent);
-  expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes('3. Vanishing Bridge'), text);
+  const next = LEVELS.findIndex((l) => !['first-take', 'hold-the-door'].includes(l.id));
+  expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes(`${next + 1}. ${LEVELS[next].name}`), text);
   await page.locator('#select-stats .continue').click();
-  expect((await page.evaluate(() => game.state.level.id)) === 'vanishing-bridge', 'continue went elsewhere');
+  expect((await page.evaluate(() => game.state.level.id)) === LEVELS[next].id, 'continue went elsewhere');
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -1730,7 +1731,7 @@ await test('editor: a gate with no plates has no delay to set, and losing its la
 await test('picker cards badge the pieces and parts a board is the first to use', async (open) => {
   const { page, errors } = await open('');
   const badges = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#select-grid .board-card')].filter((c) => c.querySelector('.new-piece')).map((c) => [c.querySelector('.name').textContent.replace(/^\d+\. /, ''), c.querySelector('.new-piece').textContent])));
-  expect(badges['Hold the Door'] === 'first: plate + gate' && badges['Catapult'] === 'first: fixed seesaw' && badges['Step Aside'] === 'first: mute pad' && !badges['First Take'], JSON.stringify(badges));
+  expect(badges['Call and Response'] === 'first: plate + gate' && !badges['Hold the Door'] && badges['Catapult'] === 'first: fixed seesaw' && badges['Step Aside'] === 'first: mute pad' && !badges['First Take'], JSON.stringify(badges));
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -3352,6 +3353,29 @@ await test('editor: Speed sets each ghost to ½×, 1× or 2×, undoes, survives 
   r = await sp();
   expect(r.groups.flat().every(([, , off]) => off), `speed enabled beside a mute pad: ${JSON.stringify(r)}`);
   expect(!errors.length, errors.join('; '));
+});
+
+await test('Call and Response: an empty take 1 ends on plate A, and the golden take 2 drops through the trapdoor its ghost holds open', async (open) => {
+  const { page, errors } = await open(board('call-and-response'));
+  const first = await page.evaluate(() => {
+    const g = window.game;
+    g.run();
+    g.finish();
+    return { parts: g.state.level.solution[0].length, success: g.state.rec.success, endsOn: g.state.rec.platesDown[g.state.rec.ticks - 1] };
+  });
+  expect(first.parts === 0 && !first.success && first.endsOn === 'A', JSON.stringify(first));
+  await page.evaluate(() => game.keep());
+  const st = await page.evaluate(() => {
+    const g = window.game;
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    return { mode: g.state.mode, success: g.state.rec.success, opened: g.state.rec.gateOpen.some(Boolean) };
+  });
+  expect(st.mode === 'result' && st.success && st.opened, JSON.stringify(st));
+  expect((await cardText(page)).includes('ghost 1'), await cardText(page));
+  expect((await storage(page)).solved?.includes('call-and-response'), 'the solve was not saved');
+  expect(errors.length === 0, errors.join('; '));
 });
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
