@@ -217,7 +217,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [ ] ~~**Hint ladder**~~ (dropped: it exists. After a few misses the card offers 💡 Nudge, a glow near the maker's part, then 💡 Show the part, a dashed outline) (3,4,2,3 = 12).
 - [ ] **Second reverse board** (4,5,3,2 = 14): Rewind is the only board with reverse takes. A 3-take board where reversal meets another piece (a forward and a reversed ghost on one plate, or a reversed ghost climbing back up to meet you). Running as workflow wf_ba5e733a-286.
 - [x] **Picker filter** (2,3,2,4 = 11): with 31+ boards, a returning player wants Unsolved or Missing ★ at a glance: a small segmented control in the picker header that dims the rest.
-- [ ] **Varispeed takes** is unblocked now that toggle plates have landed.
+- [ ] **Varispeed takes** is running as workflow wf_eac9dbb0-e50 (build, review, fix).
 - [ ] **Ghost label vs the latch** (0,2,2,4 = 8): on Light Switch the ghost 1 label can sit on switch A's latch mid-run; ghost labels should avoid latches like they avoid the marble.
 
 ### Queue 20 (scored 2027-01-02 early, everything above is running as a workflow: fun, fits the brief, looks cool, cheapness)
