@@ -3502,6 +3502,32 @@ await test('Round Trip: the golden machine plays through, ghost 1 slams the sees
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Return Ticket: ghost 1 plays backwards through the portal, in at the exit ring and out of the entrance, and knocks the golden take 2 up the tube onto the goal shelf', async (open) => {
+  const { page, errors } = await open(board('return-ticket'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    g.keep();
+    const ghost = g.state.committed[0].view;
+    const jump = ghost.events.find((e) => e.kind === 'portal');
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
+    const { a, b } = g.state.level.portals[0];
+    const { x, y, w, h } = g.state.level.goal;
+    const [ex, ey] = rec.frames.slice(-2);
+    return { restsInGoal: ex > x && ex < x + w && ey > y && ey < y + h, reversed: !!ghost.reversed, inAtExit: jump && jump.x === b[0] && jump.y === b[1] && jump.tx === a[0] && jump.ty === a[1], jumpAt: jump?.t, knockAt: knock?.t, goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  expect(got.reversed && got.inAtExit, `ghost 1 should go in at the exit ring and out of the entrance: ${JSON.stringify(got)}`);
+  expect(got.jumpAt < got.knockAt && got.knockAt < got.goalAt, JSON.stringify(got));
+  expect(got.success && got.saved?.includes('return-ticket'), `not solved: ${JSON.stringify(got)}`);
+  expect(got.restsInGoal, `the winning marble should come to rest on the goal's shelf: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
