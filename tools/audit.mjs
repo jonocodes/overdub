@@ -11,6 +11,11 @@ import { sweep, difficultyFor } from '../src/sweep.js';
 
 const STEPS = {
   'first-take': [{ label: 'take 1 (plank)', prior: [], type: 'plank', goal: 'success' }],
+  'call-and-response': [
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, no plate', prior: 'golden:1', type: 'plank', goal: 'success', level: { plates: [] } },
+  ],
   boing: [
     { label: 'take 1 (trampoline)', prior: [], type: 'trampoline', goal: 'success' },
     { label: 'cheese: plank only', prior: [], type: 'plank', goal: 'success' },
