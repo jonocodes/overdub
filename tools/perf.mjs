@@ -9,7 +9,7 @@ const chrome = process.env.CHROME || execSync('ls -d /nix/store/*-playwright-chr
 const { chromium } = await import(`${pwPath}/index.mjs`);
 const url = process.argv[2] || 'http://127.0.0.1:8123/';
 const theme = process.argv[3] || '';
-const BOARDS = ['quartet', 'pinball', 'relay', 'chord', 'bellows'];
+const BOARDS = ['quartet', 'pinball', 'relay', 'chord', 'bellows', 'headcount', 'double-relay', 'round-trip'];
 const BUDGET = 1000 / 60;
 const SETUPS = [
   { name: 'desktop', context: { viewport: { width: 1140, height: 760 } }, throttle: 1, gate: true },
