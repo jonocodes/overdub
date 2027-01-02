@@ -3446,6 +3446,30 @@ await test('Left On: ghost 2 mutes ghost 1 between its two flips of switch A, so
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('two switches: in Odd One Out a second marble down the chute shuts B again, and the golden (a bare drop first) solves', async (open) => {
+  const { page, errors } = await open(board('two-switches'));
+  const trap = await page.evaluate(() => {
+    const g = window.game;
+    const [, left, right] = g.state.level.solution;
+    for (const parts of [left, [], right]) {
+      g.place(parts);
+      g.run();
+      g.finish();
+      if (parts !== right) g.keep();
+    }
+    const out = { success: g.state.rec.success, text: document.getElementById('card-text').textContent };
+    g.loadLevel(g.state.levelIndex);
+    return out;
+  });
+  expect(!trap.success && trap.text.includes('plate B was flipped off') && trap.text.includes('2 arrivals'), JSON.stringify(trap));
+  await playGolden(page);
+  await page.evaluate(() => window.game.finish());
+  const story = await page.evaluate(() => ({ success: window.game.state.rec.success, text: document.getElementById('card-text').textContent }));
+  expect(story.success && story.text.includes('flipped plate B on'), JSON.stringify(story));
+  expect((await storage(page)).solved?.includes('two-switches'), 'the solve was not saved');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
