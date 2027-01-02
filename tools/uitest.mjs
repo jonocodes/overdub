@@ -1730,7 +1730,7 @@ await test('editor: a gate with no plates has no delay to set, and losing its la
 await test('picker cards badge the pieces and parts a board is the first to use', async (open) => {
   const { page, errors } = await open('');
   const badges = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#select-grid .board-card')].filter((c) => c.querySelector('.new-piece')).map((c) => [c.querySelector('.name').textContent.replace(/^\d+\. /, ''), c.querySelector('.new-piece').textContent])));
-  expect(badges['Hold the Door'] === 'new: plate + gate' && badges['Catapult'] === 'new: fixed seesaw' && badges['Step Aside'] === 'new: mute pad' && !badges['First Take'], JSON.stringify(badges));
+  expect(badges['Hold the Door'] === 'first: plate + gate' && badges['Catapult'] === 'first: fixed seesaw' && badges['Step Aside'] === 'first: mute pad' && !badges['First Take'], JSON.stringify(badges));
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -2697,6 +2697,28 @@ await test('picker filter: All, Unsolved and ★ to get show the right boards, s
   await page.waitForFunction(() => window.game);
   expect((await page.getAttribute('#select-filter [data-filter="stars"]', 'aria-checked')) === 'true' && (await shown()) === 2, 'filter did not stick');
   expect(!errors.length && !fresh.errors.length, [...errors, ...fresh.errors].join('; '));
+});
+
+await test('new boards: a board added since your last visit wears NEW until you open it; a first visit marks nothing new', async (open) => {
+  const fresh = await open('');
+  expect(await fresh.page.evaluate(() => !document.querySelector('.board-card.fresh') && !document.querySelector('.fresh-count')), 'a first visit shows NEW boards');
+  const seen = LEVELS.map((l) => l.id).filter((id) => id !== 'rewind');
+  const once = `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('overdub.seen', ${JSON.stringify(JSON.stringify(seen))}); localStorage.setItem('overdub.solved', '["first-take"]'); }`;
+  const { page, errors } = await open('', once);
+  const state = () => page.evaluate(() => ({ fresh: [...document.querySelectorAll('.board-card.fresh .name')].map((n) => n.textContent), count: document.querySelector('.fresh-count')?.textContent ?? null, filter: !!document.querySelector('#select-filter [data-filter="new"]') }));
+  let st = await state();
+  expect(st.fresh.length === 1 && st.fresh[0].endsWith('Rewind') && st.count === '1 new' && st.filter, JSON.stringify(st));
+  await page.click('#select-filter [data-filter="new"]');
+  expect((await page.evaluate(() => [...document.querySelectorAll('#select-grid .board-card')].filter((c) => !c.hidden).length)) === 1, 'New filter');
+  await page.click('.board-card.fresh');
+  await page.evaluate(() => game.openSelect());
+  st = await state();
+  expect(!st.fresh.length && st.count === null && !st.filter, `still new after opening: ${JSON.stringify(st)}`);
+  expect((await page.getAttribute('#select-filter [data-filter="all"]', 'aria-checked')) === 'true', 'an empty New filter did not fall back to All');
+  const back = await open('', "if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('overdub.solved', '[\"first-take\"]'); }");
+  const carried = await back.page.evaluate(() => [...document.querySelectorAll('.board-card.fresh .name')].map((n) => n.textContent.replace(/^\d+\. /, '')));
+  expect(JSON.stringify(carried) === '["Rewind"]', `a player from before overdub.seen sees ${JSON.stringify(carried)} as new`);
+  expect(!errors.length && !fresh.errors.length && !back.errors.length, [...errors, ...fresh.errors, ...back.errors].join('; '));
 });
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };

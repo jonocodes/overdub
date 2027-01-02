@@ -110,6 +110,9 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card .diff { position: absolute; z-index: 1; top: calc(var(--pad) + 5px); right: calc(var(--pad) + 5px); padding: 1px 5px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 8px; letter-spacing: 1px; color: var(--board-gate); }
 .board-card .diff .dim { color: color-mix(in srgb, var(--board-gate) 20%, transparent); }
 .board-card { container-type: inline-size; }
+.board-card .fresh-tag { position: absolute; top: calc(var(--pad) + 5px); left: calc(var(--pad) + 5px); padding: 1px 7px; border-radius: var(--radius); background: var(--accent); color: var(--panel-deep); font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+.fresh-count { padding: 0 6px; border-radius: var(--radius); background: var(--accent); color: var(--panel-deep); font-weight: 700; white-space: nowrap; }
+#select-progress .gold { white-space: nowrap; }
 .board-card .new-piece { position: absolute; top: calc(var(--pad) + 100cqw * var(--thumb) - 5px); left: calc(var(--pad) + 5px); transform: translateY(-100%); padding: 1px 6px; border-radius: var(--radius); background: color-mix(in srgb, var(--veil) 80%, transparent); font-size: 10px; color: var(--board-goal); letter-spacing: 0.02em; }
 main { display: flex; gap: 16px; padding: 0 20px 20px; align-items: flex-start; }
 #stage { position: relative; }

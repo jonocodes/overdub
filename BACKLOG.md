@@ -219,6 +219,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **Picker filter** (2,3,2,4 = 11): with 31+ boards, a returning player wants Unsolved or Missing ★ at a glance: a small segmented control in the picker header that dims the rest.
 - [ ] **Varispeed takes** waits for toggle plates (both change `sim.js`).
 
+### Queue 20 (scored 2027-01-02 early, everything above is running as a workflow: fun, fits the brief, looks cool, cheapness)
+
+- [x] **New-board ribbons** (2,4,3,4 = 13): the game is public and still growing (Rewind, toggle plates and a second reverse board this week). A returning player should see which boards are new since their last visit: a NEW ribbon on the card until they open it, a count beside the progress, and the new boards in the title screen's attract loop.
+- [x] **Attract loop for new mechanics** (folded into New-board ribbons): the title loop has never shown Rewind.
+- [ ] ~~**Screen-reader result announcements**~~ (dropped: `#status` and the card text are already `aria-live="polite"`) (1,3,0,5 = 9).
+- [ ] **Perf gate in check** (0,3,0,4 = 7): `just perf` reports frame times but nothing fails on a regression; a budget in `just check` would catch a slow theme hook. Later: needs stable numbers on this machine first.
+- [ ] **Theme-aware board-picker cards on phones** (1,2,3,3 = 9): the filter and stats strip grow chunky under coarse pointers; a compact phone layout. Later.
+
 ## Archive tags
 
 - `archive/hold-pad-wip`: an unfinished Hold pad (freeze a ghost mid-flight) with sim, render and codec but no board. Cancelled when new levels were ruled out.
@@ -515,3 +523,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Keyboard-only pass: the controls were already there (Enter on a tray button drops a part, arrows nudge, E turns, Tab to Run and Keep, F fast-forwards); what was missing was proof. A uitest now solves Hold the Door's two takes without the mouse, reading state only to steer. One finding: a long plank can't turn to 150° at the drop spot (a wall is in the way) but can at the target, so turn after moving; the tip text already says arrows move and Q/E turn, so no UI change.
   - Branch tidy: deleted 45 local `iter/*` branches, all fully merged into main (`git branch -d`, which refuses unmerged ones); none were on the remote. Only the two workflow worktree branches remain. From now on each iteration's branch is deleted after its fast-forward merge.
   - Picker filter: an All / Unsolved n / ★ to get n segmented control (`role=radiogroup`) in the picker header, hidden until a board is solved, hides the cards that don't match and is kept as `overdub.filter`; an empty option is disabled, and opening the picker focuses the first visible card. A uitest covers each filter, the reload and the fresh profile.
+  - New-board ribbons: `overdub.seen` holds the boards you've opened; a board not in it gets a NEW tag on its picker card, a count pill beside the progress, and a **New** option in the filter (shown only when there are any), until you open it (attract runs and custom boards don't count). A first visit counts every board as seen. An independent review (wf_d5e933da-97e: two lenses plus a refuting verifier, 5 of 5 confirmed) caught that players from before this change would never see Rewind as new, since the key didn't exist yet; a player with prior progress now seeds from every board but `ADDED_BEFORE_SEEN` (Rewind). It also caught a card border that only showed in Space and looked like the current-board outline (dropped), a count that didn't stand out in Studio (now a pill), a 360px wrap (segments are `nowrap`), and 'new' meaning two things on one card (the piece badge now says `first: fan`). Rewind joins the title screen's attract loop. A uitest covers first visit, a seeded return, the New filter, opening clears it, and the pre-`seen` player.

@@ -104,6 +104,10 @@ function startLevel(level, i, custom, attract = false) {
   void canvas.offsetWidth;
   canvas.classList.add('enter');
   if (!attract) closeSelect();
+  if (!attract && !custom && !seen.has(level.id)) {
+    seen.add(level.id);
+    save('overdub.seen', [...seen]);
+  }
   clearFx();
   state.demo = null;
   state.selected = null;
@@ -2503,7 +2507,7 @@ function renderSelect() {
   grid.innerHTML = '';
   LEVELS.forEach((l, i) => {
     const b = document.createElement('button');
-    b.className = 'board-card' + (state.solved.has(l.id) ? ' solved' : '') + (i === state.levelIndex ? ' current' : '');
+    b.className = 'board-card' + (state.solved.has(l.id) ? ' solved' : '') + (i === state.levelIndex ? ' current' : '') + (fresh(l) ? ' fresh' : '');
     const best = state.best[l.id];
     const takes = `${l.takes} take${l.takes > 1 ? 's' : ''}`;
     const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
@@ -2514,8 +2518,8 @@ function renderSelect() {
       b.classList.add('has-machine');
       b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
     }
-    const fresh = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">new: ${NEW_PIECES[i].join(', ')}</span>` : '';
-    b.innerHTML = `${diff}${fresh}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    const firsts = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">first: ${NEW_PIECES[i].join(', ')}</span>` : '';
+    b.innerHTML = `${diff}${fresh(l) ? '<span class="fresh-tag">NEW</span>' : ''}${firsts}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       const same = i === state.levelIndex && !state.custom && !state.attract;
       closeSelect();
@@ -2524,7 +2528,8 @@ function renderSelect() {
     grid.append(b);
   });
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
-  $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>`;
+  const added = LEVELS.filter(fresh).length;
+  $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>${added ? ` <span class="fresh-count">${added} new</span>` : ''}`;
   if (state.badLink) {
     $('select-progress').innerHTML = `That link is for a board this version doesn't have, so here are the boards. · ${$('select-progress').innerHTML}`;
     state.badLink = false;
@@ -2534,8 +2539,17 @@ function renderSelect() {
   renderMine();
 }
 
+/** Boards added after the last release without `overdub.seen`; a returning player from then sees them as new. */
+const ADDED_BEFORE_SEEN = ['rewind'];
+const returning = load('overdub.solved', null, Array.isArray) || load('overdub.tips', null, (v) => v != null);
+/** Boards the player has opened. A first visit counts every board as seen, so only later additions get a NEW ribbon. */
+const seen = new Set(load('overdub.seen', null, Array.isArray) ?? LEVELS.map((l) => l.id).filter((id) => !returning || !ADDED_BEFORE_SEEN.includes(id)));
+save('overdub.seen', [...seen]);
+const fresh = (l) => !seen.has(l.id);
+
 const FILTERS = {
   all: ['All', () => true],
+  new: ['New', fresh],
   unsolved: ['Unsolved', (l) => !state.solved.has(l.id)],
   stars: ['★ to get', (l) => state.solved.has(l.id) && (state.best[l.id]?.stars || 1) < 3],
 };
@@ -2545,10 +2559,11 @@ let boardFilter = load('overdub.filter', 'all', (v) => v in FILTERS);
 function renderFilter() {
   const el = $('select-filter');
   el.hidden = !state.solved.size;
-  if (el.hidden) boardFilter = 'all';
+  if (el.hidden || !LEVELS.some(FILTERS[boardFilter][1])) boardFilter = 'all';
   el.replaceChildren();
   for (const [id, [label, keep]] of Object.entries(FILTERS)) {
     const n = LEVELS.filter(keep).length;
+    if (id === 'new' && !n) continue;
     const b = document.createElement('button');
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', id === boardFilter);
@@ -2648,7 +2663,7 @@ function pulseTitle(x, color) {
   el.animate([glow, { ...glow, offset: 0.3 }, { color: getComputedStyle(el).getPropertyValue('--c'), textShadow: `0 0 22px ${color}00`, transform: 'none' }], { duration: 600, easing: 'ease-out' });
 }
 
-const ATTRACT = ['quartet', 'relay-race', 'echo-of-an-echo', 'jet-stream', 'chord', 'belt-relay', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
+const ATTRACT = ['quartet', 'rewind', 'relay-race', 'echo-of-an-echo', 'jet-stream', 'chord', 'belt-relay', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
 function startAttract() {
   state.attract = { home: state.levelIndex, k: 0, wait: 0 };
   attractNext();
