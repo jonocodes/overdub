@@ -2157,7 +2157,10 @@ await test('studio: the REC ring lights while the take records and goes out once
 await test('studio: on phones the LCD keeps its width, clears the board, and tray counts fit their buttons', async (open) => {
   for (const [width, height] of [[390, 844], [844, 390], [740, 360], [667, 375], [820, 1180]]) {
     const { page, errors } = await open(`${board('hold-the-door')}&theme=studio`, null, { viewport: { width, height }, hasTouch: true, isMobile: true });
-    const lcd = () => page.evaluate(() => {
+    await themed(page, 'studio');
+    const lcd = () => page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
       const r = document.querySelector('#hud > div:first-child').getBoundingClientRect();
       return { w: Math.round(r.width), bottom: r.bottom, board: document.getElementById('board').getBoundingClientRect().top };
     });
