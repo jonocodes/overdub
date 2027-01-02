@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
+import { sweep } from '../src/sweep.js';
 import { runAll, runTake, playback, speedOf, jumped, hashRecording, validPlacement, placementProblem, MAX_TICKS, JUMP } from '../src/sim.js';
 
 for (const level of LEVELS) {
@@ -693,7 +694,7 @@ test('a half-time ghost holds a plate twice as long and arrives twice as late; i
   assert.ok(!two.events.some((e) => e.kind === 'echo-hit' && e.t < two.armedAt[0]));
 });
 
-test('porch-light: played backwards, ghost 1 flips A on at tick 1 and A stays on after it climbs out; forwards it flips too late, and a hold plate lets go', () => {
+test('porch-light: played backwards, ghost 1 flips A on at tick 1 and is gone from the well seconds before you reach the trapdoor; forwards it flips too late, and a hold plate has shut by then', () => {
   const level = LEVELS.find((l) => l.id === 'porch-light');
   const [one, two] = runAll(level, level.solution);
   assert.equal(one.platesDown.at(-1), 'A');
@@ -703,5 +704,13 @@ test('porch-light: played backwards, ghost 1 flips A on at tick 1 and A stays on
   const [, forward] = runAll({ ...level, reverse: [] }, level.solution);
   assert.equal(forward.success, false, 'played forwards, ghost 1 flips A after you have rolled over the trapdoor');
   const [, held] = runAll({ ...level, plates: level.plates.map(({ toggle, ...p }) => p) }, level.solution);
-  assert.equal(held.success, false, 'as a hold plate A lets go once ghost 1 climbs out of the well');
+  assert.equal(held.success, false);
+  assert.ok(held.gateOpen.lastIndexOf(1) + 3 * 120 < two.successTick, 'as a hold plate A lets go at least three seconds before you arrive');
+});
+
+test('porch-light: no take 1 that ends on A solves with an empty take 2, however ghost 1 meets your marble on its way home', () => {
+  const level = LEVELS.find((l) => l.id === 'porch-light');
+  const ends = sweep(level, [], 'plank', (r) => r.platesDown.at(-1).includes('A'), { region: { x0: 0, x1: 140, y0: 250, y1: 400 } });
+  assert.ok(ends.length > 100);
+  assert.deepEqual(ends.filter((p) => runAll(level, [[p], []]).at(-1).success), []);
 });

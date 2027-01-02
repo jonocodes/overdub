@@ -77,7 +77,7 @@ const STEPS = {
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
     { label: 'cheese: no reverse', prior: 'golden:1', type: 'plank', goal: 'success', level: { reverse: [] } },
-    { label: 'cheese: A holds, not flips', prior: 'golden:1', type: 'plank', goal: 'success', level: { plates: [{ id: 'A', x: 134, y: 542, w: 74, h: 32 }] } },
+    { label: 'cheese: A holds, not flips', prior: 'golden:1', type: 'plank', goal: 'success', level: { plates: [{ id: 'A', x: 134, y: 524, w: 89, h: 38 }] } },
   ],
   'third-time': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
