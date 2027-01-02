@@ -3031,12 +3031,14 @@ await test('goal confetti is drawn by the theme: each of Steampunk, Studio and C
   expect(!out.length, out.join(' | '));
 });
 
-await test('Retrograde: ghost 1 plays forwards and ghost 2 backwards, so the golden take 3 finds A held from tick 0 and the lid opening late', async (open) => {
+await test('Retrograde: ghost 1 plays backwards and knocks the golden take 3 up the tube, while ghost 2, playing forwards, holds A by then', async (open) => {
   const { page, errors } = await open(board('retrograde'));
-  await page.evaluate(() => { const g = window.game; const sol = g.state.level.solution; g.place(sol[0]); g.run(); g.finish(); g.keep(); g.place(sol[1]); g.run(); g.finish(); });
-  expect((await cardText(page)).includes('replays backwards as ghost 2'), await cardText(page));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
+  await page.evaluate(() => { const g = window.game; g.keep(); g.place(g.state.level.solution[1]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays as ghost 2'), await cardText(page));
   await page.evaluate(() => game.keep());
-  expect((await status(page)).includes('ghost 2 backwards'), await status(page));
+  expect((await status(page)).includes('ghost 1 backwards'), await status(page));
   const got = await page.evaluate(() => {
     const g = window.game;
     const [one, two] = g.state.committed.map((t) => !!t.view.reversed);
@@ -3044,10 +3046,11 @@ await test('Retrograde: ghost 1 plays forwards and ghost 2 backwards, so the gol
     g.run();
     g.finish();
     const rec = g.state.rec;
-    return { one, two, plateAt0: rec.platesDown[0], lidAt: rec.gateOpen.findIndex((m) => m & 2), goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
+    return { one, two, knockAt: knock?.t, aAtKnock: knock && rec.platesDown[knock.t], goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
   });
-  expect(!got.one && got.two, `ghost directions: ${JSON.stringify(got)}`);
-  expect(got.plateAt0.includes('A') && got.lidAt > 120 && got.goalAt > got.lidAt, JSON.stringify(got));
+  expect(got.one && !got.two, `ghost directions: ${JSON.stringify(got)}`);
+  expect(got.knockAt > 0 && got.aAtKnock.includes('A') && got.goalAt > got.knockAt, JSON.stringify(got));
   expect(got.success && got.saved?.includes('retrograde'), `not solved: ${JSON.stringify(got)}`);
   expect(errors.length === 0, errors.join('; '));
 });
