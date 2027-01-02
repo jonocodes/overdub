@@ -2751,7 +2751,7 @@ await test('new boards: a board added since your last visit wears NEW until you 
   expect((await page.getAttribute('#select-filter [data-filter="all"]', 'aria-checked')) === 'true', 'an empty New filter did not fall back to All');
   const back = await open('', "if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', 1); localStorage.setItem('overdub.solved', '[\"first-take\"]'); }");
   const carried = await back.page.evaluate(() => [...document.querySelectorAll('.board-card.fresh .name')].map((n) => n.textContent.replace(/^\d+\. /, '')));
-  expect(JSON.stringify(carried) === JSON.stringify(['Call and Response', 'Rewind', 'Fast Forward', 'Light Switch', 'Porch Light', 'Left On', 'Retrograde', 'Odd One Out', 'Round Trip']), `a player from before overdub.seen sees ${JSON.stringify(carried)} as new`);
+  expect(JSON.stringify(carried) === JSON.stringify(['Call and Response', 'Rewind', 'Return Ticket', 'Slow Fuse', 'Fast Forward', 'Light Switch', 'Porch Light', 'Ballast', 'Left On', 'Hairpin', 'Retrograde', 'Odd One Out', 'Headcount', 'Round Trip']), `a player from before overdub.seen sees ${JSON.stringify(carried)} as new`);
   expect(!errors.length && !fresh.errors.length && !back.errors.length, [...errors, ...fresh.errors, ...back.errors].join('; '));
 });
 
