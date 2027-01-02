@@ -3374,6 +3374,30 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Porch Light: played backwards, ghost 1 flips switch A on at the start, and the golden take 2 drops through the trapdoor it opened', async (open) => {
+  const { page, errors } = await open(board('porch-light'));
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    g.place(sol[0]);
+    g.run();
+    g.finish();
+    const one = { endsOn: g.state.rec.platesDown.at(-1), flips: g.state.rec.events.filter((e) => e.kind === 'flip').map((e) => e.t) };
+    g.keep();
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    return { one, flips: rec.events.filter((e) => e.kind === 'flip').map(({ t, echo, on }) => [t, echo, on]), success: rec.success };
+  });
+  expect(got.one.endsOn === 'A' && got.one.flips.length === 1 && got.one.flips[0] > 600, `take 1 should flip A once, late: ${JSON.stringify(got.one)}`);
+  expect(JSON.stringify(got.flips) === '[[1,0,true]]' && got.success, JSON.stringify(got));
+  const card = await cardText(page);
+  expect(card.includes('flipped plate A on'), card);
+  expect((await storage(page)).solved?.includes('porch-light'), 'not saved as solved');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
