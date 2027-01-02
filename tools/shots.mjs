@@ -85,7 +85,7 @@ await page.mouse.click(...at(600, 520));
 for (let i = 0; i < 3; i++) await page.locator('#ed-inspect .ed-row', { hasText: 'Delay' }).getByRole('button', { name: 'Increase delay', exact: true }).click();
 await page.mouse.move(...at(470, 560));
 await page.screenshot({ path: `${out}/editor-2-gate.png` });
-for (const [name, x, y] of [['scaffold', 470, 400], ['fan', 735, 300], ['belt', 160, 355], ['seesaw', 180, 468]]) {
+for (const [name, x, y] of [['scaffold', 470, 400], ['fan', 735, 300], ['belt', 160, 355], ['seesaw', 180, 468], ['plate', 120, 552]]) {
   await page.mouse.click(...at(x, y));
   await page.mouse.move(...at(470, 560));
   await page.screenshot({ path: `${out}/editor-2-${name}.png` });

@@ -117,6 +117,12 @@ function fan(v, plates) {
   return { ...r, push: push[0] || push[1] ? push : [0, -FAN_PUSH[1]], plate: num(v.plate, NONE, plates - 1) ?? ALL };
 }
 
+/** A plate; `toggle` makes each arrival flip it instead of holding it only while pressed. */
+function plate(v) {
+  const r = rect(v);
+  return r && (v.toggle === true ? { ...r, toggle: true } : r);
+}
+
 /** A mute pad; `take` is the ghost it silences. Drafts keep pads no later take can reach, in case Takes goes back up; levels and links drop them. */
 function mute(v) {
   const r = rect(v);
@@ -145,7 +151,7 @@ export function sanitizeDraft(v) {
       if (n) tray[type] = n;
     }
   }
-  const plates = list(v.plates, LIMITS.plates).map(rect).filter(Boolean);
+  const plates = list(v.plates, LIMITS.plates).map(plate).filter(Boolean);
   const out = {
     name: cleanName(v.name),
     takes,
@@ -302,6 +308,7 @@ function toCompact(d) {
   };
   if (d.par != null) c.p = d.par;
   if (d.plates.length) c.pl = flat(d.plates.map((p) => [p.x, p.y, p.w, p.h]));
+  if (d.plates.some((p) => p.toggle)) c.pt = d.plates.flatMap((p, i) => (p.toggle ? [i] : []));
   if (d.gates.length) c.ga = flat(d.gates.map((g) => [...g.wall, g.plate]));
   if (d.gates.some((g) => g.delay)) c.gd = d.gates.map((g) => g.delay);
   if (d.glass.length) c.gl = flat(d.glass.map((g) => [...g.wall, g.need]));
@@ -332,7 +339,7 @@ function fromCompact(c) {
     spout: Array.isArray(c.s) ? { x: c.s[0], y: c.s[1] } : null,
     goal: Array.isArray(c.g) ? xywh(c.g) : null,
     walls: chunk(c.w, 4),
-    plates: chunk(c.pl, 4).map(xywh),
+    plates: chunk(c.pl, 4).map((p, i) => ({ ...xywh(p), toggle: list(c.pt, LIMITS.plates).includes(i) })),
     gates: chunk(c.ga, 5).map((g, i) => ({ wall: g.slice(0, 4), plate: g[4], delay: list(c.gd, LIMITS.gates)[i] })),
     glass: chunk(c.gl, 5).map((g) => ({ wall: g.slice(0, 4), need: g[4] })),
     portals: chunk(c.po, 4).map((p) => ({ a: p.slice(0, 2), b: p.slice(2) })),

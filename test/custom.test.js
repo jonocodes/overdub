@@ -16,7 +16,7 @@ function asDraft(lv) {
     spout: lv.spout,
     goal: lv.goal,
     walls: lv.walls,
-    plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })),
+    plates: plates.map(({ x, y, w, h, toggle }) => ({ x, y, w, h, ...(toggle ? { toggle } : {}) })),
     gates: (lv.gates || []).map((g) => ({ wall: g.wall, plate: plate(g.opensWhen), delay: g.delay })),
     glass: (lv.tallies || []).map((t) => ({ wall: t.wall, need: t.need })),
     portals: lv.portals || [],
@@ -99,7 +99,7 @@ test('a board seesaw may not cut through a wall, and swinging through one is fla
 
 test('a maximal board still fits in a link', () => {
   const big = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-  const plates = big(LIMITS.plates, (i) => ({ x: 100 + i * 100, y: 555, w: 95, h: 35 }));
+  const plates = big(LIMITS.plates, (i) => ({ x: 100 + i * 100, y: 555, w: 95, h: 35, toggle: true }));
   const d = sanitizeDraft({
     name: 'W'.repeat(LIMITS.name),
     takes: LIMITS.takes,
@@ -232,4 +232,18 @@ test('reverse takes survive the link; junk, the last take and boards with mute p
   const muted = sanitizeDraft({ takes: 3, reverse: [0], mutes: [{ x: 10, y: 10, w: 50, h: 50, take: 0 }] });
   assert.deepEqual(muted.reverse, [], 'reverse and mute pads do not mix');
   assert.equal(decodeBoard(encodeBoard(muted)).mutes.length, 1);
+});
+
+test('toggle plates survive the link and the level; junk is a hold plate, and a board without toggles keeps its old link', () => {
+  const rect = (x) => ({ x, y: 500, w: 80, h: 30 });
+  const d = sanitizeDraft({ plates: [rect(100), { ...rect(200), toggle: true }, { ...rect(300), toggle: 'yes' }, { ...rect(400), toggle: 1 }] });
+  assert.deepEqual(d.plates.map((p) => !!p.toggle), [false, true, false, false]);
+  assert.deepEqual(decodeBoard(encodeBoard(d)).plates, d.plates);
+  assert.deepEqual(toLevel(d).plates.map(({ id, toggle }) => [id, !!toggle]), [['A', false], ['B', true], ['C', false], ['D', false]]);
+  const plain = sanitizeDraft({ plates: [rect(100)] });
+  assert.ok(!('pt' in JSON.parse(Buffer.from(encodeBoard(plain), 'base64url').toString())));
+  assert.ok(!('toggle' in decodeBoard(encodeBoard(plain)).plates[0]));
+  const hostile = Buffer.from(JSON.stringify({ v: 1, k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580], pl: [100, 500, 80, 30, 200, 500, 80, 30], pt: [1, 7, 'x', -1, 1] })).toString('base64url');
+  assert.deepEqual(decodeBoard(hostile).plates.map((p) => !!p.toggle), [false, true]);
+  assert.deepEqual(decodeBoard(Buffer.from(JSON.stringify({ v: 1, k: 1, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [], pl: [100, 500, 80, 30], pt: 'abc' })).toString('base64url')).plates.map((p) => !!p.toggle), [false]);
 });

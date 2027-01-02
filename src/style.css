@@ -245,6 +245,8 @@ details ul { padding-left: 18px; }
 #tl-lanes { position: absolute; left: 8px; top: 0; width: calc(100% - 16px); height: 100%; pointer-events: none; }
 #tl-marks i { position: absolute; top: 1px; width: 2px; height: 24px; border-radius: 1px; transform: translateX(-50%); opacity: 0.75; }
 #tl-marks i.arm { width: 9px; height: 9px; top: 8px; border-radius: 50%; background: transparent !important; border: 2px solid var(--c); box-sizing: border-box; }
+#tl-marks i.flip { width: 8px; height: 8px; top: 9px; border-radius: 1px; transform: translateX(-50%) rotate(45deg); background: transparent !important; border: 2px solid var(--c); box-sizing: border-box; opacity: 0.9; }
+#tl-marks i.flip.on { background: var(--c) !important; }
 #scrub { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
 #scrub::-webkit-slider-runnable-track { height: 2px; background: color-mix(in srgb, var(--border) 53.33%, transparent); border-radius: 1px; }
 #scrub::-moz-range-track { height: 2px; background: color-mix(in srgb, var(--border) 53.33%, transparent); border-radius: 1px; }

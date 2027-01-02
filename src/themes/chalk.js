@@ -5,7 +5,7 @@ import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegme
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer } from '../atmosphere.js';
-import { strung, ringArc } from './space.js';
+import { strung, ringArc, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './chalk-sound.js';
 
@@ -706,6 +706,26 @@ function plate(c, p, { on }, labels) {
   labels.push({ circle: p.id, x: p.x + p.w / 2, y: p.y - 13, lit: on });
 }
 
+/** A toggle plate's latch in chalk: a slot with the knob scribbled in at the right while the plate is flipped on, circled hollow at the left while it's off. */
+function latch(c, p, { on, scale = 1 }, labels) {
+  const col = theme.colors.plate;
+  const [cx, cy] = latchAt(p);
+  c.save();
+  grow(c, cx, cy, scale);
+  local(c, `latch|${on}|${col}`, 44, 24, cx, cy, 0, (g) => {
+    const slot = [[-9, -5], [9, -5], [13, 0], [9, 5], [-9, 5], [-13, 0], [-9, -5]];
+    stroke(g, slot, { color: col, width: 1.6, n: 2, over: 0.5, seed: 83 });
+    const kx = on ? 7 : -7;
+    if (on) {
+      hatch(g, (q) => q.arc(kx, 0, 5, 0, TAU), [kx - 6, -6, 12, 12], { color: col, gap: 1.3, width: 1.5, alpha: 1, seed: 84 });
+      hatch(g, (q) => q.arc(kx, 0, 5, 0, TAU), [kx - 6, -6, 12, 12], { color: col, gap: 1.6, width: 1.3, alpha: 0.9, angle: 0.8, seed: 87 });
+    }
+    circle(g, kx, 0, 4.5, { color: col, width: on ? 2.2 : 1.5, n: 2, seed: on ? 85 : 86 });
+  });
+  c.restore();
+  labels.push({ text: '⇄', x: p.x + p.w / 2 + 12, y: p.y - 8, color: col, alpha: on ? 1 : 0.7 });
+}
+
 function mute(c, m, { t, at: when, thumb }, labels) {
   const col = theme.colors.takes[m.take % theme.colors.takes.length];
   const done = when >= 0 && t >= when;
@@ -1089,8 +1109,20 @@ function labels(c, list) {
   for (const l of list) {
     const [dx, dy] = l.gate ? gateNudge[l.align] : [0, 0];
     if (l.circle) plateTag(c, l.circle, l.x, l.y, l.lit);
+    else if (l.text === '⇄') swapArrows(c, l.x + 10, l.y - 5, l.color, l.alpha);
     else text(c, l.text, l.x + dx, l.y + dy, { size: l.size ?? 15, color: l.color.length === 9 ? l.color.slice(0, 7) : l.color, align: l.align || 'left', alpha: l.alpha ?? 1 });
   }
+}
+
+/** The toggle plate's ⇄ in chalk strokes: the font's arrowheads are too fine to survive the chalk texture. */
+function swapArrows(c, x, y, col, alpha) {
+  local(c, `swap|${col}`, 24, 18, x, y, 0, (g) => {
+    const o = { color: col, width: 1.6, n: 2, over: 0.3, dust: 0, amp: 0.5 };
+    stroke(g, [[-7, -3.5], [7, -3.5]], { ...o, seed: 91 });
+    stroke(g, [[3, -7], [7.5, -3.5], [3, 0]], { ...o, seed: 92 });
+    stroke(g, [[7, 3.5], [-7, 3.5]], { ...o, seed: 93 });
+    stroke(g, [[-3, 0], [-7.5, 3.5], [-3, 7]], { ...o, seed: 94 });
+  }, { alpha });
 }
 
 // ---------- parts ----------
@@ -1680,6 +1712,7 @@ export default {
     portal,
     star,
     plate,
+    latch,
     mute,
     gate,
     gateDelay,
