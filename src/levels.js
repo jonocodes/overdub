@@ -1078,7 +1078,7 @@ export const LEVELS = [
   {
     id: 'fast-rewind',
     name: 'Fast Rewind',
-    hint: 'Ghost 1 plays backwards at double time: it races back up its route twice as fast and hits twice as hard. Take a detour first, so you meet it head-on on the ramp past the hump.',
+    hint: 'Ghost 1 races backwards at double time and hits twice as hard. Keep an empty first take, then drop onto a plank that tips you back left onto the curve, to meet it head-on past the hump.',
     takes: 2,
     difficulty: 4,
     reverse: [0],
