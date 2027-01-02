@@ -159,6 +159,14 @@ const STEPS = {
     { label: 'cheese: no reverse', prior: 'golden:2', type: 'plank', goal: 'success', level: { reverse: [] } },
     { label: 'alt: take 3, empty 2 (knocked onto A)', prior: [[{ type: 'plank', x: 360, y: 90, angle: 165 }], []], type: 'plank', goal: 'success' },
   ],
+  'fast-rewind': [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: no reverse', prior: [[]], type: 'plank', goal: 'success', level: { reverse: [] } },
+    { label: 'cheese: normal speed', prior: [[]], type: 'plank', goal: 'success', level: { speed: {} } },
+    { label: 'cheese: half time', prior: [[]], type: 'plank', goal: 'success', level: { speed: { 0: 0.5 } } },
+    { label: 'cheese: forwards, 1x', prior: [[]], type: 'plank', goal: 'success', level: { reverse: [], speed: {} } },
+  ],
   'echo-of-an-echo': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
