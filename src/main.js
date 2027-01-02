@@ -2250,7 +2250,7 @@ function playCard(card, level, machine) {
   const end = recs.at(-1).successTick + 60;
   let t = 0;
   (function step() {
-    if (!cv.isConnected) return;
+    if (!cv.isConnected || $('select').hidden) return cv.remove();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(base, 0, 0);
     g.scale(S, S);
@@ -2273,6 +2273,21 @@ function playCard(card, level, machine) {
     requestAnimationFrame(step);
   })();
   card.addEventListener('mouseleave', () => cv.remove(), { once: true });
+}
+
+/** Phones can't hover, so the first solved card wholly on screen plays its machine instead, one at a time. */
+let cardWatch = null;
+function watchCards(grid) {
+  cardWatch?.disconnect();
+  if (!touchOnly.matches || !('IntersectionObserver' in window)) return;
+  const shown = new Set();
+  cardWatch = new IntersectionObserver((entries) => {
+    for (const e of entries) e.intersectionRatio >= 0.99 ? shown.add(e.target) : shown.delete(e.target);
+    const pick = [...grid.children].find((c) => shown.has(c));
+    for (const c of grid.querySelectorAll('.card-run')) if (c.parentElement !== pick) c.remove();
+    pick?.play();
+  }, { threshold: [0.99] });
+  for (const c of grid.querySelectorAll('.has-machine')) cardWatch.observe(c);
 }
 
 /** A solved board's card shows the player's own last winning machine: its parts and every take's path. */
@@ -2350,6 +2365,7 @@ function renderSelect() {
     if (mine) {
       b.classList.add('has-machine');
       b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
+      b.play = () => playCard(b, l, best.machine);
     }
     const firsts = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">first: ${NEW_PIECES[i].join(', ')}</span>` : '';
     b.innerHTML = `${diff}${fresh(l) ? '<span class="fresh-tag">NEW</span>' : ''}${firsts}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
@@ -2360,6 +2376,7 @@ function renderSelect() {
     };
     grid.append(b);
   });
+  watchCards(grid);
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   const added = LEVELS.filter(fresh).length;
   $('select-progress').innerHTML = `${LEVELS.filter((l) => state.solved.has(l.id)).length} of ${LEVELS.length} solved · <span class="gold">★ ${total} / ${LEVELS.length * 3}</span>${added ? ` <span class="fresh-count">${added} new</span>` : ''}`;

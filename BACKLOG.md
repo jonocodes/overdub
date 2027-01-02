@@ -237,6 +237,14 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 - [x] **README screenshot refresh** (0,3,4,4 = 11): the README grid predates toggle plates, Rewind and the new picker.
 - [x] **Haptics on toggle flips** (2,3,0,5 = 10): a short `navigator.vibrate` on phones when a switch latches, behind the sound toggle.
 
+### Queue 22 (scored 2027-01-01 night, queue empty, reverse board workflow running: fun, fits the brief, looks cool, cheapness)
+
+- [ ] ~~**Browser bar follows the theme**~~ (dropped: `apply()` in `src/themes/index.js` already sets `meta[name=theme-color]` to the theme's page colour) (1,4,3,5 = 13).
+- [x] **Machines play on touch screens** (2,4,4,3 = 13): a solved card's machine only played on hover, which phones can't do. On touch, the first solved card wholly on screen plays, one at a time.
+- [ ] **Themed confetti** (2,3,4,3 = 12): the goal confetti is the same squares in every theme; brass gears and steam in Steampunk, tape snippets in Studio, chalk dust in Chalkboard, via a theme hook.
+- [ ] **Reverse trail direction** (1,3,2,3 = 9): a reversed ghost's trail gives no sign which way it runs beyond the ◀◀ badge; small chevrons along it.
+- [ ] **Shortcut card on ?** (1,2,1,4 = 8): the shortcuts only live in How it works; `?` could show them in a card.
+
 ## Archive tags
 
 - `archive/hold-pad-wip`: an unfinished Hold pad (freeze a ghost mid-flight) with sim, render and codec but no board. Cancelled when new levels were ruled out.
@@ -543,3 +551,5 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Drop the prototype label: the README title and intro, and the small "prototype" after OVERDUB in the in-game header (with its per-theme styling) are gone.
   - README screenshot refresh: the desktop grid now shows Light Switch (Steampunk, toggle plates) and Rewind (Studio, a reversed ghost) in place of Chord and Echo of an Echo, plus the picker on a desktop (Studio) and a phone (Steampunk) after solving the first nine boards through the game, so the cards show real machines and the stats strip. The new shots showed Studio's desktop picker card line breaking mid-phrase ("2 takes · par / 1"); the line now wraps whole phrases ("best 2 parts" drops to its own line), with a uitest in every theme that fails on the old CSS.
   - Haptics on toggle flips: a switch plate flipping clicks a vibrating phone, a double click ([14, 50, 14]) when it latches on and a single one ([14]) when it goes off, for the live marble and ghosts alike, under the same gate as the other haptics (sound on, playing, no reduced motion). A uitest plays Light Switch's golden run with a stubbed `navigator.vibrate` and checks the clicks follow the recorded flips one for one; it fails without the change.
+
+  - Machines play on touch screens: on a coarse, hover-less pointer an IntersectionObserver watches the solved cards, and the first one wholly on screen plays its machine (the same `playCard` as hover), handing over as you scroll. A card's animation also stops once the picker closes; before, a card hovered as you clicked into a board kept animating hidden until the picker next rendered. A uitest checks one card plays on a phone, it moves on after scrolling, it stops behind the closed picker, and nothing plays on desktop without hovering.

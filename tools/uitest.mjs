@@ -2983,6 +2983,30 @@ await test('picker cards: "2 takes · par 2" and "best 2 parts" never break mid-
   expect(!out.length, out.join(' | '));
 });
 
+await test('picker on a phone: the first solved card wholly on screen plays its machine, one at a time, and stops when the picker closes', async (open) => {
+  const ids = ['first-take', 'hold-the-door', 'vanishing-bridge', 'trapdoor', 'through-the-floor', 'boing'];
+  const best = Object.fromEntries(ids.map((id) => [id, { parts: 2, takes: 2, stars: 2, time: 1000, machine: LEVELS.find((l) => l.id === id).solution }]));
+  const seed = `localStorage.setItem('overdub.solved', ${JSON.stringify(JSON.stringify(ids))}); localStorage.setItem('overdub.best', ${JSON.stringify(JSON.stringify(best))});`;
+  const { page, errors } = await open('', seed, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const playing = () => page.evaluate(() => [...document.querySelectorAll('#select-grid .card-run')].map((c) => c.parentElement.querySelector('.name').textContent));
+  await page.waitForFunction(() => document.querySelectorAll('#select-grid .card-run').length > 0, null, { timeout: 5000 }).catch(() => {});
+  const first = await playing();
+  expect(first.length === 1, `expected one card playing on arrival, got ${JSON.stringify(first)}`);
+  const top = await page.evaluate(() => [...document.querySelectorAll('#select-grid .has-machine')].find((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })?.querySelector('.name').textContent);
+  expect(first[0] === top, `${first[0]} plays, but the first solved card wholly on screen is ${top}`);
+  await page.evaluate(() => document.querySelector('#select-grid .board-card:nth-child(5)').scrollIntoView({ block: 'start' }));
+  await page.waitForTimeout(500);
+  const after = await playing();
+  expect(after.length === 1 && after[0] !== first[0], `after scrolling ${JSON.stringify(first)} -> ${JSON.stringify(after)}`);
+  await page.evaluate(() => document.querySelector('#select-grid .board-card:not(.has-machine)').click());
+  await page.waitForTimeout(300);
+  expect((await playing()).length === 0, 'a card kept playing behind the closed picker');
+  const desk = await open('', seed);
+  await desk.page.waitForTimeout(800);
+  expect((await desk.page.evaluate(() => document.querySelectorAll('#select-grid .card-run').length)) === 0, 'a card plays on desktop without hovering');
+  expect(errors.length + desk.errors.length === 0, [...errors, ...desk.errors].join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
