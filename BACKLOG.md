@@ -256,7 +256,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 ### Queue 26 (scored 2027-01-02 10:00, queue empty while batch 3 runs: fun, fits the brief, looks cool, cheapness)
 
-- [ ] **Boards batch 4** (4,4,3,1 = 12): more boards (Jono: "make more boards"), once batch 3 lands, so only one workflow runs. Combos not tried yet: mute + varispeed, glass + portal, scaffolding + reverse, fan + reverse.
+- [ ] **Boards batch 4** (4,4,3,1 = 12; workflow `/tmp/boards-batch-4.js`, started 11:25 after batch 3 landed, `iter/boards-batch-4`): scaffolding + reverse, fan + reverse, glass + portal, toggle + half time, delay gate + double time. (Mute + varispeed is out: the sanitizer drops speed on boards with a reachable mute.) Agents capped at 2 sweep threads each.
 - [x] **Look pass over the fifteen new boards** (batches 1 and 2 done; batch 3's five get the same pass when it lands) (0,4,3,4 = 11): three batches of agents built them separately; contact sheets of every board in all four themes, then fix labels crossing walls, cramped goals or parts hidden under captions.
 - [x] **Board data invariants test** (1,3,0,5 = 9): unique ids and names, every board has audit STEPS, a gallery line and a star inside the board. A unique-id check would have caught batch 2's second `round-trip`.
 - [x] **Chalk-drawn trail arrows** (0,2,2,4 = 8): Chalk uses Space's crisp arrowhead; a smudged chalk stroke would match its dotted trails.
