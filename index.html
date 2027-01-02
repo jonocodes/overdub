@@ -109,10 +109,8 @@
         <ul>
           <li>Drag a part from the tray onto the board, or click it then click the board</li>
           <li>Click a part you placed this take to select it, then use its ⟲ ⟳ ⇄ ✕ buttons, or drag it</li>
-          <li>Shortcuts: scroll / Q / E / R rotate, arrows nudge, [ / ] pick a part, Delete removes, Ctrl+Z / Ctrl+Shift+Z undo and redo</li>
-          <li>Space runs (or redoes after a run), Enter keeps the take</li>
-          <li>Hold F while running to fast-forward. P pauses; drag the timeline (or , and .) to scrub</li>
-          <li>B opens the board picker, M mutes</li>
+          <li>Drag the timeline to scrub a run</li>
+          <li>Press <kbd>?</kbd> for the keyboard shortcuts</li>
         </ul>
       </details>
     </aside>
@@ -140,6 +138,25 @@
     </div>
   </div>
   <div id="theme-menu" role="menu" aria-label="Theme" hidden></div>
+  <dialog id="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title">Keyboard shortcuts</h2>
+    <dl>
+      <dt><kbd>Space</kbd></dt><dd>Run the take, or redo it after a run</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Keep the take as a ghost</dd>
+      <dt><kbd>Q</kbd> <kbd>E</kbd> / scroll</dt><dd>Turn the part under the mouse, or the selected one</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Nudge it 10px (50px with <kbd>Shift</kbd>)</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Select the previous or next part you placed</dd>
+      <dt><kbd>Delete</kbd></dt><dd>Remove it</dd>
+      <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo a part move (<kbd>Shift</kbd> or <kbd>Y</kbd> to redo)</dd>
+      <dt><kbd>F</kbd> (hold)</dt><dd>Fast-forward a run</dd>
+      <dt><kbd>P</kbd></dt><dd>Pause or play</dd>
+      <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Scrub back or forward (further with <kbd>Shift</kbd>)</dd>
+      <dt><kbd>B</kbd></dt><dd>Board picker</dd>
+      <dt><kbd>M</kbd></dt><dd>Mute</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Drop a held part, stop a solution, close this</dd>
+    </dl>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -381,6 +381,15 @@ body.picking.editing aside { display: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
+#keys { max-width: 460px; padding: 16px 20px; border-radius: var(--radius-lg); color: var(--ink); background: var(--panel-deep); border: 1px solid color-mix(in srgb, var(--hi) 18.82%, transparent); box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 53.33%, transparent); }
+#keys::backdrop { background: color-mix(in srgb, var(--veil) 60%, transparent); }
+#keys h2 { margin: 0 0 10px; font-size: 15px; }
+#keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; font-size: 13px; }
+#keys dt { white-space: nowrap; }
+#keys dd { margin: 0; color: var(--dim); }
+#keys form { text-align: right; }
+kbd { display: inline-block; min-width: 1.4em; padding: 1px 5px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-bottom-width: 2px; background: var(--chip); font: 11px var(--font-mono); text-align: center; color: var(--ink); }
+
 /* ---------- touch and small screens ---------- */
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 button { -webkit-tap-highlight-color: transparent; }

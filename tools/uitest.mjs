@@ -3031,6 +3031,28 @@ await test('goal confetti is drawn by the theme: each of Steampunk, Studio and C
   expect(!out.length, out.join(' | '));
 });
 
+await test('keys: ? opens the shortcuts card, ? or Esc closes it, and keys do nothing to the board while it is open', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const isOpen = () => page.evaluate(() => document.getElementById('keys').open);
+  await page.keyboard.press('Shift+Slash');
+  expect(await isOpen(), '? did not open the shortcuts card');
+  expect((await page.locator('#keys dt').count()) >= 10, 'the card lists too few shortcuts');
+  const muted = await page.evaluate(() => game.audio.muted);
+  await page.keyboard.press('b');
+  await page.keyboard.press('m');
+  expect(await isOpen(), 'B or M closed the card');
+  expect(await page.evaluate((m) => document.getElementById('select').hidden && game.audio.muted === m, muted), 'a key reached the game through the card');
+  await page.keyboard.press('Shift+Slash');
+  expect(!(await isOpen()), '? did not close it');
+  await page.keyboard.press('Shift+Slash');
+  await page.keyboard.press('Escape');
+  expect(!(await isOpen()), 'Esc did not close it');
+  await page.keyboard.press('Shift+Slash');
+  await page.click('#keys button');
+  expect(!(await isOpen()), 'Got it did not close it');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

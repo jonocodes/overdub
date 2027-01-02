@@ -86,7 +86,7 @@ The first board you open with scaffolding, a fan, portals, glass, a belt, a fixe
 
 Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo placing, moving, turning and removing parts in the take you're building. A whole drag is one step, and kept takes are out of reach. Undo never crosses a board start or Reset, and refuses a step whose parts no longer fit.
 
-From the keyboard, Tab to a tray button and press Enter to drop that part at the nearest free spot to the middle. [ and ] step the selection through your parts, arrow keys nudge the selected part 10px (50 with Shift), and Q/E turn it. A button focused from the keyboard takes Enter and Space itself, and the shortcuts apply everywhere else, including after you touch the timeline.
+From the keyboard, Tab to a tray button and press Enter to drop that part at the nearest free spot to the middle. [ and ] step the selection through your parts, arrow keys nudge the selected part 10px (50 with Shift), and Q/E turn it. A button focused from the keyboard takes Enter and Space itself, and the shortcuts apply everywhere else, including after you touch the timeline. **?** opens a card listing every shortcut (the Controls panel points to it rather than repeating them); while it's open, keys go to the card, and ?, Esc or Got it closes it.
 
 - **Plank / long plank:** fixed segments. Rotate them in 15° steps. No part may cut through a board wall, though it may touch one.
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.

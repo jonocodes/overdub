@@ -714,6 +714,10 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || /^(Arrow|Home|End|Page)/.test(e.key))) return;
   if (e.target.closest?.('button, summary, a, select, textarea') && (e.key === 'Enter' || e.key === ' ')) return;
+  if ($('keys').open) {
+    if (e.key === '?') $('keys').close();
+    return;
+  }
   if (!$('select').hidden) {
     if (e.key === 'Escape' || e.key === 'b' || e.key === 'B') closeSelect();
     return;
@@ -725,6 +729,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key !== 'b' && e.key !== 'B') return;
   }
   if ((e.key === 'b' || e.key === 'B') && !state.demo) return openSelect();
+  if (e.key === '?') return $('keys').showModal();
   if (state.demo && e.key !== 'f' && e.key !== 'F' && e.key !== 'Escape') return;
   if (e.key === 'Escape' && state.demo) return stopDemo();
   if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
