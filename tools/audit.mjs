@@ -211,6 +211,16 @@ const STEPS = {
     { label: 'cheese: shortcut first', prior: [[{ type: 'plank', x: 440, y: 80, angle: 150 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 3, 1 part', prior: [[], []], type: 'plank', goal: 'success' },
   ],
+  'seesaw-relay': [
+    { label: 'take 2 -> plate A', prior: 'golden:1', type: 'plank', goal: 'A' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 -> A', prior: [], type: 'plank', goal: 'pass A' },
+    { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: empty 1, 2 -> A', prior: [[]], type: 'plank', goal: 'pass A' },
+    { label: 'cheese: funnel first', prior: [[], [{ type: 'plank', x: 320, y: 120, angle: 150 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: no seesaw', prior: 'golden:1', type: 'plank', goal: 'A', level: { seesaws: [] } },
+  ],
   relay: [
     { label: 'take 2 -> plate A', prior: [[]], type: 'plank', goal: 'A' },
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },

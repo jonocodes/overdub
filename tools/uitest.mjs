@@ -3590,6 +3590,45 @@ await test('Hairpin: ghost 1 rides the whole road onto the short end late, so th
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Ballast: an empty take 1 is dumped off the long arm, the golden ghost 1 pins the seesaw from the short arm, take 2 rolls down the long arm onto A, and ghost 2 holds the gate open for take 3', async (open) => {
+  const { page, errors } = await open(board('seesaw-relay'));
+  const got = await page.evaluate(async () => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    const pinned = ((g.state.level.seesaws[0].angle - 25) * Math.PI) / 180;
+    const out = {};
+    const empty = (await import('./src/sim.js')).runAll(g.state.level, [[]])[0];
+    out.emptyDumped = Math.max(...empty.seesaws[0].angles) > pinned + 0.8 && Math.abs(empty.seesaws[0].angles.at(-1) - pinned) > 0.05;
+    g.place(sol[0]);
+    g.run();
+    g.finish();
+    out.oneAngle = g.state.rec.seesaws[0].angles.at(-1) - pinned;
+    g.keep();
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    out.twoOnA = g.state.rec.platesDown.at(-1);
+    g.keep();
+    g.place(sol[2]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const rest = g.state.committed[0].view.ticks;
+    out.heldPinned = rec.seesaws[0].angles.slice(rest).every((a) => Math.abs(a - pinned) < 0.02);
+    const through = rec.frames.findIndex((v, i) => i % 2 === 0 && v < 100);
+    out.gateOpenThere = through >= 0 && !!(rec.gateOpen[through / 2] & 1);
+    out.success = rec.success;
+    out.saved = localStorage.getItem('overdub.solved');
+    return out;
+  });
+  expect(got.emptyDumped, `an empty take 1 should tip the seesaw and not pin it: ${JSON.stringify(got)}`);
+  expect(Math.abs(got.oneAngle) < 1e-6, `take 1 should leave the seesaw pinned: ${JSON.stringify(got)}`);
+  expect(got.twoOnA === 'A', `take 2 should end on A: ${JSON.stringify(got)}`);
+  expect(got.heldPinned && got.gateOpenThere, JSON.stringify(got));
+  expect(got.success && got.saved?.includes('seesaw-relay'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
