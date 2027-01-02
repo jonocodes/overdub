@@ -913,6 +913,21 @@ function takeBadge(c, x, y, k) {
   c.textBaseline = 'alphabetic';
 }
 
+/** A small arrowhead on a reversed ghost's trail, pointing the way it will replay; drawn at the origin already rotated. */
+function trailArrow(c, color, alpha) {
+  c.strokeStyle = color;
+  c.globalAlpha = alpha;
+  c.lineWidth = 1.6;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(-3, -4);
+  c.lineTo(2, 0);
+  c.lineTo(-3, 4);
+  c.stroke();
+  c.globalAlpha = 1;
+}
+
 /** The ◀◀ mark beside a ghost, and on its timeline lane, when it replays its take backwards. */
 function reverseBadge(c, x, y, color, scale = 1) {
   const s = 3.6 * scale;
@@ -1126,6 +1141,7 @@ export default {
     bumper,
     takeBadge,
     reverseBadge,
+    trailArrow,
     speedBadge,
     marble,
     mutedMarble,

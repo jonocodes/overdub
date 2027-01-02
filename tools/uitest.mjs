@@ -3629,6 +3629,46 @@ await test('Ballast: an empty take 1 is dumped off the long arm, the golden ghos
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('a reversed ghost\'s trail carries arrowheads the way it will replay, and a forward or retimed ghost\'s trail has none', async (open) => {
+  const out = [];
+  for (const id of ['rewind', 'porch-light', 'hold-the-door', 'fast-forward']) {
+    const { page, errors } = await open(board(id));
+    const got = await page.evaluate(async () => {
+      const { theme } = await import('./src/themes/index.js');
+      const g = window.game;
+      g.place(g.state.level.solution[0]);
+      g.run();
+      g.finish();
+      g.keep();
+      const { trail, trailArrow } = theme.draw;
+      let base = null;
+      const arrows = [];
+      theme.draw.trail = (c, ...a) => ((base = c.getTransform()), trail(c, ...a));
+      theme.draw.trailArrow = (c, ...a) => {
+        const m = base.inverse().multiply(c.getTransform());
+        arrows.push({ x: m.e, y: m.f, angle: Math.atan2(m.b, m.a) });
+        return trailArrow(c, ...a);
+      };
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      theme.draw.trail = trail;
+      theme.draw.trailArrow = trailArrow;
+      const v = g.state.committed[0].view;
+      const f = v.frames;
+      const wrong = arrows.filter((p) => {
+        let best = 0;
+        for (let i = 1; i < v.ticks; i++) if (Math.hypot(f[2 * i] - p.x, f[2 * i + 1] - p.y) < Math.hypot(f[2 * best] - p.x, f[2 * best + 1] - p.y)) best = i;
+        const a = Math.max(0, best - 3);
+        const b = Math.min(v.ticks - 1, best + 3);
+        return Math.cos(p.angle) * (f[2 * b] - f[2 * a]) + Math.sin(p.angle) * (f[2 * b + 1] - f[2 * a + 1]) <= 0;
+      });
+      return { reversed: !!v.reversed, n: arrows.length, wrong: wrong.length };
+    });
+    const ok = got.reversed ? got.n >= 3 && got.wrong === 0 : got.n === 0;
+    if (!ok || errors.length) out.push(`${id}: ${JSON.stringify(got)} ${errors.join('; ')}`);
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -1329,6 +1329,45 @@ function recPos(rec, t) {
   return [rec.frames[i], rec.frames[i + 1]];
 }
 
+const ARROW_GAP = 70;
+const arrowSpots = new WeakMap();
+
+/** Points every ARROW_GAP px along a trail, with the heading there, skipping portal jumps and the first and last stretch where the marble sits. */
+function trailArrowSpots(v) {
+  let spots = arrowSpots.get(v);
+  if (spots) return spots;
+  spots = [];
+  let run = ARROW_GAP / 2;
+  const n = v.ticks;
+  for (let i = 1; i < n; i++) {
+    if (jumped(v, i)) continue;
+    const [x0, y0] = recPos(v, i - 1);
+    const [x1, y1] = recPos(v, i);
+    run += Math.hypot(x1 - x0, y1 - y0);
+    if (run < ARROW_GAP) continue;
+    const [ax, ay] = recPos(v, Math.max(0, i - 3));
+    const [bx, by] = recPos(v, Math.min(n - 1, i + 3));
+    if (Math.hypot(bx - ax, by - ay) < 2) continue;
+    run = 0;
+    spots.push({ x: x1, y: y1, angle: Math.atan2(by - ay, bx - ax) });
+  }
+  const [sx, sy] = recPos(v, 0);
+  const [ex, ey] = recPos(v, n - 1);
+  spots = spots.filter((p) => Math.hypot(p.x - sx, p.y - sy) > 24 && Math.hypot(p.x - ex, p.y - ey) > 24);
+  arrowSpots.set(v, spots);
+  return spots;
+}
+
+function trailArrows(c, v, color, alpha) {
+  for (const p of trailArrowSpots(v)) {
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(p.angle);
+    theme.draw.trailArrow(c, color, alpha);
+    c.restore();
+  }
+}
+
 /** Where a kept ghost is shown between runs: where its take ended, which is where a reversed ghost starts. */
 const restTick = (take) => (take.view.reversed ? 0 : take.view.ticks);
 const reversedTake = (k) => !!state.level.reverse?.includes(k);
@@ -1500,6 +1539,7 @@ function drawScene() {
     state.committed.forEach((take, i) => {
       const v = take.view;
       theme.draw.trail(ctx, v, v.ticks, theme.colors.takes[i], 0.6, true);
+      if (v.reversed) trailArrows(ctx, v, theme.colors.takes[i], 0.6);
       let at = peek ?? restTick(take);
       let src = v;
       if (sweep?.i === i && peek == null) {
