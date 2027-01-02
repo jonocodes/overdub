@@ -2801,3 +2801,8 @@ requestAnimationFrame(() => {
   setTimeout(() => splash.remove(), calm.matches ? 0 : 300);
 });
 window.addEventListener('hashchange', () => location.hash.length > 1 && !loadShare(location.hash) && openSelect());
+navigator.serviceWorker
+  ?.register('sw.js')
+  .then(() => navigator.serviceWorker.ready)
+  .then((reg) => reg.active?.postMessage({ type: 'cache', urls: [location.origin + location.pathname, ...performance.getEntriesByType('resource').map((r) => r.name)] }))
+  .catch(() => {});

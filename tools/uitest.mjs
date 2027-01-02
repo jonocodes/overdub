@@ -2583,6 +2583,35 @@ await test('editor: Backwards toggles a ghost to replay in reverse, and mute pad
   expect(!errors.length, errors.join('; '));
 });
 
+await test('offline: after one visit the service worker has every runtime file, and the game loads and solves with the network off', async () => {
+  const files = execSync('git ls-files index.html manifest.webmanifest src', { cwd: new URL('..', import.meta.url) }).toString().split('\n').filter((f) => f && !f.endsWith('.md'));
+  const ctx = await browser.newContext({ viewport: { width: 1140, height: 760 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(base);
+    await page.waitForFunction(() => window.game);
+    const want = files.map((f) => (f === 'index.html' ? '' : f));
+    const uncached = () => page.evaluate(async (want) => {
+      const have = new Set((await (await caches.open('overdub')).keys()).map((r) => new URL(r.url).pathname.replace(/^\//, '')));
+      return want.filter((f) => !have.has(f));
+    }, want);
+    let missing = await uncached();
+    for (let i = 0; i < 40 && missing.length; i++) await page.waitForTimeout(250), (missing = await uncached());
+    expect(!missing.length, `not cached: ${missing.join(', ')}`);
+    await ctx.setOffline(true);
+    await page.goto(`${base}?level=${LEVELS.findIndex((l) => l.id === 'quartet') + 1}`);
+    await page.waitForFunction(() => window.game, null, { timeout: 10000 });
+    await playGolden(page);
+    await page.evaluate(() => game.finish());
+    expect(await page.evaluate(() => game.state.level.id === 'quartet' && game.state.rec.success), 'did not solve Quartet offline');
+    expect(!errors.length, errors.join('; '));
+  } finally {
+    await ctx.close();
+  }
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

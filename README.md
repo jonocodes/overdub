@@ -4,7 +4,7 @@ A throwaway browser prototype of the contraption-puzzle idea picked in [BRAINSTO
 
 This is a hobby project for the browser only, with no build step and no dependencies.
 
-**Play it: https://jonocodes.github.io/overdub/** (desktop or phone; GitHub Pages serves `main` as it is). On a phone, *Add to Home Screen* installs it as an app with its own icon.
+**Play it: https://jonocodes.github.io/overdub/** (desktop or phone; GitHub Pages serves `main` as it is). On a phone, *Add to Home Screen* installs it as an app with its own icon, and after one visit it plays offline.
 
 <p align="center"><img src="docs/demo.gif" width="480" alt="Quartet's final take: four ghosts replay their takes and the live marble reaches the goal"></p>
 
@@ -159,6 +159,7 @@ Like overdubs on tape, older takes sit further back in the mix. The take you're 
 | `tools/addboard.mjs` | Adds a board (a level object in a file) to `src/levels.js` after a named board, and its `STEPS` to the audit. It refuses ids that already exist. `just addboard`. |
 | `prototypes/themes/` | Throwaway visual-theme mockups (workshop, steampunk, studio, papercraft, chalk). Each renders the real Quartet board mid-run from `src/levels.js` and `src/sim.js` in its own style, at desktop and phone landscape (`?layout=phone`). `index.html` compares them side by side. Screenshots live in the git-ignored `shots/`. Not used by the game. |
 | `src/icons/`, `manifest.webmanifest`, `docs/og.jpg` | The app icon (`icon.svg`, the looper's take rings round a marble) and its PNG sizes, the web manifest that makes the game installable, and the 1200×630 link-preview card. `just icons` re-renders the PNGs and the card with `tools/icons.mjs`. |
+| `sw.js` | The service worker for offline play: network first, falling back to the last copy of each file. The page hands it the files it loaded before the worker took over, and it precaches the few the page only fetches on demand (`LATER`), which a uitest keeps in step with `git ls-files`. |
 | `tools/readme-shots.mjs` | The README screenshots: one board per theme mid-run with its golden solution, plus two phones, written as JPEGs to `docs/screenshots/` by `just readme-shots`. |
 | `tools/demo-gif.mjs` | The README animation: plays Quartet's golden takes, records the final take through a Chrome DevTools screencast, and encodes a looping GIF cropped to the board with ffmpeg to `docs/demo.gif`. Set `FFMPEG` if the ffmpeg on `PATH` doesn't run. |
 | `tools/cvd.mjs` | The colour-vision check: Machado et al.'s simulation of the three colour blindnesses and CIEDE2000, run on every listed theme's marble colours. |
