@@ -12,10 +12,10 @@ const listeners = [];
 /** The active theme, already merged over 'space', so every colour and hook is present. */
 export let theme = null;
 
-/** Adds a theme. Anything it leaves out (colours, fonts, hooks) falls back to 'space'. */
+/** Adds a theme. Anything it leaves out (colours, fonts, hooks, sound kit fields) falls back to 'space'. */
 export function registerTheme(t) {
   const base = registry.get('space');
-  registry.set(t.id, base ? { ...t, colors: { ...base.colors, ...t.colors }, draw: { ...base.draw, ...t.draw } } : t);
+  registry.set(t.id, base ? { ...t, colors: { ...base.colors, ...t.colors }, draw: { ...base.draw, ...t.draw }, sound: { ...base.sound, ...t.sound } } : t);
 }
 
 const asked = new URLSearchParams(location.search).get('theme');

@@ -2721,6 +2721,60 @@ await test('new boards: a board added since your last visit wears NEW until you 
   expect(!errors.length && !fresh.errors.length && !back.errors.length, [...errors, ...fresh.errors, ...back.errors].join('; '));
 });
 
+await test('sound kits: picking a theme switches the kit on the next note, and gates let off steam in Steampunk', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  const heard = () => page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const types = [];
+    const c = g.audio.ctx;
+    const make = c.createOscillator;
+    c.createOscillator = function () {
+      const o = make.call(this);
+      const wave = o.setPeriodicWave.bind(o);
+      o.setPeriodicWave = (w) => (types.push('pulse'), wave(w));
+      queueMicrotask(() => types.push(o.type));
+      return o;
+    };
+    g.audio.note(400, 800, { voice: 0 });
+    await Promise.resolve();
+    c.createOscillator = make;
+    const { theme } = await import('/src/themes/index.js');
+    return { types: [...new Set(types)].sort().join(), same: g.audio.kit() === theme.sound };
+  });
+  const space = await heard();
+  expect(space.types === 'sine,triangle' && space.same, `Space: ${JSON.stringify(space)}`);
+  await page.click('#theme-btn');
+  await page.click('#theme-menu [data-theme="studio"]');
+  await themed(page, 'studio');
+  const studio = await heard();
+  expect(studio.types === 'square' && studio.same, `after picking Studio: ${JSON.stringify(studio)}`);
+  await page.evaluate(() => game.setTheme('test-mono', false));
+  const mono = await heard();
+  expect(mono.types === space.types && mono.same, `a theme without a kit should sound like Space: ${JSON.stringify(mono)}`);
+  expect(errors.length === 0, errors.join('; '));
+
+  const steam = await open(`${board('hold-the-door')}&theme=steampunk`);
+  const valves = await steam.page.evaluate(async () => {
+    const g = window.game;
+    g.audio.unlock();
+    const xs = [];
+    const valve = g.audio.valve.bind(g.audio);
+    g.audio.valve = (x) => (xs.push(Math.round(x)), valve(x));
+    const sol = g.state.level.solution;
+    for (const [k, take] of sol.entries()) {
+      g.place(take);
+      g.state.fast = true;
+      g.run();
+      await new Promise((res) => (function poll() { g.state.mode === 'run' ? requestAnimationFrame(poll) : res(); })());
+      if (k < sol.length - 1) g.keep();
+    }
+    return { xs, kit: !!g.audio.kit().valve, gate: g.state.level.gates[0].wall[0] };
+  });
+  expect(valves.kit && valves.xs.includes(valves.gate), `Steampunk's valve never hissed at the gate: ${JSON.stringify(valves)}`);
+  expect(steam.errors.length === 0, steam.errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -47,12 +47,17 @@ icons:
 perf theme="":
     node tools/perf.mjs http://127.0.0.1:{{port}}/ {{theme}}
 
-# Unit tests, UI regression tests, play every board's golden solution in Chromium, and compare recordings across Node, Chromium and Firefox (needs `just serve`)
+# Unit tests, UI regression tests, play every board's golden solution in Chromium, compare recordings across Node, Chromium and Firefox, and check the sound kits (needs `just serve`)
 check: test
     node tools/uitest.mjs http://127.0.0.1:{{port}}/
     node tools/shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-shots
     node tools/mobile-shots.mjs http://127.0.0.1:{{port}}/ /tmp/overdub-mobile-shots
     node tools/determinism.mjs http://127.0.0.1:{{port}}/
+    node tools/soundcheck.mjs http://127.0.0.1:{{port}}/
+
+# Render a fixed event script through every theme's sound kit, check levels and Space against the old sound, WAVs to /tmp/overdub-sound (needs `just serve`)
+soundcheck:
+    node tools/soundcheck.mjs http://127.0.0.1:{{port}}/
 
 # Browser regression tests for the UI, e.g. `just uitest share` (needs `just serve`)
 uitest filter="":
