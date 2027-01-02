@@ -3747,6 +3747,31 @@ await test('Overtake: ghost 1 at double time takes the long way to A and opens t
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Pre-echo: a take 1 that rolls on past the glass leaves the backwards ghost touching it too late; stopped just past the pane, it touches first and the golden take 2 breaks it', async (open) => {
+  const { page, errors } = await open(board('pre-echo'));
+  const play = (take1) =>
+    page.evaluate((take1) => {
+      const g = window.game;
+      g.loadLevel(g.LEVELS.findIndex((l) => l.id === 'pre-echo'));
+      g.place(take1);
+      g.run();
+      g.finish();
+      g.keep();
+      g.place(g.state.level.solution[1]);
+      g.run();
+      g.finish();
+      const rec = g.state.rec;
+      const touch = (echo) => rec.events.find((e) => e.kind === 'tally-touch' && e.echo === echo)?.t;
+      return { ghost: touch(0), live: touch(-1), brokenAt: rec.tallyBrokenAt[0], success: rec.success, saved: localStorage.getItem('overdub.solved') };
+    }, take1);
+  const late = await play([]);
+  expect(!late.success && late.live < late.ghost, `the natural take 1 should not solve it: ${JSON.stringify(late)}`);
+  const golden = await play(await page.evaluate(() => window.game.state.level.solution[0]));
+  expect(golden.ghost < golden.live && golden.brokenAt === golden.live, `ghost 1 should touch the glass first: ${JSON.stringify(golden)}`);
+  expect(golden.success && golden.saved?.includes('pre-echo'), `not solved: ${JSON.stringify(golden)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -122,6 +122,15 @@ const STEPS = {
     { label: 'cheese: no reverse, low take 1', prior: [[{ type: 'plank', x: 300, y: 200, angle: 150 }]], type: 'plank', goal: 'success', level: { reverse: [] } },
     { label: 'cheese: no portal', prior: 'golden:1', type: 'plank', goal: 'success', level: { portals: [] } },
   ],
+  'pre-echo': [
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'take 2, late catch', prior: [[{ type: 'plank', x: 300, y: 490, angle: 45 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: no reverse', prior: 'golden:1', type: 'plank', goal: 'success', level: { reverse: [] } },
+    { label: 'cheese: no reverse, late', prior: [[{ type: 'plank', x: 300, y: 490, angle: 45 }]], type: 'plank', goal: 'success', level: { reverse: [] } },
+    { label: 'cheese: no reverse, empty', prior: [[]], type: 'plank', goal: 'success', level: { reverse: [] } },
+  ],
   'conveyor-loop': [
     { label: 'take 1 -> plate A', prior: [], type: 'plank', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
