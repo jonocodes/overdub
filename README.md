@@ -94,7 +94,7 @@ From the keyboard, Tab to a tray button and press Enter to drop that part at the
 - **Trampoline:** a short pad that returns 80% of the marble's impact speed.
 - **Conveyor:** a belt that drags whatever touches it towards its arrow end. Rotating it 180° (or ⇄) reverses it. It's the only part that can lift a marble above where it started. Boards can also have fixed belts (`belts` in board data).
 - **Bumper:** a round pad that kicks the marble straight away from it at 600 px/s or more, so like the conveyor it can lift a marble above its start.
-- **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm. Hairpin, after Chord, is the gentle version ahead of Relay Race: take 1 bridges the one bend of a hairpin road that has no floor, so ghost 1 winds all the way down onto the short arm, while take 2 slips off the road early to wait on the long arm.
+- **Seesaw:** a plank on a pivot that tilts up to ±25°. The tray seesaw is lopsided (a long arm and a short arm), so rotating it 180° swaps the sides. Boards can also place seesaws with custom arm lengths. Dropping a ghost on the short arm launches whatever sits on the long arm. Hairpin, after Chord, is the gentle version ahead of Relay Race: take 1 turns the marble back at the one bend of a hairpin road that has no floor, so ghost 1 winds all the way down onto the short arm, while take 2 slips off the road early to wait on the long arm.
 
 ## Phones and tablets
 

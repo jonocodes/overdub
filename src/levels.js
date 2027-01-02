@@ -987,7 +987,7 @@ export const LEVELS = [
   {
     id: 'hairpin',
     name: 'Hairpin',
-    hint: 'Take 1: bridge the bend with no floor, so the marble rides the whole road onto the seesaw\'s short end. Take 2: slip out under the first bend and wait on the long end.',
+    hint: 'Only a ghost slams the seesaw hard. Send ghost 1 the long way down the road, and be waiting on the long end when it lands.',
     takes: 2,
     difficulty: 2,
     spout: { x: 280, y: 30 },
@@ -1015,7 +1015,7 @@ export const LEVELS = [
     starSolution: [[{ type: 'plank', x: 90, y: 260, angle: 45 }], [{ type: 'plank', x: 500, y: 200, angle: 15 }]],
     solution: [[{ type: 'plank', x: 90, y: 260, angle: 45 }], [{ type: 'plank', x: 440, y: 170, angle: 30 }]],
     notes: [
-      'a plank across the bend with no floor keeps the marble on the road: every hairpin, then down onto the seesaw\'s short end.',
+      'a plank at the bend with no floor turns the marble back onto the road: every hairpin, then down onto the seesaw\'s short end.',
       'a plank under the first bend tips you out through the gap and down onto the long end to wait. Ghost 1 takes the long way round, slams the short end and throws you up the chimney.',
     ],
   },
