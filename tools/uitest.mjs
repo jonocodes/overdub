@@ -3103,7 +3103,7 @@ await test('confetti: once per run at the goal, not again on scrubbing back, and
   expect(errors.length + picker.errors.length === 0, [...errors, ...picker.errors].join('; '));
 });
 
-await test('varispeed takes: Fast Forward tips double time once, badges it, marks ghost 1 2× on the board, lane and looper in every theme, plays it an octave up, and the golden solves', async (open) => {
+await test('varispeed takes: Fast Forward tips double time once, badges it, marks ghost 1 2× on the board, lane and looper in every theme, plays it an octave up, and the golden solves and stays in the chimney', async (open) => {
   const { page, errors } = await open(board('fast-forward'));
   await page.waitForTimeout(100);
   expect((await page.textContent('#tip-text')).includes('plays at double time'), await page.textContent('#tip-text'));
@@ -3153,9 +3153,15 @@ await test('varispeed takes: Fast Forward tips double time once, badges it, mark
     out.ghostNotes = [...new Set(heard.filter(([v]) => v === 0).map(([, s]) => s))];
     out.liveNotes = [...new Set(heard.filter(([v]) => v === 1).map(([, s]) => s))];
     out.success = g.state.rec.success;
+    const f = g.state.rec.frames;
+    out.end = [f[f.length - 2], f[f.length - 1]];
+    const { ringSpan } = await import('/src/themes/space.js');
+    out.spans = [ringSpan(200, 400, 0.5, 1680), ringSpan(15, 35, 2, 1680), ringSpan(10, 1600, 2, 1680)];
     return out;
   });
   for (const [id, t] of Object.entries(got.themes)) expect(t.board > 0 && t.gutter > 0 && t.pace === 2, `${id}: ${JSON.stringify(t)}`);
+  expect(JSON.stringify(got.spans) === '[[200,300],[15,55],[10,1689]]', `a retimed ring should light from the arming tick and sweep at its speed: ${JSON.stringify(got.spans)}`);
+  expect(got.end[1] > 40 && got.end[0] > 736 && got.end[0] < 780, `the winning marble should end inside the capped chimney: ${JSON.stringify(got.end)}`);
   expect(JSON.stringify(got.ghostNotes) === '[2]' && JSON.stringify(got.liveNotes) === '[1]', `ghost 1 should play an octave up, you at pitch: ${JSON.stringify(got)}`);
   expect(got.success, 'the golden did not solve');
   await page.waitForFunction(() => game.state.mode === 'result' || game.state.encore, null, { timeout: 30000 });

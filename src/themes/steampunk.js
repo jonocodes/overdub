@@ -1,7 +1,7 @@
 // "Steampunk": a riveted iron plate in a brass frame, copper-pipe walls, enamel takes on brass-capped beams,
 // a steel ball bearing and glass-orb ghosts. Static layers (the iron, its lamp light, the pipes) are cached
 // offscreen per board through atmosphere.js's layer(); small repeated bits (rivets, gears, steam) are sprites.
-import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms, jumped } from '../sim.js';
+import { PART_TYPES, R, W, H, PLANK_H, WALL_H, PORTAL_R, STAR_R, partSegment, seesawArms, jumped } from '../sim.js';
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';

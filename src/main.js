@@ -1,7 +1,7 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, buzz, gateHaptics, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { struck, strike, stringLength, clearRings, ringState } from './ring.js';
-import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, speedOf, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, jumped } from './sim.js';
+import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, speedOf, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, jumped } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';

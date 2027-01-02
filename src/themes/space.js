@@ -943,9 +943,9 @@ function speedBadge(c, x, y, color, scale = 1, speed = 2) {
 
 export const speedText = (speed) => (speed === 2 ? '2×' : '½×');
 
-/** A looper ring's lit span in its ghost's own time: at double time it sweeps twice as fast (at most once round), at half time half as fast. */
+/** A looper ring's lit span: it starts where the ghost armed and sweeps at the ghost's replay speed from there (at most once round). */
 export function ringSpan(from, to, speed, span) {
-  return [from * speed, Math.min(to * speed, from * speed + span - 1)];
+  return [from, Math.min(from + (to - from) * speed, from + span - 1)];
 }
 
 /** Two left-pointing triangles centred on (x, y), each `s` wide, as a path for the caller to fill or stroke. */
