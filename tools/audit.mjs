@@ -216,6 +216,12 @@ const STEPS = {
     { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
   ],
+  doorstop: [
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: no plate', prior: [[]], type: 'plank', goal: 'success', level: { plates: [] } },
+    { label: 'cheese: ghost 1 off A', prior: [[{ type: 'plank', x: 170, y: 150, angle: 30 }]], type: 'plank', goal: 'success' },
+  ],
 };
 
 function count(base, step) {

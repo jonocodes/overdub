@@ -1341,7 +1341,7 @@ await test('hint ladder: a ghost off the maker route points back at its take', a
 });
 
 await test('piece tips: the first board with a piece points at it once; Got it or a run dismisses it for good', async (open) => {
-  const { page, errors } = await open(board('hold-the-door'));
+  const { page, errors } = await open(board('doorstop'));
   await page.waitForTimeout(100);
   expect(await page.isVisible('#tip'), 'no tip on the first board with plates');
   expect((await page.textContent('#tip-text')).includes('Plate A'), await page.textContent('#tip-text'));
@@ -1555,9 +1555,10 @@ await test('stats strip: lifetime numbers and a jump to the first unsolved board
   });
   await page.waitForFunction(() => /⏱ 1 beat/.test(document.getElementById('select-stats').textContent), null, { timeout: 10000 }).catch(() => {});
   const text = await page.evaluate(() => document.getElementById('select-stats').textContent);
-  expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes('3. Vanishing Bridge'), text);
+  const next = LEVELS.findIndex((l) => !['first-take', 'hold-the-door'].includes(l.id));
+  expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes(`${next + 1}. ${LEVELS[next].name}`), text);
   await page.locator('#select-stats .continue').click();
-  expect((await page.evaluate(() => game.state.level.id)) === 'vanishing-bridge', 'continue went elsewhere');
+  expect((await page.evaluate(() => game.state.level.id)) === LEVELS[next].id, 'continue went elsewhere');
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -1735,7 +1736,7 @@ await test('editor: a gate with no plates has no delay to set, and losing its la
 await test('picker cards badge the pieces and parts a board is the first to use', async (open) => {
   const { page, errors } = await open('');
   const badges = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#select-grid .board-card')].filter((c) => c.querySelector('.new-piece')).map((c) => [c.querySelector('.name').textContent.replace(/^\d+\. /, ''), c.querySelector('.new-piece').textContent])));
-  expect(badges['Hold the Door'] === 'first: plate + gate' && badges['Catapult'] === 'first: fixed seesaw' && badges['Step Aside'] === 'first: mute pad' && !badges['First Take'], JSON.stringify(badges));
+  expect(badges['Doorstop'] === 'first: plate + gate' && !badges['Hold the Door'] && badges['Catapult'] === 'first: fixed seesaw' && badges['Step Aside'] === 'first: mute pad' && !badges['First Take'], JSON.stringify(badges));
   expect(errors.length === 0, errors.join('; '));
 });
 
@@ -3371,6 +3372,29 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   const got = await page.evaluate(() => ({ maker: JSON.parse(localStorage.getItem('overdub.maker')), stats: document.getElementById('select-stats').textContent }));
   expect(got.maker['first-take'][0] !== 'stale' && got.maker['first-take'][1] > 0 && got.maker['hold-the-door'][1] > 0, JSON.stringify(got.maker));
   expect(/⏱ 1 beat/.test(got.stats), got.stats);
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('Doorstop: an empty take 1 rests on plate A, and its ghost holds the gate open for the golden take 2', async (open) => {
+  const { page, errors } = await open(board('doorstop'));
+  const one = await page.evaluate(() => {
+    const g = window.game;
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    return { parts: g.state.level.solution[0].length, onA: rec.platesDown[rec.ticks - 1].includes('A'), success: rec.success };
+  });
+  expect(one.parts === 0 && one.onA && !one.success, JSON.stringify(one));
+  await page.evaluate(() => game.keep());
+  const two = await page.evaluate(() => {
+    const g = window.game;
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    return { success: rec.success, aAtGoal: rec.platesDown[rec.successTick]?.includes('A'), saved: localStorage.getItem('overdub.solved') };
+  });
+  expect(two.success && two.aAtGoal && two.saved?.includes('doorstop'), JSON.stringify(two));
   expect(errors.length === 0, errors.join('; '));
 });
 
