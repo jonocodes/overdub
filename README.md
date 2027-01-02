@@ -159,7 +159,7 @@ Each theme has its own sound kit, so the ears match the eyes. The engine (`src/a
 | `src/custom.js` | Player-made boards without the DOM: the draft format, sanitizing, draft to level, solution checks and the `#custom/` link codec. |
 | `src/sweep.js`, `src/estimate.js` | The one-part sweep and the difficulty formula, shared by the solver tools and the editor; `estimate.js` splits a sweep across `estimate-worker.js` workers. |
 | `src/editor.js` | The board editor UI. `main.js` creates it with the few functions it needs (draw a level, play a custom level, show the share card) and routes input to it while it's open. |
-| `test/` | Golden solutions, determinism, the ghost-rule invariants, the custom-board codec (round trips, hostile input), and the sound kits and engine. |
+| `test/` | Golden solutions, board data (unique ids and names, audit steps, gallery lines, the title-loop and NEW lists in `main.js`), determinism, the ghost-rule invariants, the custom-board codec (round trips, hostile input), and the sound kits and engine. |
 | `tools/solve.mjs` | A brute-force solver that tries every placement of one part. Use it to check a board is solvable, can't be cheesed, and isn't too easy. |
 | `tools/starfind.mjs` | Suggests star-token spots from the key step's solution paths. |
 | `tools/determinism.mjs` | Runs every golden and star solution in Node, Chromium and Firefox and compares recording hashes bit for bit. On boards with reverse or varispeed takes it also runs the golden solution with every ghost at half and at double time, so the retimed replays' arithmetic is checked across browsers too. The sim avoids `Math.hypot`, `Math.sin` and `Math.cos` for this. |
