@@ -33,5 +33,6 @@ export const GALLERY = {
   'muffle': [[[], [{type: 'plank', x: 210, y: 40, angle: 60}]], [[], [{type: 'plank', x: 200, y: 130, angle: 135}]]],
   'left-on': [[[], [{type: 'plank', x: 380, y: 270, angle: 165}], [{type: 'plank', x: 170, y: 330, angle: 15}]], [[], [{type: 'plank', x: 380, y: 270, angle: 165}], [{type: 'plank', x: 380, y: 300, angle: 105}]], [[], [{type: 'plank', x: 380, y: 270, angle: 165}], [{type: 'plank', x: 330, y: 250, angle: 15}]]],
   'quartet': [[[], [{type: 'plank', x: 430, y: 180, angle: 150}], [{type: 'plank', x: 440, y: 120, angle: 15}], [{type: 'plank', x: 430, y: 150, angle: 90}]]],
+  'round-trip': [[[], [{type: 'plank', x: 410, y: 90, angle: 15}], [{type: 'plank', x: 360, y: 120, angle: 120}]], [[], [{type: 'plank', x: 410, y: 90, angle: 15}], [{type: 'plank', x: 440, y: 50, angle: 45}]], [[], [{type: 'plank', x: 410, y: 90, angle: 15}], [{type: 'plank', x: 500, y: 160, angle: 120}]]],
   'playground': [[[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 480, y: 40, angle: 150}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 260, y: 110, angle: 75}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 160, y: 540, angle: 45}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 310, y: 250, angle: 30}]]],
 };
