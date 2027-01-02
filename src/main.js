@@ -1116,6 +1116,9 @@ function seesawAngle(id, restDeg, t) {
   return s.angles[recAt(t)];
 }
 
+/** The board's seesaws as last drawn, so ghost tags can keep off their beams. */
+const seesawWalls = [];
+
 function drawBase(c, t, thumb = false) {
   const lv = state.level;
   const C = theme.colors;
@@ -1159,7 +1162,14 @@ function drawBase(c, t, thumb = false) {
   if (!thumb) {
     for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt), gate: true, color: C.gate, font: '600 10px system-ui' });
   }
-  (lv.seesaws || []).forEach((p, i) => D.boardSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t)));
+  if (!thumb) seesawWalls.length = 0;
+  (lv.seesaws || []).forEach((p, i) => {
+    const a = seesawAngle(`L${i}`, p.angle, t);
+    D.boardSeesaw(c, p, a);
+    if (thumb) return;
+    const [left, right] = seesawArms(p);
+    seesawWalls.push([p.x - Math.cos(a) * left, p.y - Math.sin(a) * left, p.x + Math.cos(a) * right, p.y + Math.sin(a) * right]);
+  });
   D.spout(c, lv.spout, thumb);
   for (const l of labels) if (l.room) moveClear(c, lv, l);
   D.labels(c, labels);
@@ -1397,24 +1407,21 @@ const lastSpot = new Map();
 /** A ghost's name tag: beside it, or the first of a few spots round it that's clear of walls and other labels, keeping last frame's spot while that stays clear. */
 function label(c, x, y, text, color) {
   theme.draw.ghostLabel(c, x, y, text, color, (w) => {
-    const walls = obstacles(state.level);
+    const walls = [...obstacles(state.level), ...seesawWalls];
     const taken = (lx, ly) => placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12);
-    const clear = ([dx, dy]) => {
-      const lx = dx < 0 ? x + dx - w : x + dx;
-      const ly = y + dy;
-      return lx > 2 && lx + w < W - 2 && ly > 12 && ly < H - 2 && !taken(lx, ly) && !walls.some((wl) => crosses(wl, { x: lx, y: ly - 10, w, h: 12 }, 1)) && [lx, ly];
-    };
-    const tries = [[13, -10], [-13, -10], [13, -30], [-13, -30], [13, 22], [-13, 22]];
-    const spot = [lastSpot.get(text), ...tries].find((d) => d && clear(d));
-    let at = spot && clear(spot);
-    if (spot) lastSpot.set(text, spot);
-    else {
-      const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
-      let ly = y - 10;
-      const step = ly < 60 ? 12 : -12;
-      while (taken(lx, ly)) ly += step;
-      at = [lx, ly];
+    const spotOf = ([dx, dy]) => [dx < 0 ? x + dx - w : x + dx, y + dy];
+    const onBoard = ([lx, ly]) => lx > 2 && lx + w < W - 2 && ly > 12 && ly < H - 2;
+    const hits = ([lx, ly]) => walls.filter((wl) => crosses(wl, { x: lx, y: ly - 10, w, h: 12 }, 1)).length + (taken(lx, ly) ? 2 : 0);
+    const tries = [[13, -10], [-13, -10], [13, -30], [-13, -30], [13, 22], [-13, 22], [13, 38], [-13, 38], [13, -46], [-13, -46]];
+    const kept = lastSpot.get(text);
+    const clear = (d) => onBoard(spotOf(d)) && !hits(spotOf(d));
+    let spot = [kept, ...tries].find((d) => d && clear(d));
+    if (!spot) {
+      const ranked = tries.filter((d) => onBoard(spotOf(d))).map((d, i) => ({ d, cost: hits(spotOf(d)) * 100 + i }));
+      spot = ranked.sort((a, b) => a.cost - b.cost)[0]?.d;
     }
+    const at = spot ? spotOf(spot) : [x + 13, y - 10];
+    if (spot) lastSpot.set(text, spot);
     placedLabels.push({ x: at[0], y: at[1], w });
     return at;
   });
@@ -1475,13 +1482,19 @@ function reserveLabels(lv) {
     const w = 30 * latchScale();
     add(cx - w / 2, cy, w);
   }
-  for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
+  for (const m of lv.mutes || []) {
+    add(m.x + m.w / 2 - 24, m.y + 42, 48);
+    add(m.x + m.w / 2 - 20, m.y + 16 * Math.min(1.2, Math.min(m.w, m.h) / 40) + 8, 40);
+  }
   for (const gt of lv.gates || []) {
     const { x, y, align } = gateLabelAt(lv, gt);
     const w = gateLabel(gt).length * 5.5;
     add({ center: x - w / 2, right: x - w, left: x }[align], y, w);
   }
-  for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) add(Math.min(ax, bx) - 20, Math.min(ay, by) - 6, 52);
+  for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) {
+    const from = Math.min(Math.min(ax, bx) - 20, (ax + bx) / 2 - 48);
+    add(from, Math.min(ay, by) - 6, Math.max(Math.min(ax, bx) + 64, (ax + bx) / 2 + 48) - from);
+  }
   const fitted = (fit, text) => {
     const w = theme.draw.labelWidth(ctx, { text: fit.longest(text), font: '600 10px system-ui' });
     const s = clearSpot(lv, fit, w, 10);

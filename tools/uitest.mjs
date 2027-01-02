@@ -3669,6 +3669,45 @@ await test('a reversed ghost\'s trail carries arrowheads the way it will replay,
   expect(!out.length, out.join(' | '));
 });
 
+await test('labels: a ghost tag keeps off a mute pad\'s icon and caption, a glass pane\'s caption and a board seesaw\'s beam (Left On, Headcount, Ballast), in every theme', async (open) => {
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    for (const id of ['left-on', 'headcount', 'seesaw-relay']) {
+      const { page, errors } = await open(`${board(id)}&theme=${theme}`);
+      await themed(page, theme);
+      const bad = await page.evaluate(async () => {
+        const { theme } = await import('./src/themes/index.js');
+        const g = window.game;
+        const lv = g.state.level;
+        lv.solution.forEach((take, k) => { g.place(take); g.run(); if (k < lv.solution.length - 1) { g.finish(); g.keep(); } });
+        g.state.paused = true;
+        g.state.tick = Math.floor(g.state.rec.ticks * 0.6);
+        const real = theme.draw.ghostLabel;
+        const tags = [];
+        theme.draw.ghostLabel = (c, x, y, text, color, place) => real(c, x, y, text, color, (w) => { const at = place(w); tags.push({ text, x: at[0], y: at[1] - 10, w, h: 12 }); return at; });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        theme.draw.ghostLabel = real;
+        const boxes = [];
+        for (const m of lv.mutes || []) boxes.push({ what: 'mute caption', x: m.x + m.w / 2 - 24, y: m.y + 4, w: 48, h: 42 });
+        for (const { wall: [ax, ay, bx, by] } of lv.tallies || []) {
+          const from = Math.min(Math.min(ax, bx) - 20, (ax + bx) / 2 - 48);
+          boxes.push({ what: 'glass caption', x: from, y: Math.min(ay, by) - 18, w: Math.max(Math.min(ax, bx) + 64, (ax + bx) / 2 + 48) - from, h: 12 });
+        }
+        const meet = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        const beams = (lv.seesaws || []).map((p, i) => {
+          const a = g.state.rec.seesaws.find((s) => s.id === `L${i}`).angles[g.state.tick];
+          const left = p.left ?? 0, right = p.right ?? 0;
+          return [p.x - Math.cos(a) * left, p.y - Math.sin(a) * left, p.x + Math.cos(a) * right, p.y + Math.sin(a) * right];
+        });
+        const onBeam = (r, [ax, ay, bx, by]) => Array.from({ length: 41 }, (_, i) => [ax + ((bx - ax) * i) / 40, ay + ((by - ay) * i) / 40]).some(([x, y]) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+        return tags.flatMap((t) => [...boxes.filter((b) => meet(t, b)).map((b) => `${t.text} on the ${b.what}`), ...beams.filter((bm) => onBeam(t, bm)).map(() => `${t.text} on the seesaw`)]);
+      });
+      if (bad.length || errors.length) out.push(`${theme} ${id}: ${bad.join(', ')} ${errors.join('; ')}`);
+    }
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
