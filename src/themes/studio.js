@@ -2,11 +2,11 @@
 // in the track colours, waveform trails, a polished steel marble that records and lit-LED ghosts. Static layers
 // (the panel, its light and the rails' shadows, the rails) are cached offscreen per board through atmosphere.js's
 // layer(); small repeated bits (screws, knobs, LEDs, marbles, the reel) are sprites.
-import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms } from '../sim.js';
+import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms, jumped } from '../sim.js';
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung, ringArc, rewindGlyph, latchAt, grow } from './space.js';
+import { strung, ringArc, ringSpan, rewindGlyph, speedText, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './studio-sound.js';
 
@@ -1566,7 +1566,7 @@ function waveOf(rec) {
     const x = F[i * 2];
     const y = F[i * 2 + 1];
     const step = Math.hypot(x - F[i * 2 - 2], y - F[i * 2 - 1]);
-    if (step > JUMP) {
+    if (jumped(rec, i)) {
       pts.push(NaN, NaN, i, 0, x, y, i, 0);
       lx = x;
       ly = y;
@@ -1670,7 +1670,7 @@ function afterimages(c, rec, t, color) {
     if (tt < 0) continue;
     const [x, y] = recPos(rec, tt);
     const d = Math.hypot(x - x0, y - y0);
-    if (d < 4 || d > JUMP * k * 4) continue;
+    if (d < 4 || d > JUMP * k * 4 * (rec.speed || 1)) continue;
     c.globalAlpha = 0.3 * (1 - k / 5);
     c.fillStyle = col;
     c.beginPath();
@@ -1882,6 +1882,27 @@ function reverseBadge(c, x, y, color, scale = 1) {
   c.restore();
 }
 
+/** The 2× or ½× as a lit varispeed key in the take's colour. */
+function speedBadge(c, x, y, color, scale = 1, speed = 2) {
+  const s = 3.6 * scale;
+  c.fillStyle = '#0a0a0b';
+  c.beginPath();
+  c.roundRect(x - 2.2 * s, y - 1.3 * s, 4.4 * s, 2.6 * s, 0.7 * s);
+  c.fill();
+  c.strokeStyle = alpha(color, 0.7);
+  c.lineWidth = 0.8;
+  c.stroke();
+  c.save();
+  c.shadowColor = color;
+  c.shadowBlur = 4;
+  c.fillStyle = color;
+  c.font = `700 ${(2.3 * s).toFixed(1)}px ${MONO}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(speedText(speed), x, y + 0.15 * s);
+  c.restore();
+}
+
 // ---------- the tape-reel looper and the timeline lanes ----------
 
 const reelBase = () =>
@@ -1946,7 +1967,7 @@ const flange = () =>
  * The looper as a tape reel: a band of tape per take wound round the hub, each lit from its ghost's arming to its
  * muting, the take being recorded in red, under a turning aluminium flange and an amber playhead.
  */
-function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false, speed = () => 1 }) {
   const C = theme.colors;
   c.save();
   c.scale(S / 120, S / 120);
@@ -1984,6 +2005,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => f
       }
     }
     if (to <= from) continue;
+    if (i < k) [from, to] = ringSpan(from, to, speed(i), span);
     c.strokeStyle = col;
     c.beginPath();
     ringArc(c, 60, 60, r, at(from), at(to), i < k && reversed(i));
@@ -2111,6 +2133,7 @@ export default {
     bumper,
     takeBadge,
     reverseBadge,
+    speedBadge,
     marble,
     mutedMarble,
     trail,

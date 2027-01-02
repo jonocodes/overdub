@@ -1,11 +1,11 @@
 // "Steampunk": a riveted iron plate in a brass frame, copper-pipe walls, enamel takes on brass-capped beams,
 // a steel ball bearing and glass-orb ghosts. Static layers (the iron, its lamp light, the pipes) are cached
 // offscreen per board through atmosphere.js's layer(); small repeated bits (rivets, gears, steam) are sprites.
-import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms } from '../sim.js';
+import { PART_TYPES, R, W, H, PLANK_H, WALL_H, PORTAL_R, STAR_R, partSegment, seesawArms, jumped } from '../sim.js';
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer, lightCentre } from '../atmosphere.js';
-import { strung, ringArc, rewindGlyph, latchAt, grow } from './space.js';
+import { strung, ringArc, ringSpan, rewindGlyph, speedText, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './steampunk-sound.js';
 
@@ -1549,7 +1549,7 @@ function trail(c, rec, upto, color, a = 1, dashed = false, width = 2) {
   for (let i = 1; i < n; i++) {
     const x = rec.frames[i * 2];
     const y = rec.frames[i * 2 + 1];
-    if (Math.hypot(x - rec.frames[i * 2 - 2], y - rec.frames[i * 2 - 1]) > JUMP) path.moveTo(x, y);
+    if (jumped(rec, i)) path.moveTo(x, y);
     else path.lineTo(x, y);
   }
   c.save();
@@ -1583,8 +1583,7 @@ function comet(c, rec, t) {
   c.save();
   for (let i = Math.max(1, n - 60); i < n - 3; i += 6) {
     const [x, y] = recPos(rec, i);
-    const [px, py] = recPos(rec, i - 1);
-    if (Math.hypot(x - px, y - py) > JUMP) continue;
+    if (jumped(rec, i)) continue;
     const f = (n - i) / 60;
     const r = 5 + f * 12;
     c.globalAlpha = 0.28 * (1 - f);
@@ -1745,6 +1744,26 @@ function reverseBadge(c, x, y, color, scale = 1) {
   c.fill();
 }
 
+/** The 2× or ½× stamped on a small brass plate in the take's enamel. */
+function speedBadge(c, x, y, color, scale = 1, speed = 2) {
+  const s = 3.6 * scale;
+  c.fillStyle = '#3a2208';
+  c.beginPath();
+  c.roundRect(x - 2.25 * s, y - 1.4 * s, 4.5 * s, 2.8 * s, 1.4 * s);
+  c.fill();
+  c.fillStyle = '#c9953f';
+  c.beginPath();
+  c.roundRect(x - 2.05 * s, y - 1.2 * s, 4.1 * s, 2.4 * s, 1.2 * s);
+  c.fill();
+  c.fillStyle = enamel(color).lo;
+  c.font = serif(`bold ${(2.4 * s).toFixed(1)}px`);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(speedText(speed), x, y + 0.15 * s);
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+}
+
 // ---------- the pressure-gauge looper ----------
 
 function gaugeFace() {
@@ -1798,7 +1817,7 @@ function gaugeFace() {
   });
 }
 
-function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false, speed = () => 1 }) {
   const C = theme.colors;
   c.save();
   c.scale(S / 120, S / 120);
@@ -1836,6 +1855,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => f
       }
     }
     if (to <= from) continue;
+    if (i < k) [from, to] = ringSpan(from, to, speed(i), span);
     c.strokeStyle = color;
     c.beginPath();
     ringArc(c, cx, cy, r, at(from), at(to), i < k && reversed(i));
@@ -1963,6 +1983,7 @@ export default {
     bumper,
     takeBadge,
     reverseBadge,
+    speedBadge,
     marble,
     trail,
     comet,

@@ -1,11 +1,11 @@
 // "Chalkboard": a physics lecture in coloured chalk on dusty slate. Every stroke wobbles by a seed taken from the
 // piece's geometry (or a part's id), so nothing flickers. Chalk is costly to draw, so static strokes are cached:
 // the slate and walls per board through atmosphere.js's layer(), and every other piece as a grained sprite.
-import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms } from '../sim.js';
+import { PART_TYPES, R, W, H, PLANK_H, WALL_H, JUMP, PORTAL_R, STAR_R, partSegment, seesawArms, jumped } from '../sim.js';
 import { calm } from '../fx.js';
 import { strokeBent } from '../ring.js';
 import { layer } from '../atmosphere.js';
-import { strung, ringArc, latchAt, grow } from './space.js';
+import { strung, ringArc, ringSpan, speedText, latchAt, grow } from './space.js';
 import { theme } from './index.js';
 import sound from './chalk-sound.js';
 
@@ -1310,6 +1310,18 @@ function reverseBadge(c, x, y, color, scale = 1) {
   }, { density: 0.15 });
 }
 
+/** The 2× or ½× chalked in the take's colour on a dab of slate. */
+function speedBadge(c, x, y, color, scale = 1, speed = 2) {
+  const s = 3.6 * scale;
+  local(c, `speed|${speed}|${color}|${s.toFixed(1)}`, Math.ceil(5 * s) + 4, Math.ceil(3 * s) + 4, x, y, 0, (g) => {
+    g.fillStyle = SLATE;
+    g.beginPath();
+    g.roundRect(-2.2 * s, -1.35 * s, 4.4 * s, 2.7 * s, 1.35 * s);
+    g.fill();
+    write(g, speedText(speed), 0, 0.85 * s, { size: 2.5 * s, color, font: BLOCK, weight: '700', align: 'center', alpha: 1 });
+  }, { density: 0.15 });
+}
+
 function partIcon(g, type, color) {
   const len = PART_TYPES[type].len;
   g.translate(80, type === 'seesaw' ? 14 : type === 'trampoline' ? 18 : 24);
@@ -1398,7 +1410,7 @@ function trailData(rec, gap, rad, seed) {
     const x = rec.frames[i * 2];
     const y = rec.frames[i * 2 + 1];
     const d = Math.hypot(x - x0, y - y0);
-    if (d > JUMP) {
+    if (jumped(rec, i)) {
       acc = 0;
       continue;
     }
@@ -1487,7 +1499,7 @@ function afterimages(c, rec, t, color) {
     if (tt < 0 || tt >= t) continue;
     const [x, y] = recPos(rec, tt);
     const d = Math.hypot(x - x0, y - y0);
-    if (d < 8 || d > JUMP * 4) continue;
+    if (d < 8 || d > JUMP * 4 * (rec.speed || 1)) continue;
     c.globalAlpha = 0.34 * (1 - k / 4);
     local(c, `strobe|${col}`, R * 2 + 10, R * 2 + 10, x, y, 0, (g) => dashedCircle(g, 0, 0, R, { color: col, width: 1.3, dashes: 12, fill: 0.4, seed: 12 }));
   }
@@ -1503,8 +1515,7 @@ function comet(c, rec, t) {
     const tt = n - (n % 12) - k * 12;
     if (tt <= 0) break;
     const [x, y] = recPos(rec, tt);
-    const [px, py] = recPos(rec, tt - 1);
-    if (Math.hypot(x - px, y - py) > JUMP) break;
+    if (jumped(rec, tt)) break;
     if (Math.hypot(x - x0, y - y0) < R * 1.4) continue;
     c.globalAlpha = 0.42 * (1 - k / 4.5);
     local(c, 'strobe-live', R * 2 + 10, R * 2 + 10, x, y, 0, (g) => dashedCircle(g, 0, 0, R, { color: WHITE, width: 1.2, dashes: 12, fill: 0.4, seed: 13 }));
@@ -1572,7 +1583,7 @@ function looperFace(n, k) {
 
 const ringR = (i, n) => (n === 1 ? 36 : 17 + (i * 26) / (n - 1));
 
-function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false, speed = () => 1 }) {
   c.save();
   c.scale(S / 120, S / 120);
   c.drawImage(looperFace(n, k), 0, 0, 120, 120);
@@ -1601,6 +1612,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => f
       }
     }
     if (to <= from) continue;
+    if (i < k) [from, to] = ringSpan(from, to, speed(i), span);
     const col = i === k ? WHITE : theme.colors.takes[i];
     const r = ringR(i, n);
     c.strokeStyle = col;
@@ -1762,6 +1774,7 @@ export default {
     bumper,
     takeBadge,
     reverseBadge,
+    speedBadge,
     marble,
     mutedMarble,
     trail,

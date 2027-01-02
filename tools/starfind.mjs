@@ -1,7 +1,7 @@
 // Suggests star-token spots for a board: points that some, but not most, solutions of
 // the key step pass through. Usage: node tools/starfind.mjs <board id> <type> <prior takes json>
 import { LEVELS } from '../src/levels.js';
-import { runAll, runTake, R, STAR_R } from '../src/sim.js';
+import { runAll, runTake, playback, R, STAR_R } from '../src/sim.js';
 import { sweep } from './solve.mjs';
 
 const [id, type, priorJson = '[]'] = process.argv.slice(2);
@@ -25,7 +25,7 @@ for (const p of hits) {
     }
   };
   mark(rec.frames, rec.ticks);
-  for (const e of recs) mark(e.frames, e.ticks);
+  for (const e of recs.map((r, k) => playback(level, r, k))) mark(e.frames, e.ticks);
   for (const k of seen) cover.set(k, (cover.get(k) || 0) + 1);
 }
 const rows = [...cover].map(([k, n]) => [k, n / hits.length]).filter(([, f]) => f > 0.04 && f < 0.3);

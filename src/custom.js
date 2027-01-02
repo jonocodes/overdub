@@ -45,6 +45,7 @@ export function starterDraft() {
     seesaws: [],
     mutes: [],
     reverse: [],
+    speed: {},
     solution: null,
   };
 }
@@ -180,9 +181,13 @@ export function sanitizeDraft(v) {
     seesaws: list(v.seesaws, LIMITS.seesaws).map(seesaw).filter(Boolean),
     mutes: list(v.mutes, LIMITS.mutes).map(mute).filter(Boolean),
     reverse: [],
+    speed: {},
     solution: null,
   };
-  if (!reachableMutes(out).length) out.reverse = [...new Set(list(v.reverse, LIMITS.takes).filter((k) => Number.isInteger(k) && k >= 0 && k < takes - 1))].sort((a, b) => a - b);
+  if (!reachableMutes(out).length) {
+    out.reverse = [...new Set(list(v.reverse, LIMITS.takes).filter((k) => Number.isInteger(k) && k >= 0 && k < takes - 1))].sort((a, b) => a - b);
+    out.speed = ghostSpeeds(v.speed, takes);
+  }
   if (Array.isArray(v.solution) && v.solution.length) {
     const sol = list(v.solution, out.takes).map((t) => parts(t, 30));
     const left = { ...out.tray };
@@ -199,6 +204,12 @@ export const autoPar = (d) => (d.solution ? d.solution.flat().length : trayTotal
 export const reachableMutes = (d) => d.mutes.filter((m) => m.take < d.takes - 1);
 /** The ghosts that replay backwards. A board can't have both: a reversed ghost would replay its mutings at the wrong ticks. */
 const reachableReverse = (d) => (reachableMutes(d).length ? [] : (d.reverse ?? []).filter((k) => k < d.takes - 1));
+/** `{ ghost index: 2 | 0.5 }` for the ghosts replaying at double or half time; like reverse, never with mute pads. */
+const reachableSpeed = (d) => (reachableMutes(d).length ? {} : ghostSpeeds(d.speed, d.takes));
+function ghostSpeeds(v, takes) {
+  const entries = v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).slice(0, LIMITS.takes) : [];
+  return Object.fromEntries(entries.filter(([k, s]) => /^\d+$/.test(k) && Number(k) < takes - 1 && (s === 2 || s === 0.5)).map(([k, s]) => [Number(k), s]));
+}
 
 export function toLevel(d, { hint = '' } = {}) {
   const ids = d.plates.map((_, i) => plateId(i));
@@ -215,6 +226,7 @@ export function toLevel(d, { hint = '' } = {}) {
     seesaws: d.seesaws.map((s) => ({ ...s })),
     mutes: reachableMutes(d).map((m) => ({ ...m })),
     reverse: reachableReverse(d),
+    speed: reachableSpeed(d),
     fans: d.fans.map(({ x, y, w, h, push, plate }) => ({ x, y, w, h, push: [...push], when: needs(plate) })),
     plates: d.plates.map((p, i) => ({ id: ids[i], ...p })),
     gates: d.gates.map((g) => ({ wall: [...g.wall], opensWhen: needs(g.plate), ...(g.delay && ids.length ? { delay: g.delay } : {}) })),
@@ -323,6 +335,8 @@ function toCompact(d) {
   if (mutes.length) c.mu = flat(mutes.map((m) => [m.x, m.y, m.w, m.h, m.take]));
   const reverse = reachableReverse(d);
   if (reverse.length) c.rv = reverse;
+  const speed = Object.entries(reachableSpeed(d));
+  if (speed.length) c.sp = speed.flatMap(([k, s]) => [Number(k), s]);
   if (d.solution) c.so = encodeTakes(d.solution);
   return c;
 }
@@ -351,6 +365,7 @@ function fromCompact(c) {
     seesaws: chunk(c.ss, 5).map(([x, y, angle, left, right]) => ({ x, y, angle, left, right })),
     mutes: chunk(c.mu, 5).map(([x, y, w, h, take]) => ({ x, y, w, h, take })),
     reverse: c.rv,
+    speed: Object.fromEntries(chunk(c.sp, 2)),
     solution: typeof c.so === 'string' ? decodeTakes(c.so.slice(0, 2000)) : null,
   });
 }

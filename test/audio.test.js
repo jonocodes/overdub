@@ -133,3 +133,29 @@ test("a reverse swell plays each partial's own decay backwards, so metal swells 
     assert.deepEqual(calls, [['setValueAtTime', amp * 0.001, 0], ['setValueAtTime', amp * 0.001, decay * Math.max(0, 1 - own)], ['exponentialRampToValueAtTime', amp, decay]], `partial ${i} swelled`);
   });
 });
+
+test('tape varispeed: a ghost at double time plays an octave up and rings half as long, at half time an octave down and twice as long, in every kit', () => {
+  for (const [id, kit] of Object.entries(KITS)) {
+    const log = [];
+    const audio = createAudio({ kit: () => kit, level: () => 0, live: () => 0, silent: () => false, AudioContext: function () { return fakeContext(log); } });
+    audio.unlock();
+    const play = (speed, opts = {}) => {
+      log.length = 0;
+      audio.note(400, 800, { voice: 1, speed, ...opts });
+      return log.filter((n) => n.kind === 'osc' && n.to?.to?.kind === 'BiquadFilter').map((o) => [o.frequency.value, Math.max(0, ...o.to.gain.calls.map((c) => c[2])), o.to.to.frequency.value]);
+    };
+    for (const opts of [{}, { len: 60 }, { bright: true }]) {
+      const plain = play(1, opts);
+      assert.ok(plain.length, id);
+      for (const s of [2, 0.5]) {
+        const shifted = play(s, opts);
+        assert.equal(shifted.length, plain.length);
+        shifted.forEach(([f, ring, lp], i) => {
+          assert.ok(Math.abs(f - plain[i][0] * s) < 1e-9, `${id} ${JSON.stringify(opts)} ${s}x partial ${i}: ${f} vs ${plain[i][0]}`);
+          assert.ok(Math.abs(lp - plain[i][2] * s) < 1e-9, `${id} ${s}x filter`);
+          assert.ok(Math.abs(ring - plain[i][1] / s) < 1e-9, `${id} ${s}x ring ${ring} vs ${plain[i][1]}`);
+        });
+      }
+    }
+  }
+});

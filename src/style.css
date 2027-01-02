@@ -242,6 +242,7 @@ details ul { padding-left: 18px; }
 #tl-play { width: 34px; padding: 2px 0; }
 #tl-track { position: relative; flex: 1; height: 26px; }
 #tl-gutter { width: 14px; height: 100%; margin-right: -6px; flex: none; }
+#tl-gutter.wide { width: 30px; }
 #tl-marks { position: absolute; inset: 0 8px; pointer-events: none; }
 #tl-lanes { position: absolute; left: 8px; top: 0; width: calc(100% - 16px); height: 100%; pointer-events: none; }
 #tl-marks i { position: absolute; top: 1px; width: 2px; height: 24px; border-radius: 1px; transform: translateX(-50%); opacity: 0.75; }
@@ -348,6 +349,10 @@ body.picking.editing aside { display: none; }
 .ed-chips .ed-label { min-width: 56px; }
 #ed-reverse { margin-top: 6px; }
 #ed-reverse[hidden] { display: none; }
+#ed-speed { margin-top: 4px; }
+#ed-speed[hidden] { display: none; }
+.ed-speed { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
+.ed-speed .ed-sub { margin-right: 2px; }
 #ed-inspect .stepper output { min-width: 50px; }
 .ed-note { color: var(--dim); line-height: 1.35; }
 .ed-note.warn { color: var(--board-star); }
