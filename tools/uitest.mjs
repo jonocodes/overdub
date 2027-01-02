@@ -3103,6 +3103,30 @@ await test('confetti: once per run at the goal, not again on scrubbing back, and
   expect(errors.length + picker.errors.length === 0, [...errors, ...picker.errors].join('; '));
 });
 
+await test('Retrograde: ghost 1 plays backwards and knocks the golden take 3 up the tube, while ghost 2, playing forwards, holds A by then', async (open) => {
+  const { page, errors } = await open(board('retrograde'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
+  await page.evaluate(() => { const g = window.game; g.keep(); g.place(g.state.level.solution[1]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays as ghost 2'), await cardText(page));
+  await page.evaluate(() => game.keep());
+  expect((await status(page)).includes('ghost 1 backwards'), await status(page));
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    const [one, two] = g.state.committed.map((t) => !!t.view.reversed);
+    g.place(g.state.level.solution[2]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
+    return { one, two, knockAt: knock?.t, aAtKnock: knock && rec.platesDown[knock.t], goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  expect(got.one && !got.two, `ghost directions: ${JSON.stringify(got)}`);
+  expect(got.knockAt > 0 && got.aAtKnock.includes('A') && got.goalAt > got.knockAt, JSON.stringify(got));
+  expect(got.success && got.saved?.includes('retrograde'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
