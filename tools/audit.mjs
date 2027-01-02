@@ -212,6 +212,16 @@ const STEPS = {
     { label: 'cheese: lap, no plate', prior: [[{ type: 'plank', x: 440, y: 120, angle: 15 }], [{ type: 'plank', x: 430, y: 180, angle: 150 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: glass, then lap', prior: [[{ type: 'plank', x: 430, y: 180, angle: 150 }], [{ type: 'plank', x: 440, y: 120, angle: 15 }]], type: 'plank', goal: 'success' },
   ],
+  'round-trip': [
+    { label: 'take 2 -> plate A', prior: 'golden:1', type: 'plank', goal: 'A' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: shaft first', prior: [[{ type: 'plank', x: 390, y: 90, angle: 165 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: 2 -> A, no ring', prior: 'golden:1', type: 'plank', goal: 'A', level: { portals: [] } },
+    { label: 'cheese: take 3, no fan', prior: 'golden:2', type: 'plank', goal: 'success', level: { fans: [] } },
+    { label: 'cheese: take 3, no seesaw', prior: 'golden:2', type: 'plank', goal: 'success', level: { seesaws: [] } },
+  ],
   playground: [
     { label: 'take 1 -> plate A', prior: [], type: 'long', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },

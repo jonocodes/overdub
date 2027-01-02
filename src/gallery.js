@@ -29,5 +29,6 @@ export const GALLERY = {
   'step-aside': [[[{type: 'plank', x: 110, y: 120, angle: 30}], [{type: 'plank', x: 150, y: 120, angle: 15}]]],
   'muffle': [[[], [{type: 'plank', x: 210, y: 40, angle: 60}]], [[], [{type: 'plank', x: 200, y: 130, angle: 135}]]],
   'quartet': [[[], [{type: 'plank', x: 430, y: 180, angle: 150}], [{type: 'plank', x: 440, y: 120, angle: 15}], [{type: 'plank', x: 430, y: 150, angle: 90}]]],
+  'round-trip': [[[], [{type: 'plank', x: 390, y: 90, angle: 165}], [{type: 'plank', x: 460, y: 110, angle: 45}]], [[], [{type: 'plank', x: 390, y: 90, angle: 165}], [{type: 'plank', x: 300, y: 160, angle: 60}]]],
   'playground': [[[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 480, y: 40, angle: 150}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 260, y: 110, angle: 75}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 160, y: 540, angle: 45}]], [[{type: 'long', x: 380, y: 130, angle: 150}], [{type: 'long', x: 310, y: 250, angle: 30}]]],
 };

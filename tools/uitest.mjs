@@ -3354,6 +3354,37 @@ await test('editor: Speed sets each ghost to ½×, 1× or 2×, undoes, survives 
   expect(!errors.length, errors.join('; '));
 });
 
+await test('Round Trip: the golden machine plays through, ghost 1 slams the seesaw, ghost 2 holds A, and you ride the ring up into the fan', async (open) => {
+  const { page, errors } = await open(board('round-trip'));
+  await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => {
+      g.place(take);
+      if (k < sol.length - 1) { g.run(); g.finish(); g.keep(); }
+    });
+    g.run();
+  });
+  await page.waitForSelector('#card .story', { timeout: 30000 }).catch(() => {});
+  const got = await page.evaluate(() => {
+    const r = game.state.rec;
+    const slam = r.events.find((e) => e.kind === 'ghost-seesaw');
+    const ring = r.events.find((e) => e.kind === 'portal' && e.t > slam?.t);
+    return {
+      success: r.success,
+      slamBy: slam?.echo,
+      upward: !!ring && r.frames[2 * ring.t - 1] < r.frames[2 * ring.t - 3],
+      fanAtGoal: r.fanOn[r.successTick] === 1,
+      solved: JSON.parse(localStorage.getItem('overdub.solved') || '[]').includes('round-trip'),
+      story: document.querySelector('#card .story')?.textContent || '',
+    };
+  });
+  expect(got.success && got.solved, `the golden machine didn't solve Round Trip: ${JSON.stringify(got)}`);
+  expect(got.slamBy === 0 && got.upward && got.fanAtGoal, `expected ghost 1's slam to throw you up through the ring into the fan: ${JSON.stringify(got)}`);
+  expect(/ghost 1 slammed the seesaw/.test(got.story) && /ghost 2 held plate A/.test(got.story), got.story);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
