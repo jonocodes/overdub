@@ -1884,9 +1884,12 @@ function playEvents(t) {
       audio.accent(ev.x);
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => audio.note(W - (s / 12) * W * 0.5, 600, { bright: true }), i * 90));
       const g = state.level.goal;
-      confetti(g.x + g.w / 2, g.y + g.h / 2, [theme.colors.goal, theme.colors.flash, ...theme.colors.takes]);
       ring(g.x + g.w / 2, g.y + g.h / 2, theme.colors.goal, 90);
-      kick(6, theme.colors.goal, 0.6);
+      if (!state.attract && !state.rec.cheered) {
+        state.rec.cheered = true;
+        confetti(g.x + g.w / 2, g.y + g.h / 2, [theme.colors.goal, theme.colors.flash, ...theme.colors.takes]);
+        kick(6, theme.colors.goal, 0.6);
+      }
       buzz([30, 60, 30, 60, 60]);
     }
   };

@@ -20,7 +20,7 @@ export function sparks(x, y, color, n = 8, speed = 160) {
   }
 }
 
-export function confetti(x, y, colors, n = 70) {
+export function confetti(x, y, colors, n = 40) {
   if (calm.matches) n = Math.round(n / 4);
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;

@@ -3053,6 +3053,56 @@ await test('keys: ? opens the shortcuts card, ? or Esc closes it, and keys do no
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('confetti: once per run at the goal, not again on scrubbing back, and never behind the picker', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const bursts = await page.evaluate(async () => {
+    const { theme } = await import('./src/themes/index.js');
+    const real = theme.draw.confetti;
+    const seen = new Set();
+    theme.draw.confetti = (c, p) => (seen.add(p), real(c, p));
+    const g = window.game;
+    const frames = (n) => new Promise((r) => { let k = 0; const t = () => (++k >= n ? r() : requestAnimationFrame(t)); t(); });
+    g.place(g.state.level.solution[0]);
+    g.run();
+    await new Promise((r) => { const t = () => (g.state.rec?.success && g.state.tick > g.state.rec.successTick + 10 ? r() : requestAnimationFrame(t)); t(); });
+    await frames(5);
+    const first = seen.size;
+    seen.clear();
+    await new Promise((r) => setTimeout(r, 2500));
+    seen.clear();
+    g.state.tick = Math.max(0, g.state.rec.successTick - 40);
+    g.state.paused = false;
+    g.state.mode = 'run';
+    await new Promise((r) => { const t = () => (g.state.tick > g.state.rec.successTick + 10 ? r() : requestAnimationFrame(t)); t(); });
+    await frames(5);
+    theme.draw.confetti = real;
+    return { first, again: seen.size };
+  });
+  expect(bursts.first > 0 && bursts.first <= 40, `first burst drew ${bursts.first} pieces`);
+  expect(bursts.again === 0, `scrubbing back over the goal burst again (${bursts.again} pieces)`);
+  const picker = await open('');
+  const behind = await picker.page.evaluate(async () => {
+    const { theme } = await import('./src/themes/index.js');
+    const real = theme.draw.confetti;
+    const seen = new Set();
+    theme.draw.confetti = (c, p) => (seen.add(p), real(c, p));
+    let reachedGoal = false;
+    const t0 = performance.now();
+    let goalAt = 0;
+    while (performance.now() - t0 < 40000 && !(goalAt && performance.now() - goalAt > 1000)) {
+      await new Promise((r) => setTimeout(r, 200));
+      const g = window.game.state;
+      if (!goalAt && g.attract && g.rec?.success && g.tick > g.rec.successTick) goalAt = performance.now();
+    }
+    reachedGoal = !!goalAt;
+    theme.draw.confetti = real;
+    return { confetti: seen.size, reachedGoal, attract: !!window.game.state.attract };
+  });
+  expect(behind.attract && behind.reachedGoal, `the title loop never reached a goal in 40 s: ${JSON.stringify(behind)}`);
+  expect(behind.confetti === 0, `confetti behind the picker: ${JSON.stringify(behind)}`);
+  expect(errors.length + picker.errors.length === 0, [...errors, ...picker.errors].join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
