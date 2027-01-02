@@ -25,7 +25,7 @@ export function confetti(x, y, colors, n = 70) {
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
     const v = 250 + Math.random() * 350;
-    add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.4 + Math.random() * 0.8, age: 0, color: colors[i % colors.length], size: 3 + Math.random() * 3, g: 520, kind: 'confetti', spin: Math.random() * 10, rot: Math.random() * 6 });
+    add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.4 + Math.random() * 0.8, age: 0, color: colors[i % colors.length], size: 3 + Math.random() * 3, g: 520, kind: 'confetti', spin: Math.random() * 10, rot: Math.random() * 6, n: i });
   }
 }
 
@@ -123,8 +123,7 @@ export function drawFx(c, w, h) {
       c.save();
       c.translate(p.x, p.y);
       c.rotate(p.rot);
-      c.fillStyle = p.color;
-      c.fillRect(-p.size / 2, -p.size / 4, p.size, (p.size / 2) * Math.abs(Math.cos(p.rot * 1.7)) + 1);
+      theme.draw.confetti(c, p);
       c.restore();
       c.globalCompositeOperation = 'lighter';
     } else {

@@ -2059,6 +2059,25 @@ function labelWidth(c, l) {
   return Math.min(w, l.fit ?? Infinity);
 }
 
+/** Goal confetti: curled snippets of recording tape, oxide brown with a sheen, every third one in the burst's colour. */
+function confetti(c, p) {
+  const len = p.size * 2.6;
+  const curl = Math.sin(p.rot * 2.3) * p.size;
+  c.lineCap = 'round';
+  c.lineWidth = 2.2;
+  c.strokeStyle = p.n % 3 === 0 ? p.color : '#5b3a24';
+  c.beginPath();
+  c.moveTo(-len / 2, 0);
+  c.quadraticCurveTo(0, curl, len / 2, 0);
+  c.stroke();
+  c.lineWidth = 0.7;
+  c.strokeStyle = 'rgba(255,225,190,.55)';
+  c.beginPath();
+  c.moveTo(-len / 2 + 1, -0.6);
+  c.quadraticCurveTo(0, curl - 0.6, len / 2 - 1, -0.6);
+  c.stroke();
+}
+
 export default {
   id: 'studio',
   name: 'Studio',
@@ -2097,6 +2116,7 @@ export default {
     trail,
     afterimages,
     comet,
+    confetti,
     ghostLabel,
     looper,
     lanes,

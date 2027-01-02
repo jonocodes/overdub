@@ -1912,6 +1912,24 @@ function labelWidth(c, l) {
   return w;
 }
 
+/** Goal confetti: every third piece a little brass or copper gear, the rest enamel rivets in the burst's colours. */
+function confetti(c, p) {
+  if (p.n % 3 === 0) return gear(c, 0, 0, Math.round(p.size) + 1, 7, 0, p.n % 2 === 1);
+  const r = p.size * 0.55;
+  c.fillStyle = 'rgba(40,20,3,.8)';
+  c.beginPath();
+  c.arc(0.6, 0.8, r + 0.6, 0, TAU);
+  c.fill();
+  c.fillStyle = p.color;
+  c.beginPath();
+  c.arc(0, 0, r, 0, TAU);
+  c.fill();
+  c.fillStyle = 'rgba(255,240,200,.7)';
+  c.beginPath();
+  c.arc(-r * 0.35, -r * 0.35, r * 0.35, 0, TAU);
+  c.fill();
+}
+
 export default {
   id: 'steampunk',
   name: 'Steampunk',
@@ -1948,6 +1966,7 @@ export default {
     marble,
     trail,
     comet,
+    confetti,
     ghostLabel,
     looper,
     lanes,

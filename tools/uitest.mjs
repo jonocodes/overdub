@@ -3007,6 +3007,30 @@ await test('picker on a phone: the first solved card wholly on screen plays its 
   expect(errors.length + desk.errors.length === 0, [...errors, ...desk.errors].join('; '));
 });
 
+await test('goal confetti is drawn by the theme: each of Steampunk, Studio and Chalkboard brings its own pieces', async (open) => {
+  const out = [];
+  for (const id of ['space', 'steampunk', 'studio', 'chalk']) {
+    const { page, errors } = await open(`${board('first-take')}&theme=${id}`);
+    await themed(page, id);
+    const got = await page.evaluate(async () => {
+      const { theme } = await import('./src/themes/index.js');
+      const space = (await import('./src/themes/space.js')).default;
+      const real = theme.draw.confetti;
+      let calls = 0;
+      theme.draw.confetti = (...a) => (calls++, real(...a));
+      const g = window.game;
+      g.place(g.state.level.solution[0]);
+      g.run();
+      await new Promise((r) => { const t = () => (g.state.mode === 'result' || g.state.rec?.success && g.state.tick > g.state.rec.successTick + 20 ? r() : requestAnimationFrame(t)); t(); });
+      await new Promise((r) => setTimeout(r, 200));
+      theme.draw.confetti = real;
+      return { calls, own: real !== space.draw.confetti };
+    });
+    if (!got.calls || got.own !== (id !== 'space') || errors.length) out.push(`${id}: ${JSON.stringify(got)} ${errors.join('; ')}`);
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

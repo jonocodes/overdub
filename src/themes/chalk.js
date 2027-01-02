@@ -1698,6 +1698,36 @@ function labelWidth(c, l) {
   return textWidth(l.text, l.size ?? 15);
 }
 
+/** Goal confetti: broken stubs of coloured chalk, hatched like the parts, each trailing a little dust. */
+function confetti(c, p) {
+  const r = rng(p.n * 7919 + 13);
+  const w = p.size * 1.5;
+  const h = p.size * 0.7;
+  c.globalAlpha *= 0.9;
+  c.fillStyle = p.color;
+  c.beginPath();
+  c.moveTo(-w / 2, -h / 2 + r() * 0.8);
+  c.lineTo(w / 2 - r() * 1.5, -h / 2);
+  c.lineTo(w / 2, h / 2 - r() * 0.8);
+  c.lineTo(-w / 2 + r() * 1.5, h / 2);
+  c.closePath();
+  c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.55)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (let x = -w / 2 + 1.5; x < w / 2; x += 2) {
+    c.moveTo(x, -h / 2 + 0.5);
+    c.lineTo(x - 1, h / 2 - 0.5);
+  }
+  c.stroke();
+  c.fillStyle = 'rgba(240,240,230,.35)';
+  for (let k = 0; k < 3; k++) {
+    c.beginPath();
+    c.arc(-w / 2 - 1.5 - k * 1.8, (r() - 0.5) * h, 0.7, 0, TAU);
+    c.fill();
+  }
+}
+
 export default {
   id: 'chalk',
   name: 'Chalkboard',
@@ -1737,6 +1767,7 @@ export default {
     trail,
     afterimages,
     comet,
+    confetti,
     ghostLabel,
     partIcon,
     looper,

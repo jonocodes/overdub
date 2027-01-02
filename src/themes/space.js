@@ -1062,6 +1062,12 @@ function labelWidth(c, l) {
   return w;
 }
 
+/** One piece of goal confetti, drawn at the origin already turned to `p.rot`; `p.n` is its index in the burst. */
+function confetti(c, p) {
+  c.fillStyle = p.color;
+  c.fillRect(-p.size / 2, -p.size / 4, p.size, (p.size / 2) * Math.abs(Math.cos(p.rot * 1.7)) + 1);
+}
+
 export default {
   id: 'space',
   name: 'Space',
@@ -1101,6 +1107,7 @@ export default {
     trail,
     afterimages,
     comet,
+    confetti,
     ghostLabel,
     partIcon,
     looper,
