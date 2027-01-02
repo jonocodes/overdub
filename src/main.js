@@ -2316,6 +2316,7 @@ function renderSelect() {
     $('select-progress').innerHTML = `That link is for a board this version doesn't have, so here are the boards. · ${$('select-progress').innerHTML}`;
     state.badLink = false;
   }
+  $('select').classList.toggle('returning', state.solved.size > 0);
   renderFilter();
   renderStats();
   renderMine();
@@ -2373,7 +2374,7 @@ function renderStats() {
   const atPar = done.filter((l) => best(l).parts <= l.par).length;
   const fast = done.filter((l) => best(l).time != null && l.solution?.length && best(l).time <= makerTime(l)).length;
   const ghosts = done.reduce((n, l) => n + Math.max(0, (best(l).machine?.length || 1) - 1), 0);
-  const stat = (icon, n, text, title) => `<span class="stat" title="${title}">${icon} <b>${n}</b> ${text}</span>`;
+  const stat = (icon, n, text, title) => `<span class="stat" title="${title}">${icon} <b>${n}</b> <span class="stat-text">${text}</span></span>`;
   el.innerHTML = [
     stat('🎯', atPar, 'at par or under', 'Boards whose best machine uses no more parts than par'),
     stat('⏱', fast, "beat or matched the maker's time", "Boards where your fastest solve reached the goal no later than the maker's"),
@@ -2383,7 +2384,8 @@ function renderStats() {
   if (i < 0) return;
   const b = document.createElement('button');
   b.className = 'continue primary';
-  b.textContent = `Next unsolved: ${i + 1}. ${LEVELS[i].name} ▶`;
+  b.innerHTML = `Next<span class="stat-text"> unsolved</span>: ${i + 1}. `;
+  b.append(`${LEVELS[i].name} ▶`);
   b.onclick = () => {
     closeSelect();
     loadLevel(i);

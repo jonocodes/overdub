@@ -2775,6 +2775,24 @@ await test('sound kits: picking a theme switches the kit on the next note, and g
   expect(steam.errors.length === 0, steam.errors.join('; '));
 });
 
+await test('picker on a phone: a returning player gets the stats on one row and the boards start in the top third, in every theme', async (open) => {
+  const seed = `localStorage.setItem('overdub.solved', JSON.stringify(['first-take', 'boing', 'hold-the-door']));`;
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    for (const width of [360, 390]) {
+      const { page, errors } = await open(`?theme=${theme}`, seed, { viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+      const m = await page.evaluate(() => {
+        const mids = [...document.querySelectorAll('#select-stats > *')].map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
+        return { rows: Math.max(...mids) - Math.min(...mids) < 8 ? 1 : 2, gridTop: document.getElementById('select-grid').getBoundingClientRect().top, over: document.documentElement.scrollWidth - innerWidth, tagline: getComputedStyle(document.querySelector('.tagline')).display, label: document.querySelector('#select-stats .stat').textContent.includes('at par') };
+      });
+      if (m.rows !== 1 || m.gridTop > 844 / 3 + 10 || m.over > 0 || m.tagline !== 'none' || !m.label || errors.length) out.push(`${theme}@${width} ${JSON.stringify(m)} ${errors.join('; ')}`);
+    }
+  }
+  const first = await open('?theme=space', null, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  expect(await first.page.evaluate(() => getComputedStyle(document.querySelector('.tagline')).display !== 'none'), 'a first visit lost the tagline');
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
