@@ -4020,6 +4020,10 @@ await test('atmosphere: the marble lights the board around it, and the goal glow
 
 await test('atmosphere: dust motes drift in the light, and hold still under reduced motion', async (open) => {
   const { page, errors } = await open(board('pinball'));
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
+  });
   const spout = () => page.evaluate(() => Array.from(document.getElementById('board').getContext('2d').getImageData(100, 230, 200, 200).data).join());
   const changes = async (reduce) => {
     await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
