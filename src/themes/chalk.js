@@ -723,7 +723,7 @@ function latch(c, p, { on, scale = 1 }, labels) {
     circle(g, kx, 0, 4.5, { color: col, width: on ? 2.2 : 1.5, n: 2, seed: on ? 85 : 86 });
   });
   c.restore();
-  labels.push({ text: '⇄', x: p.x + p.w / 2 + 12, y: p.y - 8, color: col, size: 15, alpha: on ? 1 : 0.7 });
+  labels.push({ text: '⇄', x: p.x + p.w / 2 + 12, y: p.y - 8, color: col, alpha: on ? 1 : 0.7 });
 }
 
 function mute(c, m, { t, at: when, thumb }, labels) {
@@ -1109,8 +1109,20 @@ function labels(c, list) {
   for (const l of list) {
     const [dx, dy] = l.gate ? gateNudge[l.align] : [0, 0];
     if (l.circle) plateTag(c, l.circle, l.x, l.y, l.lit);
+    else if (l.text === '⇄') swapArrows(c, l.x + 10, l.y - 5, l.color, l.alpha);
     else text(c, l.text, l.x + dx, l.y + dy, { size: l.size ?? 15, color: l.color.length === 9 ? l.color.slice(0, 7) : l.color, align: l.align || 'left', alpha: l.alpha ?? 1 });
   }
+}
+
+/** The toggle plate's ⇄ in chalk strokes: the font's arrowheads are too fine to survive the chalk texture. */
+function swapArrows(c, x, y, col, alpha) {
+  local(c, `swap|${col}`, 24, 18, x, y, 0, (g) => {
+    const o = { color: col, width: 1.6, n: 2, over: 0.3, dust: 0, amp: 0.5 };
+    stroke(g, [[-7, -3.5], [7, -3.5]], { ...o, seed: 91 });
+    stroke(g, [[3, -7], [7.5, -3.5], [3, 0]], { ...o, seed: 92 });
+    stroke(g, [[7, 3.5], [-7, 3.5]], { ...o, seed: 93 });
+    stroke(g, [[-3, 0], [-7.5, 3.5], [-3, 7]], { ...o, seed: 94 });
+  }, { alpha });
 }
 
 // ---------- parts ----------

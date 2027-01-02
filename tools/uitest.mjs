@@ -2786,7 +2786,7 @@ await test('toggle plates: Light Switch tips the switch once, badges it, marks f
     game.closeSelect();
     return text;
   });
-  expect(badge === 'new: toggle plate', `picker badge: ${badge}`);
+  expect(badge === 'first: toggle plate', `picker badge: ${badge}`);
   await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
   expect((await cardText(page)).includes('flipped plate A once, leaving it on'), await cardText(page));
   await page.evaluate(() => { game.keep(); game.place([{ type: 'plank', x: 400, y: 120, angle: 30 }]); game.run(); game.finish(); });
@@ -2800,6 +2800,23 @@ await test('toggle plates: Light Switch tips the switch once, badges it, marks f
   await page.waitForFunction(() => window.game);
   await page.waitForTimeout(100);
   expect(await page.isHidden('#tip'), 'the toggle tip came back');
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('toggle plates: on a fresh profile Light Switch tips the switch first, then names hold plate B, and a shut trapdoor with A on blames only B', async (open) => {
+  const { page, errors } = await open(board('light-switch'));
+  await page.waitForTimeout(100);
+  expect((await page.textContent('#tip-text')).includes('Plate A is a switch'), await page.textContent('#tip-text'));
+  await page.click('#tip-ok');
+  await page.reload();
+  await page.waitForFunction(() => window.game);
+  await page.waitForTimeout(100);
+  const second = await page.textContent('#tip-text');
+  expect(second.startsWith('Plate B:') && !second.includes('Plate A'), second);
+  await page.click('#tip-ok');
+  await page.evaluate(() => { const g = window.game; g.place([]); g.run(); g.finish(); g.keep(); g.place([{ type: 'plank', x: 320, y: 60, angle: 90 }]); g.run(); g.finish(); });
+  const miss = await cardText(page);
+  expect(miss.includes('nothing was holding plate B down (switch A was on)'), miss);
   expect(errors.length === 0, errors.join('; '));
 });
 

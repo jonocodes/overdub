@@ -518,6 +518,18 @@ test('a delayed gate follows a toggle plate late: it opens `delay` ticks after t
   rec.gateOpen.forEach((open, t) => assert.equal(!!open, t >= 111 && t < 261, `gate at tick ${t}`));
 });
 
+test('a reversed ghost whose take ended on a toggle plate arrives on it at tick 1, and the plate stays on after it rolls home', () => {
+  const level = { ...TOGGLE_LEVEL, spout: { x: 100, y: 30 }, plates: [{ id: 'A', x: 60, y: 500, w: 80, h: 60, toggle: true }], gates: [], reverse: [0] };
+  const one = runTake(level, [], []);
+  assert.deepEqual(flips(one).map(({ on, echo }) => [echo, on]), [[-1, true]]);
+  assert.equal(one.platesDown.at(-1), 'A', 'take 1 ends resting on A');
+  const two = runTake(level, [{ type: 'plank', x: 120, y: 150, angle: 30 }], [one]);
+  assert.equal(two.armedAt[0], 0);
+  assert.deepEqual(flips(two), [{ t: 1, on: true, echo: 0 }], 'it starts on A: that counts as one arrival, the same parity as take 1');
+  assert.ok(two.ticks > one.ticks + 60, 'you are still rolling after ghost 1 gets home');
+  assert.ok(two.platesDown.slice(1).every((d) => d === 'A'), 'A stays latched on after ghost 1 leaves it');
+});
+
 test('boards without toggle plates replay bit for bit whether or not they say so', () => {
   for (const level of LEVELS.filter((l) => l.plates?.length && !l.plates.some((p) => p.toggle))) {
     const plain = runAll(level, level.solution);

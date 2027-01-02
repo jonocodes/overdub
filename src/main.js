@@ -351,7 +351,9 @@ function missReason() {
         ? `It hit the shut gate: plate ${toggle.id} was flipped off. Every marble arriving on it flips it, and it had ${n} arrivals, an even count.`
         : `It hit the shut gate: nothing had flipped plate ${toggle.id} on. Every marble arriving on it flips it.`;
     }
-    return `It hit the shut gate: nothing was holding plate ${gate.opensWhen.join(' + ')} down.`;
+    const missing = gate.opensWhen.filter((id) => !rec.platesDown[t].includes(id));
+    const on = (lv.plates || []).filter((p) => p.toggle && gate.opensWhen.includes(p.id) && rec.platesDown[t].includes(p.id)).map((p) => p.id);
+    return `It hit the shut gate: nothing was holding plate ${missing.join(' + ')} down${on.length ? ` (switch ${on.join(' + ')} was on)` : ''}.`;
   }
   const glass = (lv.tallies || []).findIndex((g, i) => rec.tallyBrokenAt[i] < 0 && segDistance(x, y, wallSegment(g.wall)) < 4 * R);
   if (glass >= 0) return `The glass needs ${lv.tallies[glass].need} different marbles to touch it; it got ${rec.tallyTouches[glass].length}.`;
@@ -1520,7 +1522,7 @@ const TIPS = [
   ['delay', (lv) => delayTip(lv.gates.find((g) => g.delay)), (lv) => (lv.gates || []).some((g) => g.delay)],
   ['reverse', (lv) => [lv.spout.x, lv.spout.y, reverseTip(lv.reverse[0])]],
   ['toggle', (lv) => toggleTip(lv, lv.plates.find((p) => p.toggle)), (lv) => (lv.plates || []).some((p) => p.toggle)],
-  ['plates', (lv) => [lv.plates[0].x + lv.plates[0].w / 2, lv.plates[0].y, plateTip(lv, lv.plates[0].id)]],
+  ['plates', (lv) => { const p = lv.plates.find((q) => !q.toggle); return [p.x + p.w / 2, p.y, plateTip(lv, p.id)]; }, (lv) => (lv.plates || []).some((p) => !p.toggle)],
 ];
 
 function toggleTip(lv, p) {
