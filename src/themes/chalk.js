@@ -1710,6 +1710,12 @@ function labelWidth(c, l) {
   return textWidth(l.text, l.size ?? 15);
 }
 
+/** A reversed ghost's trail arrowhead: a quick two-stroke chalk chevron, its wobble seeded by where it sits on the board. */
+function trailArrow(c, color, alpha) {
+  const m = c.getTransform();
+  stroke(c, [[-4, -5], [2, 0], [-4, 5]], { color, width: 2.2, n: 2, alpha: Math.min(1, alpha * 1.4), amp: 0.5, over: 1, dust: 0.05, seed: seedOf(Math.round(m.e), Math.round(m.f), 7, 11) });
+}
+
 /** Goal confetti: broken stubs of coloured chalk, hatched like the parts, each trailing a little dust. */
 function confetti(c, p) {
   const r = rng(p.n * 7919 + 13);
@@ -1778,6 +1784,7 @@ export default {
     marble,
     mutedMarble,
     trail,
+    trailArrow,
     afterimages,
     comet,
     confetti,
