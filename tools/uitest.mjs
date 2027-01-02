@@ -3422,6 +3422,30 @@ await test('Porch Light: played backwards, ghost 1 flips switch A on at the star
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Left On: ghost 2 mutes ghost 1 between its two flips of switch A, so the golden take 3 drops through the open lid', async (open) => {
+  const { page, errors } = await open(board('left-on'));
+  const takes = await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    return sol.map((take, k) => {
+      g.place(take);
+      g.run();
+      g.finish();
+      const r = g.state.rec;
+      const got = { success: r.success, flips: r.events.filter((e) => e.kind === 'flip').map((e) => `${e.echo}${e.on ? '+' : '-'}`).join(' '), mutes: r.events.filter((e) => e.kind === 'mute').map((e) => `${e.echo}<${e.by}`).join(' ') };
+      if (k < sol.length - 1) g.keep();
+      return got;
+    });
+  });
+  const [one, two, three] = takes;
+  expect(!one.success && one.flips === '-1+ -1-' && !one.mutes, `take 1 should flip A on, then off: ${JSON.stringify(one)}`);
+  expect(!two.success && two.flips === '0+' && two.mutes === '0<1', `take 2 should mute ghost 1 after its first flip: ${JSON.stringify(two)}`);
+  expect(three.success && three.flips === '0+' && three.mutes === '0<1', `ghost 2 should mute ghost 1 again and take 3 solve: ${JSON.stringify(three)}`);
+  await page.waitForFunction(() => game.state.mode === 'result', null, { timeout: 5000 });
+  expect((await cardText(page)).includes('Solved!'), await cardText(page));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
