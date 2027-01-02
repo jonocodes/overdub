@@ -1134,7 +1134,7 @@ function drawBase(c, t, thumb = false) {
     }),
   );
   if (!thumb) {
-    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt.wall), gate: true, color: C.gate, font: '600 10px system-ui' });
+    for (const gt of lv.gates || []) labels.push({ text: gateLabel(gt), ...gateLabelAt(lv, gt), gate: true, color: C.gate, font: '600 10px system-ui' });
   }
   (lv.seesaws || []).forEach((p, i) => D.boardSeesaw(c, p, seesawAngle(`L${i}`, p.angle, t)));
   D.spout(c, lv.spout, thumb);
@@ -1167,6 +1167,7 @@ function moveClear(c, lv, l) {
 const obstacles = (lv) => [...lv.walls, ...(lv.gates || []).map((g) => g.wall), ...(lv.tallies || []).map((t) => t.wall), ...(lv.scaffold || []), ...(lv.belts || []).map((b) => b.wall)];
 
 function crosses([ax, ay, bx, by], r, pad = 3) {
+  if (Math.max(ax, bx) < r.x - pad || Math.min(ax, bx) > r.x + r.w + pad || Math.max(ay, by) < r.y - pad || Math.min(ay, by) > r.y + r.h + pad) return false;
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
   for (let i = 0; i <= n; i++) {
     const x = ax + ((bx - ax) * i) / n;
@@ -1227,11 +1228,25 @@ function delayHeld(gt, now) {
  * Horizontal gates are labelled above their middle, vertical ones beside their top end: on the left,
  * unless a wall meets that end from the left.
  */
-function gateLabelAt(lv, [ax, ay, bx, by]) {
-  if (Math.abs(bx - ax) >= Math.abs(by - ay)) return { x: (ax + bx) / 2, y: Math.min(ay, by) - 8, align: 'center' };
+/** Where a gate's label goes: its usual spot beside the gate, or the first of a few others round it that no wall crosses. */
+function gateLabelAt(lv, gt) {
+  const [ax, ay, bx, by] = gt.wall;
+  const w = gateLabel(gt).length * 5.5;
+  const across = Math.abs(bx - ax) >= Math.abs(by - ay);
   const [tx, ty] = ay < by ? [ax, ay] : [bx, by];
-  const fromLeft = lv.walls.some((w) => [[w[0], w[1], w[2]], [w[2], w[3], w[0]]].some(([x, y, other]) => Math.abs(x - tx) < 5 && Math.abs(y - ty) < 5 && other < tx - 10));
-  return fromLeft ? { x: tx + 8, y: ty + 12, align: 'left' } : { x: tx - 6, y: ty + 12, align: 'right' };
+  const [lox, hix, loy, hiy] = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)];
+  const fromLeft = !across && lv.walls.some((wl) => [[wl[0], wl[1], wl[2]], [wl[2], wl[3], wl[0]]].some(([x, y, other]) => Math.abs(x - tx) < 5 && Math.abs(y - ty) < 5 && other < tx - 10));
+  const above = { x: (ax + bx) / 2, y: loy - 8, align: 'center' };
+  const below = { x: (ax + bx) / 2, y: hiy + 16, align: 'center' };
+  const right = { x: hix + 8, y: (ay + by) / 2 + 4, align: 'left' };
+  const left = { x: lox - 8, y: (ay + by) / 2 + 4, align: 'right' };
+  const inside = fromLeft ? { x: tx + 8, y: ty + 12, align: 'left' } : { x: tx - 6, y: ty + 12, align: 'right' };
+  const outside = fromLeft ? { x: tx - 6, y: ty + 12, align: 'right' } : { x: tx + 8, y: ty + 12, align: 'left' };
+  const tries = across ? [above, below, right, left] : [inside, outside, above, below];
+  const walls = obstacles(lv).filter((wl) => wl !== gt.wall);
+  const box = (s) => ({ x: { center: s.x - w / 2, right: s.x - w, left: s.x }[s.align], y: s.y - 10, w, h: 12 });
+  const fits = (s) => { const r = box(s); return r.x > 2 && r.x + r.w < W - 2 && r.y > 2 && r.y + r.h < H - 2 && !walls.some((wl) => crosses(wl, r, 1)); };
+  return tries.find(fits) || tries[0];
 }
 
 /** The tick ghost `k` was muted in the run on screen, or -1. */
@@ -1307,14 +1322,30 @@ function reverseMark(c, x, y, color, alpha = 1) {
 }
 
 const placedLabels = [];
+const lastSpot = new Map();
+/** A ghost's name tag: beside it, or the first of a few spots round it that's clear of walls and other labels, keeping last frame's spot while that stays clear. */
 function label(c, x, y, text, color) {
   theme.draw.ghostLabel(c, x, y, text, color, (w) => {
-    const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
-    let ly = y - 10;
-    const step = ly < 60 ? 12 : -12;
-    while (placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += step;
-    placedLabels.push({ x: lx, y: ly, w });
-    return [lx, ly];
+    const walls = obstacles(state.level);
+    const taken = (lx, ly) => placedLabels.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12);
+    const clear = ([dx, dy]) => {
+      const lx = dx < 0 ? x + dx - w : x + dx;
+      const ly = y + dy;
+      return lx > 2 && lx + w < W - 2 && ly > 12 && ly < H - 2 && !taken(lx, ly) && !walls.some((wl) => crosses(wl, { x: lx, y: ly - 10, w, h: 12 }, 1)) && [lx, ly];
+    };
+    const tries = [[13, -10], [-13, -10], [13, -30], [-13, -30], [13, 22], [-13, 22]];
+    const spot = [lastSpot.get(text), ...tries].find((d) => d && clear(d));
+    let at = spot && clear(spot);
+    if (spot) lastSpot.set(text, spot);
+    else {
+      const lx = x + 13 + w > W - 4 ? x - 13 - w : x + 13;
+      let ly = y - 10;
+      const step = ly < 60 ? 12 : -12;
+      while (taken(lx, ly)) ly += step;
+      at = [lx, ly];
+    }
+    placedLabels.push({ x: at[0], y: at[1], w });
+    return at;
   });
 }
 
@@ -1375,7 +1406,7 @@ function reserveLabels(lv) {
   }
   for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
   for (const gt of lv.gates || []) {
-    const { x, y, align } = gateLabelAt(lv, gt.wall);
+    const { x, y, align } = gateLabelAt(lv, gt);
     const w = gateLabel(gt).length * 5.5;
     add({ center: x - w / 2, right: x - w, left: x }[align], y, w);
   }

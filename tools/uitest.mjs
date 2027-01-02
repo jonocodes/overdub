@@ -3148,6 +3148,62 @@ await test('labels: a no-parts zone can put its label in another corner (Retrogr
   expect(!out.length, out.join(' | '));
 });
 
+await test('labels: no gate label on any board sits on a wall, and Retrograde\'s ghost 2 tag stays off plate A\'s slot', async (open) => {
+  const { page, errors } = await open(board('first-take'));
+  const bad = await page.evaluate(async () => {
+    const { theme } = await import('./src/themes/index.js');
+    const g = window.game;
+    const hit = ([ax, ay, bx, by], r) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 2));
+      for (let i = 0; i <= n; i++) {
+        const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n;
+        if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return true;
+      }
+      return false;
+    };
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const out = [];
+    const real = theme.draw.labels;
+    let seen = [];
+    theme.draw.labels = (c, labels) => ((seen = labels.filter((l) => l.gate)), real(c, labels));
+    for (let i = 0; i < g.LEVELS.length; i++) {
+      const lv = g.LEVELS[i];
+      if (!lv.gates?.length) continue;
+      g.loadLevel(i);
+      await frame();
+      const walls = [...lv.walls, ...(lv.tallies || []).map((t) => t.wall), ...(lv.scaffold || [])];
+      for (const l of seen) {
+        const w = l.text.length * 5.5;
+        const r = { x: { center: l.x - w / 2, right: l.x - w, left: l.x }[l.align], y: l.y - 9, w, h: 10 };
+        const on = walls.filter((wl) => hit(wl, r));
+        if (on.length) out.push(`${lv.id} "${l.text}" on ${JSON.stringify(on)}`);
+      }
+    }
+    const i = g.LEVELS.findIndex((l) => l.id === 'retrograde');
+    g.loadLevel(i);
+    const sol = g.state.level.solution;
+    sol.forEach((take, k) => { g.place(take); g.run(); if (k < sol.length - 1) { g.finish(); g.keep(); } });
+    const tags = [];
+    const realTag = theme.draw.ghostLabel;
+    theme.draw.ghostLabel = (c, x, y, text, color, place) => realTag(c, x, y, text, color, (w) => { const at = place(w); tags.push({ text, x: at[0], y: at[1], w }); return at; });
+    for (const t of [300, 480, 700]) {
+      g.state.paused = true;
+      g.state.tick = t;
+      tags.length = 0;
+      await frame();
+      for (const l of tags.filter((l) => l.text === 'ghost 2')) {
+        const on = g.state.level.walls.filter((wl) => hit(wl, { x: l.x, y: l.y - 9, w: l.w, h: 10 }));
+        if (on.length) out.push(`retrograde ghost 2 tag at t${t} on ${JSON.stringify(on)}`);
+      }
+    }
+    theme.draw.labels = real;
+    theme.draw.ghostLabel = realTag;
+    return out;
+  });
+  expect(!bad.length, bad.join(' | '));
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
