@@ -3374,23 +3374,22 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('two switches: in Head Count a ghost in B then your run through A leaves A off, and the golden (a bare drop first) solves', async (open) => {
+await test('two switches: in Odd One Out a second marble down the chute shuts B again, and the golden (a bare drop first) solves', async (open) => {
   const { page, errors } = await open(board('two-switches'));
-  const early = await page.evaluate(() => {
+  const trap = await page.evaluate(() => {
     const g = window.game;
-    const sol = g.state.level.solution;
-    g.place(sol[1]);
-    g.run();
-    g.finish();
-    g.keep();
-    g.place(sol[2]);
-    g.run();
-    g.finish();
+    const [, left, right] = g.state.level.solution;
+    for (const parts of [left, [], right]) {
+      g.place(parts);
+      g.run();
+      g.finish();
+      if (parts !== right) g.keep();
+    }
     const out = { success: g.state.rec.success, text: document.getElementById('card-text').textContent };
     g.loadLevel(g.state.levelIndex);
     return out;
   });
-  expect(!early.success && early.text.includes('flipped plate A once, leaving it off'), JSON.stringify(early));
+  expect(!trap.success && trap.text.includes('plate B was flipped off') && trap.text.includes('2 arrivals'), JSON.stringify(trap));
   await playGolden(page);
   await page.evaluate(() => window.game.finish());
   const story = await page.evaluate(() => ({ success: window.game.state.rec.success, text: document.getElementById('card-text').textContent }));
