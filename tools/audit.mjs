@@ -159,6 +159,14 @@ const STEPS = {
     { label: 'cheese: no reverse', prior: 'golden:2', type: 'plank', goal: 'success', level: { reverse: [] } },
     { label: 'alt: take 3, empty 2 (knocked onto A)', prior: [[{ type: 'plank', x: 360, y: 90, angle: 165 }], []], type: 'plank', goal: 'success' },
   ],
+  'two-switches': [
+    { label: 'take 2 -> plate B', prior: 'golden:1', type: 'long', goal: 'B' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'long', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'long', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'long', goal: 'success' },
+    { label: 'cheese: take 2, B first', prior: [[{ type: 'long', x: 360, y: 140, angle: 165 }]], type: 'long', goal: 'success' },
+    { label: 'cheese: take 3, no toggles', prior: 'golden:2', type: 'long', goal: 'success', level: { plates: [{ id: 'A', x: 44, y: 290, w: 712, h: 50 }, { id: 'B', x: 44, y: 415, w: 112, h: 43 }] } },
+  ],
   'echo-of-an-echo': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },

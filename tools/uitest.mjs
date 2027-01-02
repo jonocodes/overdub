@@ -3374,6 +3374,31 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('two switches: in Head Count a ghost in B then your run through A leaves A off, and the golden (a bare drop first) solves', async (open) => {
+  const { page, errors } = await open(board('two-switches'));
+  const early = await page.evaluate(() => {
+    const g = window.game;
+    const sol = g.state.level.solution;
+    g.place(sol[1]);
+    g.run();
+    g.finish();
+    g.keep();
+    g.place(sol[2]);
+    g.run();
+    g.finish();
+    const out = { success: g.state.rec.success, text: document.getElementById('card-text').textContent };
+    g.loadLevel(g.state.levelIndex);
+    return out;
+  });
+  expect(!early.success && early.text.includes('flipped plate A once, leaving it off'), JSON.stringify(early));
+  await playGolden(page);
+  await page.evaluate(() => window.game.finish());
+  const story = await page.evaluate(() => ({ success: window.game.state.rec.success, text: document.getElementById('card-text').textContent }));
+  expect(story.success && story.text.includes('flipped plate B on'), JSON.stringify(story));
+  expect((await storage(page)).solved?.includes('two-switches'), 'the solve was not saved');
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
