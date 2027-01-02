@@ -249,6 +249,13 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Label pass** (0,4,3,3 = 10): ghost labels only avoid other labels and the right edge, and `gateLabelAt` doesn't check walls; on Retrograde "ghost 2" crosses plate A's slot post and "gate: A" overlaps the tube wall. Try each label's candidate spots against `obstacles()` with `crosses()`, and take the first clear one. The five new boards will benefit.
 
+### Queue 29 (scored 2027-01-02 13:05, queue empty while batch 4 runs: fun, fits the brief, looks cool, cheapness)
+
+- [x] **Stale backlog cleanup** (0,3,0,5 = 8): Next and Later still listed done work: Playground's seesaw (its hint calls it optional), mute pads in the editor, the scrubber with collision lanes, and share links.
+- [ ] **Leftover label overlaps** (0,3,2,3 = 8): after the look passes, tags still cross walls for a moment on Return Ticket, Jet Stream, Step Aside, Echo of an Echo, Third Time and Muffle.
+- [ ] **Difficulty curve after batch 4** (2,3,0,4 = 9): with 53 boards, list each board's difficulty and audit key steps in picker order, and move any board that spikes well above its neighbours.
+- [ ] **Boards batch 5** (4,4,3,1 = 12; a workflow, once batch 4 lands): a harder mute board (the pad as a trap or target, off the only path), plus four more untried piece combinations.
+
 ### Queue 28 (scored 2027-01-02 12:40, queue empty while batch 4 runs: fun, fits the brief, looks cool, cheapness)
 
 - [x] **Perf spot-check on the busiest new boards** (0,3,0,4 = 7): `tools/perf.mjs` now also plays Headcount, Overtake and Round Trip. Inconclusive under batch 4's load (~11): the same board swung from 14 to 31 ms p95 between runs, and whichever boards ran first looked fastest, so position in the run mattered more than the board. No evidence the new boards are slower; re-run on a quiet machine before building the perf gate.
@@ -301,15 +308,12 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ## Next (in priority order)
 
 1. **Jono's playtest feedback.** When he's around, ask him, and act on it before the overnight queue.
-2. **Playground seesaw purpose.** No solution uses a seesaw launch there. Either call the seesaw optional or add a ledge that only a launch can reach.
 
 ## Later
 
 - **Art pass.** Proper part icons and materials. The current icons are drawn by the board renderer.
-- More parts from BRAINSTORM.md: Sustain pads that freeze a ghost. (Glass and Mute pads are in.)
-- **Mute pads in the editor palette.** The draft format and `#custom/` codec already carry `mutes` (`mu` in links); it needs a tool, an inspector for which ghost, and a shots/uitest case.
-- **A harder mute board.** On Step Aside the pad sits on the only path past the gate, so it teaches rather than tests. A follow-up could make the pad a deliberate target (off the path, or a trap before the gate), or use ghost 2 replaying a mute of ghost 1.
-- A timeline scrubber with divergence markers, and shareable solution URLs.
+- More parts from BRAINSTORM.md: Sustain pads that freeze a ghost (WIP at `archive/hold-pad-wip`). Glass and Mute pads are in.
+- **A harder mute board.** On Step Aside the pad sits on the only path past the gate, so it teaches rather than tests. A follow-up could make the pad a deliberate target (off the path, or a trap before the gate), or use ghost 2 replaying a mute of ghost 1. Queued in Queue 29's batch 5.
 
 ## Findings
 
