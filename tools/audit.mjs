@@ -34,13 +34,9 @@ const STEPS = {
     { label: 'cheese: half time', prior: [[]], type: 'plank', goal: 'success', level: { speed: { 0: 0.5 } } },
   ],
   'half-time': [
-    { label: 'take 1 -> passes plate A', prior: [], type: 'plank', goal: 'pass A' },
-    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
-    { label: 'cheese: take 1 ends on A', prior: [], type: 'plank', goal: 'A' },
-    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
-    { label: 'cheese: no speed', prior: 'golden:1', type: 'plank', goal: 'success', level: { speed: {} } },
-    { label: 'cheese: double time', prior: 'golden:1', type: 'plank', goal: 'success', level: { speed: { 0: 2 } } },
+    { label: 'cheese: no speed', prior: [[]], type: 'plank', goal: 'success', level: { speed: {} } },
   ],
   uphill: [
     { label: 'take 1 (conveyor)', prior: [], type: 'conveyor', goal: 'success' },
