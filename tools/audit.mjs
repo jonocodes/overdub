@@ -200,6 +200,16 @@ const STEPS = {
     { label: 'cheese: no mute pads', prior: [[]], type: 'plank', goal: 'success', level: { mutes: [] } },
     { label: 'cheese: early pad only', prior: [[]], type: 'plank', goal: 'success', level: { mutes: [{ x: 265, y: 175, w: 80, h: 50, take: 0 }] } },
   ],
+  'left-on': [
+    { label: 'take 2 -> A on', prior: [[]], type: 'plank', goal: 'A' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2 solve', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: no mute pad', prior: 'golden:2', type: 'plank', goal: 'success', level: { mutes: [] } },
+    { label: 'cheese: 2 -> A, no mute', prior: [[]], type: 'plank', goal: 'A', level: { mutes: [] } },
+    { label: 'cheese: A holds, not flips', prior: 'golden:2', type: 'plank', goal: 'success', level: { plates: [{ id: 'A', x: 660, y: 145, w: 60, h: 150 }] } },
+    { label: 'cheese: muted too soon', prior: [[], [{ type: 'plank', x: 380, y: 230, angle: 135 }]], type: 'plank', goal: 'success' },
+  ],
   quartet: [
     { label: 'take 2 -> glass touch', prior: 'golden:1', type: 'plank', goal: 'glass' },
     { label: 'take 4 solve', prior: 'golden:3', type: 'plank', goal: 'success' },
