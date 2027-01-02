@@ -23,7 +23,7 @@ export default {
     tones: [[1, 'sine', 1], [1.003, 'triangle', 0.4], [1.5, 'sine', 0.35]],
     arm: ['sine', 0.5, 0.8],
   },
-  keep: { gap: 80, velocity: 0.5, gain: 0.6 },
+  keep: { gap: 80, velocity: 600, gain: 0.6 },
   cut: {
     fade: 0.05,
     blip: { type: 'sine', from: 420, to: 70, drop: 0.18, gain: 0.12, end: 0.22 },

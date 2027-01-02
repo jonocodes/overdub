@@ -3,7 +3,7 @@
 //
 // Space must stay sample-identical to the sound before kits existed. The reference is that code itself: the
 // audio section of src/main.js and src/mix.js at REFERENCE (from before src/audio.js), read with
-// `git show` and rendered through the same script. Move REFERENCE only when Space's sound is meant to change.
+// `git show` and rendered through the same script. A deliberate change to Space's sound goes in INTENDED.
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -23,7 +23,14 @@ const { chromium } = await import(`${pwPath}/index.mjs`);
 
 const git = (path) => execSync(`git show ${REFERENCE}:${path}`, { cwd: new URL('..', import.meta.url), maxBuffer: 1 << 24 }).toString();
 const main = git('src/main.js');
-const refAudio = main.slice(main.indexOf('// ---------- audio ----------'), main.indexOf("$('mute').onclick"));
+/** Changes to Space's sound made on purpose since REFERENCE, applied to the reference before it renders. */
+const INTENDED = [
+  ['keep notes audible (they played at velocity 0.5, about -79 dB)', 'this.note(W * x, 0.5, { voice: i, gain: 0.6 })', 'this.note(W * x, 600, { voice: i, gain: 0.6 })'],
+];
+const refAudio = INTENDED.reduce((src, [why, from, to]) => {
+  if (!src.includes(from)) throw new Error(`soundcheck: the intended change "${why}" no longer matches the reference`);
+  return src.replace(from, to);
+}, main.slice(main.indexOf('// ---------- audio ----------'), main.indexOf("$('mute').onclick")));
 const refMix = git('src/mix.js').replace(/^export /m, '');
 
 // Each section is measured in its own window against Space's same window (or `vs` another of Space's, where
