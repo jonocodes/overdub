@@ -249,13 +249,18 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Label pass** (0,4,3,3 = 10): ghost labels only avoid other labels and the right edge, and `gateLabelAt` doesn't check walls; on Retrograde "ghost 2" crosses plate A's slot post and "gate: A" overlaps the tube wall. Try each label's candidate spots against `obstacles()` with `crosses()`, and take the first clear one. The five new boards will benefit.
 
+### Queue 27 (scored 2027-01-02 11:00: fun, fits the brief, looks cool, cheapness)
+
+- [x] **Title loop shows the newer mechanics** (1,3,3,5 = 12): it had Rewind and Round Trip but no varispeed or backwards-through-a-portal run; Return Ticket and Fast Forward join it, spaced from the other reverse boards.
+- [ ] **Phone look pass over the new boards** (0,4,2,4 = 10): the desktop look pass covered batches 1 and 2; check all fifteen new boards at 390x844 and in landscape once batch 3 lands.
+
 ### Queue 26 (scored 2027-01-02 10:00, queue empty while batch 3 runs: fun, fits the brief, looks cool, cheapness)
 
 - [ ] **Boards batch 4** (4,4,3,1 = 12): more boards (Jono: "make more boards"), once batch 3 lands, so only one workflow runs. Combos not tried yet: mute + varispeed, glass + portal, scaffolding + reverse, fan + reverse.
 - [x] **Look pass over the fifteen new boards** (batches 1 and 2 done; batch 3's five get the same pass when it lands) (0,4,3,4 = 11): three batches of agents built them separately; contact sheets of every board in all four themes, then fix labels crossing walls, cramped goals or parts hidden under captions.
 - [x] **Board data invariants test** (1,3,0,5 = 9): unique ids and names, every board has audit STEPS, a gallery line and a star inside the board. A unique-id check would have caught batch 2's second `round-trip`.
 - [x] **Chalk-drawn trail arrows** (0,2,2,4 = 8): Chalk uses Space's crisp arrowhead; a smudged chalk stroke would match its dotted trails.
-- [ ] **Picker filter by piece** (1,3,1,2 = 7): with 44+ boards, a way to find the boards that use a piece (the "first:" tags only mark where each is introduced).
+- [ ] ~~**Picker filter by piece**~~ (dropped: the picker header already carries the status filter, Make a board, close, the stats strip and Next unsolved; a piece dropdown adds clutter across four themes for little gain, like the dropped Chapters, and the "first:" tags already mark each piece's introduction) (1,3,1,2 = 7): with 44+ boards, a way to find the boards that use a piece (the "first:" tags only mark where each is introduced).
 
 ### Queue 25 (scored 2027-01-02 00:30: fun, fits the brief, looks cool, cheapness)
 
@@ -607,3 +612,4 @@ This is the handoff doc. Read it first when picking this work up, and update it 
   - Look pass over batches 1 and 2 (the ten new boards in all four themes, final take at 20–80%): three ghost-tag clashes fixed. Left On's ghost 2 tag sat on the MUTE 1 speaker icon (only the caption line was reserved; the icon row is now too). Headcount's ghost 2 tag ran into Steampunk's "glass: shattered" and Chalk's centred "glass: smashed" (the glass caption reservation now spans the widest theme's text). Ballast's ghost 1 tag crossed the seesaw beam in Steampunk (board seesaws, at their current tilt, now count as walls for tags). When no spot is clear, a tag now takes the least-crossed of ten spots instead of stepping up regardless of walls: tags on walls across every board at four moments went from 18 to 14 of 408. A uitest covers the three boards in every theme and fails on the old code.
   - Board data invariants (`test/boards.test.js`): unique ids and names; a hint, difficulty 1–5, a caption per golden take and an on-board star for every board; every board has audit STEPS (and no STEPS for missing boards); every board but catapult, uphill, brittle and pinball has a gallery line; `ATTRACT` and `ADDED_BEFORE_SEEN` in `main.js` name real boards once each. Reinstating batch 2's duplicate `round-trip` id fails three of the five.
   - Chalk-drawn trail arrows: Chalk overrides `trailArrow` with a two-stroke chalk chevron through its `stroke` helper, the wobble seeded by the arrow's board position so a paused board redraws the same. Checked on Rewind and Return Ticket.
+  - Title loop: Return Ticket (5th) and Fast Forward (10th) join `ATTRACT`, so it shows a backwards ghost through a portal and a double-time ghost; both reach the goal in the loop with no page errors. The picker filter by piece was dropped (clutter).

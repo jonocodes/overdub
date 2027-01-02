@@ -2695,7 +2695,7 @@ function pulseTitle(x, color) {
   el.animate([glow, { ...glow, offset: 0.3 }, { color: getComputedStyle(el).getPropertyValue('--c'), textShadow: `0 0 22px ${color}00`, transform: 'none' }], { duration: 600, easing: 'ease-out' });
 }
 
-const ATTRACT = ['quartet', 'rewind', 'relay-race', 'echo-of-an-echo', 'jet-stream', 'chord', 'round-trip', 'belt-relay', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
+const ATTRACT = ['quartet', 'rewind', 'relay-race', 'echo-of-an-echo', 'return-ticket', 'jet-stream', 'chord', 'round-trip', 'belt-relay', 'fast-forward', 'updraft', 'catapult', 'memory-lane', 'relay', 'knock-twice', 'crosswind', 'vanishing-bridge', 'billiards', 'uphill'];
 function startAttract() {
   state.attract = { home: state.levelIndex, k: 0, wait: 0 };
   attractNext();
