@@ -3708,6 +3708,29 @@ await test('labels: a ghost tag keeps off a mute pad\'s icon and caption, a glas
   expect(!out.length, out.join(' | '));
 });
 
+await test('Pre-echo: ghost 1 plays backwards from the glass, so the pane has its first touch at the start and the golden take 2 breaks it on landing', async (open) => {
+  const { page, errors } = await open(board('glass-reverse'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    const first = g.state.rec.tallyTouches[0][0];
+    g.keep();
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const touches = rec.events.filter((e) => e.kind === 'tally-touch').map(({ t, echo }) => ({ t, echo }));
+    return { first, touches, brokenAt: rec.tallyBrokenAt[0], goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  const ghost = got.touches.find((e) => e.echo === 0);
+  const live = got.touches.find((e) => e.echo === -1);
+  expect(got.first > 240 && ghost?.t < 10, `ghost 1 should touch the glass at the start, not at ${got.first}: ${JSON.stringify(got)}`);
+  expect(live && got.brokenAt === live.t && live.t < got.first && got.goalAt > got.brokenAt, JSON.stringify(got));
+  expect(got.success && got.saved?.includes('glass-reverse'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

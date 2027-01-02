@@ -122,6 +122,15 @@ const STEPS = {
     { label: 'cheese: no reverse, low take 1', prior: [[{ type: 'plank', x: 300, y: 200, angle: 150 }]], type: 'plank', goal: 'success', level: { reverse: [] } },
     { label: 'cheese: no portal', prior: 'golden:1', type: 'plank', goal: 'success', level: { portals: [] } },
   ],
+  'glass-reverse': [
+    { label: 'take 1 -> glass touch', prior: [], type: 'plank', goal: 'glass' },
+    { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'take 2 after a high take 1', prior: [[{ type: 'plank', x: 720, y: 70, angle: 165 }]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: no reverse', prior: 'golden:1', type: 'plank', goal: 'success', level: { reverse: [] } },
+    { label: 'cheese: no reverse, high take 1', prior: [[{ type: 'plank', x: 720, y: 70, angle: 165 }]], type: 'plank', goal: 'success', level: { reverse: [] } },
+  ],
   'conveyor-loop': [
     { label: 'take 1 -> plate A', prior: [], type: 'plank', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
