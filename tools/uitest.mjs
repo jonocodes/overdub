@@ -3708,6 +3708,45 @@ await test('labels: a ghost tag keeps off a mute pad\'s icon and caption, a glas
   expect(!out.length, out.join(' | '));
 });
 
+await test('Overtake: ghost 1 at double time takes the long way to A and opens the chimney door before ghost 2 comes round and knocks the golden take 3 into the pocket, which a ghost 1 at normal speed would miss', async (open) => {
+  const { page, errors } = await open(board('double-relay'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays at double time as ghost 1'), await cardText(page));
+  await page.evaluate(() => { const g = window.game; g.keep(); g.place(g.state.level.solution[1]); g.run(); g.finish(); });
+  expect((await cardText(page)).includes('replays as ghost 2'), await cardText(page));
+  await page.evaluate(() => game.keep());
+  const got = await page.evaluate(async () => {
+    const { runAll } = await import('/src/sim.js');
+    const g = window.game;
+    const lv = g.state.level;
+    const speeds = g.state.committed.map((t) => t.view.speed || 1);
+    g.place(lv.solution[2]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 1);
+    const f = rec.frames;
+    const slow = runAll({ ...lv, speed: {} }, lv.solution)[2];
+    return {
+      speeds,
+      aAt: rec.platesDown.findIndex((d) => d.includes('A')),
+      knockAt: knock?.t,
+      goalAt: rec.successTick,
+      success: rec.success,
+      end: [f[f.length - 2], f[f.length - 1]],
+      slowA: slow.platesDown.findIndex((d) => d.includes('A')),
+      slowSuccess: slow.success,
+      saved: localStorage.getItem('overdub.solved'),
+    };
+  });
+  expect(JSON.stringify(got.speeds) === '[2,1]', `ghost speeds: ${JSON.stringify(got)}`);
+  expect(got.aAt > 0 && got.knockAt > got.aAt && got.goalAt > got.knockAt, `A should be down before ghost 2 knocks you: ${JSON.stringify(got)}`);
+  expect(got.end[0] > 150 && got.end[0] < 220 && got.end[1] > 300 && got.end[1] < 370, `the winning marble should stay in the pocket: ${JSON.stringify(got)}`);
+  expect(!got.slowSuccess && got.slowA > got.knockAt, `at normal speed ghost 1 should reach A after the knock: ${JSON.stringify(got)}`);
+  expect(got.success && got.saved?.includes('double-relay'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
