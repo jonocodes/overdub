@@ -742,6 +742,7 @@ export function createEditor(api) {
       <span class="ed-pair"><span>Par <small id="ed-par-auto"></small></span><span class="stepper" data-step="par"></span></span>
     </div>
     <div class="ed-chips" id="ed-reverse" hidden></div>
+    <div class="ed-chips" id="ed-speed" hidden></div>
     <div id="ed-estimate"><button id="ed-est">📊 Estimate difficulty</button><p id="ed-est-out" aria-live="polite"></p></div>
     <h2>Parts tray</h2>
     <div id="ed-tray"></div>`;
@@ -993,6 +994,42 @@ export function createEditor(api) {
     if (blocked) el.append(span('Not with mute pads: a backwards ghost would replay its mutings at the wrong time.', 'ed-note'));
   }
 
+  /** ½× / 1× / 2× per ghost: the speed it replays its take at. Mute pads rule it out, as they do reverse. */
+  function renderSpeed() {
+    const el = $('ed-speed');
+    el.hidden = draft.takes < 2;
+    if (el.hidden) return;
+    const blocked = reachableMutes(draft).length > 0;
+    el.replaceChildren(span('Speed', 'ed-label'));
+    for (let k = 0; k < draft.takes - 1; k++) {
+      const group = document.createElement('span');
+      group.className = 'ed-speed';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', `Ghost ${k + 1} speed`);
+      group.append(span(`ghost ${k + 1}`, 'ed-sub'));
+      const now = blocked ? 1 : draft.speed?.[k] ?? 1;
+      for (const [v, text, what] of [[0.5, '½×', 'at half time: half as fast, twice as long'], [1, '1×', 'at the speed it was played'], [2, '2×', 'at double time: twice as fast, hitting twice as hard']]) {
+        const b = document.createElement('button');
+        b.textContent = text;
+        b.dataset.speed = v;
+        b.classList.toggle('active', now === v);
+        b.setAttribute('aria-pressed', now === v);
+        b.disabled = blocked;
+        b.title = `Ghost ${k + 1} replays its take ${what}`;
+        b.onclick = () =>
+          change(() => {
+            const next = { ...draft.speed };
+            if (v === 1) delete next[k];
+            else next[k] = v;
+            draft.speed = next;
+          });
+        group.append(b);
+      }
+      el.append(group);
+    }
+    if (blocked) el.append(span('Not with mute pads: a retimed ghost would replay its mutings at the wrong time.', 'ed-note'));
+  }
+
   function render() {
     if (!active) return;
     $('board-num').textContent = 'Editor';
@@ -1015,6 +1052,7 @@ export function createEditor(api) {
     par.plus.disabled = p >= LIMITS.par;
     $('ed-par-auto').textContent = draft.par == null ? '(auto)' : '';
     renderReverse();
+    renderSpeed();
     for (const type of TYPE_ORDER) {
       const n = draft.tray[type] || 0;
       trays[type].out.textContent = n;

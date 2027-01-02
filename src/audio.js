@@ -199,17 +199,20 @@ export function createAudio({ kit, level, live, silent, later = (fn, ms) => setT
         }, gap * k),
       );
     },
-    /** A note in the take's voice, pitched by x; a struck part (`len`, its ringing length in px) plucks it like a string instead, shorter ringing higher. */
-    note(x, velocity, { bright = false, gain = 1, octave = 0, voice = live(), len = 0, swell = false } = {}) {
+    /**
+     * A note in the take's voice, pitched by x; a struck part (`len`, its ringing length in px) plucks it like a string instead, shorter ringing higher.
+     * `speed` is tape varispeed for a ghost replaying at double (2) or half (0.5) time: the pitch and tone move an octave and the ring shortens or stretches with it.
+     */
+    note(x, velocity, { bright = false, gain = 1, octave = 0, voice = live(), len = 0, swell = false, speed = 1 } = {}) {
       if (!this.ctx || silent()) return;
       const c = this.ctx;
       const kt = kit();
       const vc = kt.voices[voice % kt.voices.length];
-      const f = noteFreq(kt, level(), x, { len, octave: octave + vc.octave, bright });
+      const f = noteFreq(kt, level(), x, { len, octave: octave + vc.octave, bright }) * speed;
       const now = c.currentTime;
       const v = Math.min(0.2, velocity / 2500) * gain;
       const env = c.createGain();
-      const decay = (bright ? Math.max(1.1, vc.decay) : vc.decay) * (len ? Math.max(0.8, Math.min(1.3, Math.sqrt(len / 90))) : 1);
+      const decay = ((bright ? Math.max(1.1, vc.decay) : vc.decay) * (len ? Math.max(0.8, Math.min(1.3, Math.sqrt(len / 90))) : 1)) / speed;
       env.gain.setValueAtTime(0.0001, now);
       if (swell) {
         env.gain.exponentialRampToValueAtTime(v + 0.0001, now + decay);
@@ -220,7 +223,7 @@ export function createAudio({ kit, level, live, silent, later = (fn, ms) => setT
       }
       const lp = c.createBiquadFilter();
       lp.type = 'lowpass';
-      const cutoff = bright ? vc.lp * 1.9 : vc.lp;
+      const cutoff = (bright ? vc.lp * 1.9 : vc.lp) * speed;
       lp.frequency.value = cutoff;
       if (vc.q != null) lp.Q.value = vc.q;
       if (len) {

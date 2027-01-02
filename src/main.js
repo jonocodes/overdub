@@ -1,7 +1,7 @@
 import { LEVELS } from './levels.js';
 import { sparks, confetti, ring, puff, kick, buzz, gateHaptics, clearFx, stepFx, shakeOffset, drawFx, fxState, calm } from './fx.js';
 import { struck, strike, stringLength, clearRings, ringState } from './ring.js';
-import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP } from './sim.js';
+import { PART_TYPES, R, W, H, DT, MAX_TICKS, partSegment, runTake, runAll, playback, speedOf, validPlacement, placementProblem, segDistance, wallSegment, seesawArms, beltSegment, PLANK_H, WALL_H, JUMP, jumped } from './sim.js';
 import { encodeTakes, decodeTakes, delayText } from './custom.js';
 import { createEditor } from './editor.js';
 import { GALLERY } from './gallery.js';
@@ -229,7 +229,8 @@ function machineStory() {
     first('tally-touch', 'touched the glass');
     first('mute', 'was muted');
     facts.sort((a, b) => a[0] - b[0]);
-    return facts.length ? `<li style="--c:${theme.colors.takes[i]}"><b>ghost ${i + 1}</b> ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
+    const pace = PACE[paceOf(i)];
+    return facts.length ? `<li style="--c:${theme.colors.takes[i]}"><b>ghost ${i + 1}</b>${pace ? `, ${pace},` : ''} ${facts.slice(0, 3).map((f) => f[1]).join(', then ')}</li>` : '';
   });
   const broke = rec.tallyBrokenAt?.find((t) => t >= 0);
   if (broke != null) lines.push(`<li style="--c:${theme.colors.glass}">the glass broke at ${secs(broke)}</li>`);
@@ -298,7 +299,7 @@ function finishRun(allowEncore = true) {
       : first >= 0 ? ` It pressed plate ${[...new Set(down.join(''))].sort().join(' + ')} at ${(first * DT).toFixed(1)} s, then let go.`
       : plates.length ? ` It never touched plate ${plates.map((p) => p.id).join(' or ')}${untouched(state.level)}.` : '') + flipSummary(state.rec);
     showCard(
-      `<b>Take ${k} recorded.</b>${ended}<br>${reversedTake(k - 1) ? `Keep it and it replays backwards as ghost ${k} next take, from where it ended to the spout, or redo it.` : `Keep it and it replays as ghost ${k} next take, or redo it.`}`,
+      `<b>Take ${k} recorded.</b>${ended}<br>${reversedTake(k - 1) ? `Keep it and it replays backwards${paced(k - 1)} as ghost ${k} next take, from where it ended to the spout, or redo it.` : `Keep it and it replays${paced(k - 1)} as ghost ${k} next take, or redo it.`}`,
       [['⟳ Keep as ghost', keepTake, true], ['↺ Redo take', redoTake], hintOffer()],
     );
   } else {
@@ -866,7 +867,9 @@ async function watchSolution({ takes = state.level.solution, notes = state.level
     await until(() => state.mode !== 'run');
     if (!alive()) return;
     if (i < solution.length - 1) {
-      demo.caption = reversedTake(i) ? `Kept as ghost ${i + 1}. It will replay this backwards in the next take, starting where it ended.` : `Kept as ghost ${i + 1}. It will replay exactly this in the next take.`;
+      demo.caption = reversedTake(i)
+        ? `Kept as ghost ${i + 1}. It will replay this backwards${paced(i)} in the next take, starting where it ended.`
+        : paceOf(i) !== 1 ? `Kept as ghost ${i + 1}. It will replay this${paced(i)} in the next take.` : `Kept as ghost ${i + 1}. It will replay exactly this in the next take.`;
       hideCard();
       renderChrome();
       await wait(1600);
@@ -953,9 +956,10 @@ function statusText() {
   if (state.mode === 'result') return state.rec.success ? 'Solved!' : lv.takes > 1 && takesLeft() > 0 ? `${of}Take recorded.` : 'Missed.';
   const again = state.lastRec ? ' The faint line is your last try.' : '';
   if (k === 0) return `${of}${touchOnly.matches ? 'Drag parts from the tray onto the board, then tap ▶ Run.' : 'Place parts from the tray, then press ▶ Run (Space).'}${again}`;
-  const back = Array.from({ length: k }, (_, i) => i).filter(reversedTake);
+  const hows = Array.from({ length: k }, (_, i) => [reversedTake(i) && 'backwards', PACE[paceOf(i)]].filter(Boolean).join(' '));
+  const groups = [...new Set(hows.filter(Boolean))].map((h) => `ghost ${hows.flatMap((o, i) => (o === h ? [i + 1] : [])).join(' and ')} ${h}`);
   const ghosts = k === 1 ? 'Ghost 1 will replay take 1' : `Ghosts 1–${k} will replay takes 1–${k}`;
-  const how = !back.length ? ' exactly' : back.length === k ? ' backwards' : `, ghost ${back.map((i) => i + 1).join(' and ')} backwards`;
+  const how = !groups.length ? ' exactly' : hows.every((h) => h === hows[0]) ? ` ${hows[0]}` : `, ${groups.join(', ')}`;
   return `${of}${ghosts}${how}. Add new parts and run.${again}`;
 }
 
@@ -1278,7 +1282,7 @@ function spinAt(rec, t) {
     rec.spin = new Float32Array(rec.ticks);
     for (let i = 1; i < rec.ticks; i++) {
       const dx = rec.frames[i * 2] - rec.frames[i * 2 - 2];
-      rec.spin[i] = rec.spin[i - 1] + (Math.abs(dx) > JUMP ? 0 : dx / R);
+      rec.spin[i] = rec.spin[i - 1] + (jumped(rec, i) ? 0 : dx / R);
     }
   }
   return rec.spin[Math.min(t, rec.ticks - 1)];
@@ -1292,15 +1296,24 @@ function recPos(rec, t) {
 /** Where a kept ghost is shown between runs: where its take ended, which is where a reversed ghost starts. */
 const restTick = (take) => (take.view.reversed ? 0 : take.view.ticks);
 const reversedTake = (k) => !!state.level.reverse?.includes(k);
+const paceOf = (k) => speedOf(state.level, k);
+const PACE = { 2: 'at double time', 0.5: 'at half time' };
+const paced = (k) => (PACE[paceOf(k)] ? ` ${PACE[paceOf(k)]}` : '');
 /** How many ticks a reversed ghost has been home in the spout at tick t, or -1 while it is still out. */
 const homeFor = (take, t) => (take.view.reversed && t >= take.view.ticks ? t - take.view.ticks : -1);
 const HOME_FADE = 24;
 
-/** The ◀◀ beside a reversed ghost, kept at least ~11 CSS px tall however small the board is shown. */
-function reverseMark(c, x, y, color, alpha = 1) {
+/** The ◀◀ beside a reversed ghost and the 2× or ½× beside a retimed one, kept at least ~11 CSS px tall however small the board is shown. */
+function ghostMarks(c, x, y, view, color, alpha = 1) {
+  if (!view.reversed && !view.speed) return;
   const k = Math.max(1, 11 / (9 * ((canvas.clientWidth || W) / W)));
+  let by = y - R + 1 + 3 * (k - 1);
   c.globalAlpha = alpha;
-  theme.draw.reverseBadge(c, x - R - 3 - 6 * k, y - R + 1 + 3 * (k - 1), color, k);
+  if (view.reversed) {
+    theme.draw.reverseBadge(c, x - R - 3 - 6 * k, by, color, k);
+    by += 10 * k;
+  }
+  if (view.speed) theme.draw.speedBadge(c, x - R - 3 - 7.6 * k, by, color, k, view.speed);
   c.globalAlpha = 1;
 }
 
@@ -1454,7 +1467,7 @@ function drawScene() {
       ctx.globalAlpha = fade;
       theme.draw.marble(ctx, x, y, theme.colors.takes[i], 'armed', peek == null ? 0 : spinAt(v, peek), i + 1);
       ctx.globalAlpha = 1;
-      if (v.reversed) reverseMark(ctx, x, y, theme.colors.takes[i], fade);
+      ghostMarks(ctx, x, y, v, theme.colors.takes[i], fade);
       if (home < 0) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
     });
     drawRewind(ctx);
@@ -1515,7 +1528,7 @@ function drawScene() {
     }
     if (armed) theme.draw.afterimages(ctx, v, t, theme.colors.takes[i]);
     theme.draw.marble(ctx, x, y, theme.colors.takes[i], armed ? 'armed' : 'unarmed', spinAt(v, t), i + 1);
-    if (v.reversed) reverseMark(ctx, x, y, theme.colors.takes[i]);
+    ghostMarks(ctx, x, y, v, theme.colors.takes[i]);
     if (armed) label(ctx, x, y, `ghost ${i + 1}`, theme.colors.takes[i]);
   });
   theme.draw.trail(ctx, rec, t, theme.colors.live, 0.35);
@@ -1535,6 +1548,7 @@ const TIPS = [
   ['mutes', (lv) => [lv.mutes[0].x + lv.mutes[0].w / 2, lv.mutes[0].y, `MUTE ${lv.mutes[0].take + 1}: when you or a later ghost roll over it, ghost ${lv.mutes[0].take + 1} vanishes for the rest of the run.`]],
   ['delay', (lv) => delayTip(lv.gates.find((g) => g.delay)), (lv) => (lv.gates || []).some((g) => g.delay)],
   ['reverse', (lv) => [lv.spout.x, lv.spout.y, reverseTip(lv.reverse[0])]],
+  ['speed', (lv) => [lv.spout.x, lv.spout.y, speedTip(lv)], (lv) => Object.keys(lv.speed || {}).some((k) => speedOf(lv, Number(k)) !== 1)],
   ['toggle', (lv) => toggleTip(lv, lv.plates.find((p) => p.toggle)), (lv) => (lv.plates || []).some((p) => p.toggle)],
   ['plates', (lv) => { const p = lv.plates.find((q) => !q.toggle); return [p.x + p.w / 2, p.y, plateTip(lv, p.id)]; }, (lv) => (lv.plates || []).some((p) => !p.toggle)],
 ];
@@ -1555,6 +1569,13 @@ function reverseTip(k) {
   return `◀◀ On this board ${g} plays backwards. It starts where take ${k + 1} ended and rolls home to the spout, so a take that ends on a plate holds it from the very start of the next.`;
 }
 
+function speedTip(lv) {
+  const k = Object.keys(lv.speed).map(Number).find((i) => speedOf(lv, i) !== 1);
+  return speedOf(lv, k) === 2
+    ? `2× On this board ghost ${k + 1} plays at double time: it replays take ${k + 1} twice as fast, so it gets everywhere in half the time and hits twice as hard.`
+    : `½× On this board ghost ${k + 1} plays at half time: it replays take ${k + 1} at half speed, so it gets everywhere twice as late, hits half as hard and holds a plate twice as long.`;
+}
+
 function untouched(lv) {
   const misses = [(lv.gates || []).some((g) => g.opensWhen.length) && 'open a gate', (lv.fans || []).some((f) => f.when?.length) && 'run a fan'].filter(Boolean);
   return misses.length ? `, so as a ghost it won't ${misses.join(' or ')}` : '';
@@ -1566,7 +1587,7 @@ function plateTip(lv, id) {
 }
 
 const hasPiece = (lv, [key, , has]) => (has ? has(lv) : lv[key]?.length);
-const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', reverse: 'reverse take', toggle: 'toggle plate', plates: 'plate + gate' };
+const PIECE_NAMES = { scaffold: 'scaffolding', fans: 'fan', portals: 'portals', tallies: 'glass', belts: 'belt', seesaws: 'fixed seesaw', mutes: 'mute pad', delay: 'delay gate', reverse: 'reverse take', speed: 'varispeed take', toggle: 'toggle plate', plates: 'plate + gate' };
 
 /** The pieces each built-in board is the first to use, for the picker's "new" badges. */
 const NEW_PIECES = LEVELS.map((lv, i) => {
@@ -1718,6 +1739,7 @@ function drawLooper() {
     running: state.mode === 'run',
     mutedAt,
     reversed: reversedTake,
+    speed: paceOf,
   });
 }
 
@@ -1822,34 +1844,36 @@ function playEvents(t) {
     };
     const ownRec = src === 'live' ? state.rec : state.committed[src].view;
     const swell = !!ownRec.reversed;
+    const speed = ownRec.speed || 1;
+    const echoSpeed = ev.echo >= 0 ? state.committed[ev.echo]?.view.speed || 1 : 1;
     if (ev.kind === 'hit') {
-      audio.note(ev.x, ev.v, { gain, voice, swell, len: pluck(voice, ownRec, ['plank', 'long', 'seesaw']) });
+      audio.note(ev.x, ev.v, { gain, voice, swell, speed, len: pluck(voice, ownRec, ['plank', 'long', 'seesaw']) });
       sparks(ev.x, ev.y, color, Math.min(14, 3 + ev.v / 60), Math.min(260, 60 + ev.v * 0.25));
     } else if (ev.kind === 'echo-hit') {
-      audio.note(ev.x, 900, { bright: true, gain, voice: ev.echo });
+      audio.note(ev.x, 900, { bright: true, gain, voice: ev.echo, speed: echoSpeed });
       const c = theme.colors.takes[ev.echo];
       sparks(ev.x, ev.y, c, 18, 300);
       ring(ev.x, ev.y, c, 50);
       kick(Math.min(9, 3 + ev.v / 150), c, 0.5);
     } else if (ev.kind === 'ghost-seesaw') {
-      audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo, len: pluck(ev.echo, state.rec, ['seesaw']) });
+      audio.note(ev.x, 1200, { octave: -1, gain, voice: ev.echo, speed: echoSpeed, len: pluck(ev.echo, state.rec, ['seesaw']) });
       const c = theme.colors.takes[ev.echo];
       sparks(ev.x, ev.y, c, 20, 320);
       ring(ev.x, ev.y, c, 60);
       kick(Math.min(10, 4 + ev.v / 120), c, 0.45);
     } else if (ev.kind === 'bounce') {
       const len = pluck(voice, ownRec, ['trampoline']);
-      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: len ? 0 : 1, gain, voice, len, swell });
+      audio.note(ev.x, ev.v * 1.5, { bright: true, octave: len ? 0 : 1, gain, voice, len, swell, speed });
       sparks(ev.x, ev.y, theme.colors.bounce, 10, 220);
       ring(ev.x, ev.y, theme.colors.bounce, 30);
     } else if (ev.kind === 'portal') {
-      audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8, voice, swell });
-      audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6, voice, swell });
+      audio.note(ev.x, 800, { octave: -1, gain: gain * 0.8, voice, swell, speed });
+      audio.note(ev.tx, 800, { bright: true, gain: gain * 0.6, voice, swell, speed });
       ring(ev.x, ev.y, theme.colors.portals[ev.pair % theme.colors.portals.length], 30);
       ring(ev.tx, ev.ty, theme.colors.portals[ev.pair % theme.colors.portals.length], 36);
       sparks(ev.tx, ev.ty, color === theme.colors.live ? theme.colors.portalSpark : color, 10, 200);
     } else if (ev.kind === 'bump') {
-      audio.note(ev.x, 1100, { bright: true, gain, voice, swell });
+      audio.note(ev.x, 1100, { bright: true, gain, voice, swell, speed });
       sparks(ev.x, ev.y, theme.colors.flash, 10, 260);
       ring(ev.x, ev.y, theme.colors.flash, 34);
       kick(2);
@@ -1877,7 +1901,7 @@ function playEvents(t) {
       if (m) ring(m.x + m.w / 2, m.y + m.h / 2, c, Math.max(m.w, m.h) / 2 + 10);
     } else if (ev.kind === 'flip') {
       const p = state.level.plates.find((q) => q.id === ev.plate);
-      audio.note(p.x + p.w / 2, ev.on ? 700 : 450, { bright: ev.on, octave: ev.on ? 1 : 0, gain: gain * 0.7, voice: ev.echo >= 0 ? ev.echo : voice });
+      audio.note(p.x + p.w / 2, ev.on ? 700 : 450, { bright: ev.on, octave: ev.on ? 1 : 0, gain: gain * 0.7, voice: ev.echo >= 0 ? ev.echo : voice, speed: ev.echo >= 0 ? echoSpeed : speed });
       ring(p.x + p.w / 2, p.y + p.h / 2, theme.colors.plate, Math.min(60, Math.max(p.w, p.h) / 2 + 6));
       buzz(ev.on ? [14, 50, 14] : [14]);
     } else if (ev.kind === 'goal') {
@@ -1979,18 +2003,27 @@ function drawLanes() {
   theme.draw.lanes(c, w, h, { recs, plan, rec, span, mutedAt, kinds: LANE_KINDS });
 }
 
-/** A ◀◀ left of the track for each reversed take's lane, clear of the scrubber and the arming rings. */
+/** Left of the track, a ◀◀ for each reversed take's lane and a 2× or ½× for each retimed one, clear of the scrubber and the arming rings. */
 function drawLaneGutter(rows) {
   const gutter = $('tl-gutter');
-  gutter.hidden = !state.committed.some((t) => t.view.reversed);
+  const views = state.committed.map((t) => t.view);
+  gutter.hidden = !views.some((v) => v.reversed || v.speed);
   if (gutter.hidden) return;
+  const wide = views.some((v) => v.speed);
+  gutter.classList.toggle('wide', wide);
+  gutter.title = [views.some((v) => v.reversed) && '◀◀ this ghost replays its take backwards', wide && '2× or ½×: this ghost replays its take at double or half time'].filter(Boolean).join('; ');
   const w = gutter.clientWidth;
   const h = gutter.clientHeight;
   gutter.width = w * DPR;
   gutter.height = h * DPR;
   const c = gutter.getContext('2d');
   c.scale(DPR, DPR);
-  state.committed.forEach((t, k) => t.view.reversed && theme.draw.reverseBadge(c, w / 2, ((k + 0.5) * h) / rows, theme.colors.takes[k], Math.min(1, h / rows / 12)));
+  views.forEach((v, k) => {
+    const y = ((k + 0.5) * h) / rows;
+    const s = Math.min(1, h / rows / 12);
+    if (v.reversed) theme.draw.reverseBadge(c, wide ? 6 : w / 2, y, theme.colors.takes[k], s);
+    if (v.speed) theme.draw.speedBadge(c, w - 8, y, theme.colors.takes[k], s, v.speed);
+  });
 }
 
 function buildTimeline() {
@@ -2026,7 +2059,7 @@ function buildTimeline() {
 }
 
 const planning = () => state.mode === 'build' && !state.demo && state.committed.length > 0;
-const planSpan = () => Math.max(state.lastRec?.ticks || 0, ...state.committed.map((t) => t.rec.ticks));
+const planSpan = () => Math.max(state.lastRec?.ticks || 0, ...state.committed.map((t) => t.view.ticks));
 
 /** In build mode the timeline previews the kept ghosts: where each one is at any moment. */
 function buildPlanTimeline() {
@@ -2328,7 +2361,7 @@ function machineThumbnail(i, machine) {
     for (let t = 0; t < n; t++) {
       const x = r.frames[t * 2];
       const y = r.frames[t * 2 + 1];
-      if (t && Math.hypot(x - r.frames[t * 2 - 2], y - r.frames[t * 2 - 1]) > JUMP) g.moveTo(x, y);
+      if (t && jumped(r, t)) g.moveTo(x, y);
       else if (t) g.lineTo(x, y);
       else g.moveTo(x, y);
     }

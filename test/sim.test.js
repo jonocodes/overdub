@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/levels.js';
-import { runAll, runTake, playback, hashRecording, validPlacement, placementProblem } from '../src/sim.js';
+import { runAll, runTake, playback, speedOf, jumped, hashRecording, validPlacement, placementProblem, MAX_TICKS, JUMP } from '../src/sim.js';
 
 for (const level of LEVELS) {
   test(`${level.id}: golden solution solves on its last take only`, () => {
@@ -29,8 +29,8 @@ for (const level of LEVELS) {
   });
 }
 
-test('take invariance: a take with no new parts replays the previous take exactly (from take 2 on scaffold boards; not with reverse takes)', () => {
-  for (const level of LEVELS.filter((l) => !l.reverse?.length)) {
+test('take invariance: a take with no new parts replays the previous take exactly (from take 2 on scaffold boards; not with reverse or varispeed takes)', () => {
+  for (const level of LEVELS.filter((l) => !l.reverse?.length && !Object.keys(l.speed || {}).length)) {
     const before = level.scaffold ? [runTake(level, level.solution[0], [])] : [];
     const first = runTake(level, level.solution[0], before);
     const second = runTake(level, level.solution[0], [...before, first]);
@@ -550,4 +550,145 @@ test('light-switch: landing on A again shuts the trapdoor ghost 1 opened, and as
   assert.equal(landed.success, false);
   const [, held] = runAll({ ...level, plates: level.plates.map(({ toggle, ...p }) => p) }, level.solution);
   assert.equal(held.success, false, 'as a hold plate nothing is on A when you land');
+});
+
+const step = (v, t) => Math.hypot(v.frames[2 * t] - v.frames[2 * t - 2], v.frames[2 * t + 1] - v.frames[2 * t - 1]);
+
+test('a double-time ghost keeps every second frame and the last, with its events at half the tick', () => {
+  const level = LEVELS.find((l) => l.id === 'wormhole');
+  const [rec] = runAll(level, level.solution);
+  const fast = { ...level, speed: { 0: 2 } };
+  const view = playback(fast, rec, 0);
+  assert.equal(playback(fast, rec, 0), view, 'cached');
+  assert.equal(playback(fast, rec, 1), rec, 'only the listed ghosts are retimed');
+  assert.equal(view.speed, 2);
+  const n = rec.ticks;
+  assert.equal(view.ticks, Math.floor(n / 2) + 1);
+  for (let j = 0; j < view.ticks; j++) {
+    const i = Math.min(2 * j, n - 1);
+    assert.equal(view.frames[2 * j], rec.frames[2 * i]);
+    assert.equal(view.frames[2 * j + 1], rec.frames[2 * i + 1]);
+  }
+  assert.deepEqual(view.frames.slice(-2), rec.frames.slice(-2), 'it ends where its take ended');
+  const hits = rec.events.filter((e) => e.kind === 'hit');
+  assert.deepEqual(view.events.filter((e) => e.kind === 'hit').map((e) => e.t), hits.map((e) => Math.floor(e.t / 2)));
+  const jump = view.events.find((e) => e.kind === 'portal');
+  assert.equal(jump.t, Math.ceil(rec.events.find((e) => e.kind === 'portal').t / 2));
+  assert.ok(step(view, jump.t) > JUMP && step(view, jump.t - 1) < JUMP, 'the jump lands on its event tick');
+  for (let t = 1; t < view.ticks; t++) if (t !== jump.t) assert.ok(step(view, t) < JUMP, `no false portal jump at tick ${t}: moves stay under JUMP at double time`);
+});
+
+test('at double time a long ordinary step is not a portal jump: a retimed ghost lists its jumps', () => {
+  const level = LEVELS.find((l) => l.id === 'relay-race');
+  const live = runAll(level, level.solution).at(-1);
+  const fast = playback({ speed: { 0: 2 } }, live, 0);
+  const long = Array.from({ length: fast.ticks - 1 }, (_, i) => i + 1).filter((t) => step(fast, t) > JUMP);
+  assert.ok(long.length > 0, "relay-race's last take moves more than JUMP / 2 px a tick");
+  assert.ok(long.every((t) => !jumped(fast, t)), 'none of them is a jump');
+  assert.ok(!Array.from({ length: live.ticks - 1 }, (_, i) => i + 1).some((t) => jumped(live, t)), 'nor at normal speed');
+  const worm = LEVELS.find((l) => l.id === 'wormhole');
+  const [rec] = runAll(worm, worm.solution);
+  for (const s of [2, 0.5]) {
+    const v = playback({ speed: { 0: s } }, rec, 0);
+    const jumps = Array.from({ length: v.ticks - 1 }, (_, i) => i + 1).filter((t) => jumped(v, t));
+    assert.deepEqual(jumps, v.events.filter((e) => e.kind === 'portal').map((e) => e.t), `${s}x: only the portal tick`);
+  }
+});
+
+test('a half-time ghost splits each step at its midpoint, with its events at twice the tick, and never between portal rings', () => {
+  const level = LEVELS.find((l) => l.id === 'wormhole');
+  const [rec] = runAll(level, level.solution);
+  const view = playback({ ...level, speed: { 0: 0.5 } }, rec, 0);
+  const n = rec.ticks;
+  const jumpAt = rec.events.find((e) => e.kind === 'portal').t;
+  assert.equal(view.ticks, 2 * n - 1);
+  for (let i = 0; i < n; i++) {
+    assert.equal(view.frames[4 * i], rec.frames[2 * i]);
+    assert.equal(view.frames[4 * i + 1], rec.frames[2 * i + 1]);
+    if (i < n - 1 && i + 1 !== jumpAt) {
+      assert.equal(view.frames[4 * i + 2], (rec.frames[2 * i] + rec.frames[2 * i + 2]) / 2);
+      assert.equal(view.frames[4 * i + 3], (rec.frames[2 * i + 1] + rec.frames[2 * i + 3]) / 2);
+    }
+  }
+  assert.deepEqual(view.events.map((e) => e.t), rec.events.map((e) => 2 * e.t));
+  const jump = view.events.find((e) => e.kind === 'portal');
+  assert.ok(step(view, jump.t) > JUMP && step(view, jump.t - 1) < JUMP, 'it carries on half a step, then jumps on its event tick');
+  const [, two] = runAll({ ...level, speed: { 0: 0.5 } }, level.solution);
+  assert.ok(two.frames.every(Number.isFinite));
+  assert.ok(two.events.filter((e) => e.kind === 'echo-hit').every((e) => e.v < 1500), 'no knock from a jump');
+});
+
+test('a half-time ghost is cut off at MAX_TICKS', () => {
+  const long = ghost((t) => [100 + t * 0.1, 300], 1000);
+  const view = playback({ speed: { 0: 0.5 } }, long, 0);
+  assert.equal(view.ticks, MAX_TICKS);
+  assert.equal(view.frames.length, 2 * MAX_TICKS);
+  const i = (MAX_TICKS - 1) >> 1;
+  assert.equal(view.frames[2 * (MAX_TICKS - 1)], (long.frames[2 * i] + long.frames[2 * i + 2]) / 2);
+});
+
+test('reverse then speed: a reversed ghost at double time is its reversed replay retimed, and still goes home at the end', () => {
+  const level = LEVELS.find((l) => l.id === 'rewind');
+  const [rec] = runAll(level, [level.solution[0]]);
+  const back = playback(level, rec, 0);
+  for (const s of [2, 0.5]) {
+    const both = playback({ ...level, speed: { 0: s } }, rec, 0);
+    assert.ok(both.reversed && both.speed === s);
+    assert.equal(both.frames[0], back.frames[0], 'it starts where the take ended');
+    if (both.ticks < MAX_TICKS) assert.deepEqual(both.frames.slice(-2), back.frames.slice(-2), 'and finishes at the spout');
+    else assert.equal(s, 0.5, 'only half time can run out of time before it gets home');
+    assert.deepEqual(both, playback({ speed: { 0: s } }, back, 0), 'the same as retiming the reversed view');
+  }
+  const [, two] = runAll({ ...level, speed: { 0: 2 } }, level.solution);
+  const view = playback({ ...level, speed: { 0: 2 } }, rec, 0);
+  assert.equal(two.platesDown[0], 'A', 'it still starts on A');
+  assert.ok(two.platesDown.slice(view.ticks).every((d) => d === ''), 'and lets go once it is home');
+});
+
+test('boards replay bit for bit with an empty or unusable speed key', () => {
+  for (const level of LEVELS.filter((l) => !Object.keys(l.speed || {}).length)) {
+    const plain = runAll(level, level.solution).map(hashRecording);
+    assert.deepEqual(runAll({ ...level, speed: {} }, level.solution).map(hashRecording), plain, level.id);
+    assert.deepEqual(runAll({ ...level, speed: { 0: 1, 1: 3, 2: '2' } }, level.solution).map(hashRecording), plain, level.id);
+  }
+  assert.equal(speedOf({ speed: { 0: 2, 1: 0.5, 2: 1, 3: 4 } }, 0), 2);
+  assert.equal(speedOf({ speed: { 0: 2, 1: 0.5, 2: 1, 3: 4 } }, 1), 0.5);
+  assert.equal(speedOf({ speed: { 0: 2, 1: 0.5, 2: 1, 3: 4 } }, 3), 1);
+  assert.equal(speedOf({}, 0), 1);
+});
+
+test('a double-time ghost knocks twice as hard: on fast-forward it lifts you above the spout, at normal speed it cannot', () => {
+  const level = LEVELS.find((l) => l.id === 'fast-forward');
+  const [one, two] = runAll(level, level.solution);
+  const knock = (r) => r.events.find((e) => e.kind === 'echo-hit');
+  const top = (r) => Math.min(...r.frames.filter((_, i) => i % 2 && i > 2 * knock(r).t));
+  assert.ok(two.success && top(two) < level.spout.y);
+  const [, slow] = runAll({ ...level, speed: {} }, level.solution);
+  assert.equal(slow.success, false);
+  assert.ok(top(slow) > level.spout.y + 100, `a normal knock peaks at y ${top(slow).toFixed(0)}`);
+  const v = playback(level, one, 0);
+  const vel = (r, t) => step(r, t) / (1 / 120);
+  const fastKnock = knock(two);
+  const slowKnock = knock(slow);
+  assert.ok(fastKnock.t < slowKnock.t, 'and it gets there first');
+  assert.ok(vel(v, fastKnock.t) > 1.8 * vel(one, slowKnock.t) && vel(v, fastKnock.t) < 2.2 * vel(one, slowKnock.t), 'the ghost moves twice as fast');
+  assert.ok(fastKnock.v > 1.6 * slowKnock.v, `knock ${fastKnock.v.toFixed(0)} vs ${slowKnock.v.toFixed(0)}`);
+});
+
+test('a half-time ghost holds a plate twice as long and arrives twice as late; it arms once you pull away', () => {
+  const level = { walls: [[20, 560, 780, 560]], spout: { x: 100, y: 30 }, goal: { x: 0, y: 0, w: 1, h: 1 }, plates: [{ id: 'A', x: 380, y: 280, w: 40, h: 40 }], gates: [] };
+  const pass = ghost((t) => (t >= 100 && t < 160 ? [400, 300] : [700, 100]), 300);
+  const held = (r) => r.platesDown.filter((d) => d === 'A').length;
+  const one = runTake(level, [], [pass]);
+  const half = runTake({ ...level, speed: { 0: 0.5 } }, [], [pass]);
+  assert.equal(held(one), 60);
+  assert.equal(held(half), 2 * 60 - 1, 'its 59 steps on the plate take twice as long');
+  assert.equal(one.platesDown.indexOf('A'), 100);
+  assert.equal(half.platesDown.indexOf('A'), 200);
+  const toggle = { ...level, plates: [{ ...level.plates[0], toggle: true }] };
+  assert.deepEqual(flips(runTake({ ...toggle, speed: { 0: 0.5 } }, [], [pass])), [{ t: 201, on: true, echo: 0 }], 'a toggle arrival replays at the retimed tick');
+  const [first] = runAll(level, [[{ type: 'plank', x: 120, y: 200, angle: 20 }]]);
+  const two = runTake({ ...level, speed: { 0: 0.5 } }, [{ type: 'plank', x: 120, y: 200, angle: 20, take: 0 }], [first]);
+  assert.ok(two.armedAt[0] > 0, 'following the same path at full speed you pull away, and it arms');
+  assert.ok(!two.events.some((e) => e.kind === 'echo-hit' && e.t < two.armedAt[0]));
 });

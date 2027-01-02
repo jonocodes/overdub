@@ -1,5 +1,6 @@
-// Runs every board's golden and star solutions in Node, Chromium and Firefox, and
-// compares recording hashes. Usage: node tools/determinism.mjs [url] (needs `just serve`)
+// Runs every board's golden and star solutions in Node, Chromium and Firefox (and, on boards with reverse or
+// varispeed takes, the golden solution with every ghost at half and at double time), and compares recording hashes.
+// Usage: node tools/determinism.mjs [url] (needs `just serve`)
 import { execSync } from 'node:child_process';
 import { LEVELS } from '../src/levels.js';
 import { runAll, hashRecording } from '../src/sim.js';
@@ -10,7 +11,11 @@ const pw = await import(`${pwPath}/index.mjs`);
 
 function hashes(LEVELS, runAll, hashRecording) {
   const out = {};
-  for (const l of LEVELS) for (const key of ['solution', 'starSolution']) if (l[key]) out[`${l.id}/${key}`] = runAll(l, l[key]).map(hashRecording).join(',');
+  for (const l of LEVELS) {
+    for (const key of ['solution', 'starSolution']) if (l[key]) out[`${l.id}/${key}`] = runAll(l, l[key]).map(hashRecording).join(',');
+    if (!l.speed && !l.reverse?.length) continue;
+    for (const s of [0.5, 2]) out[`${l.id}/solution@${s}x`] = runAll({ ...l, speed: Object.fromEntries(l.solution.slice(1).map((_, k) => [k, s])) }, l.solution).map(hashRecording).join(',');
+  }
   return out;
 }
 

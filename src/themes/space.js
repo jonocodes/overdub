@@ -1,6 +1,6 @@
 // The default theme, "Space": a lit blueprint in deep blue. Its hooks are the fallback for every other theme,
 // so they read colours from the active theme rather than from this file.
-import { PART_TYPES, R, PLANK_H, WALL_H, JUMP, PORTAL_R, partSegment, seesawArms } from '../sim.js';
+import { PART_TYPES, R, PLANK_H, WALL_H, JUMP, PORTAL_R, partSegment, seesawArms, jumped } from '../sim.js';
 import { calm } from '../fx.js';
 import { bendFor, strokeBent, tintUnder, tintOver } from '../ring.js';
 import { drawBackdrop, drawWalls, drawAtmosphere } from '../atmosphere.js';
@@ -775,7 +775,7 @@ function trail(c, rec, upto, color, alpha = 1, dashed = false, width = 2) {
   for (let i = 1; i < n; i++) {
     const x = rec.frames[i * 2];
     const y = rec.frames[i * 2 + 1];
-    if (Math.hypot(x - rec.frames[i * 2 - 2], y - rec.frames[i * 2 - 1]) > JUMP) c.moveTo(x, y);
+    if (jumped(rec, i)) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
   c.stroke();
@@ -794,7 +794,7 @@ function afterimages(c, rec, t, color) {
     const tt = t - k * 5;
     if (tt < 0) continue;
     const [x, y] = recPos(rec, tt);
-    if (Math.hypot(x - x0, y - y0) < 4 || Math.hypot(x - x0, y - y0) > JUMP * k * 5) continue;
+    if (Math.hypot(x - x0, y - y0) < 4 || Math.hypot(x - x0, y - y0) > JUMP * k * 5 * (rec.speed || 1)) continue;
     c.globalAlpha = 0.28 * (1 - k / 5);
     c.strokeStyle = color;
     c.lineWidth = 1.5;
@@ -813,7 +813,7 @@ function comet(c, rec, t) {
   c.globalCompositeOperation = 'lighter';
   c.lineCap = 'round';
   for (let i = Math.max(1, n - len); i <= n; i++) {
-    if (Math.hypot(rec.frames[i * 2] - rec.frames[i * 2 - 2], rec.frames[i * 2 + 1] - rec.frames[i * 2 - 1]) > JUMP) continue;
+    if (jumped(rec, i)) continue;
     const k = 1 - (n - i) / len;
     c.strokeStyle = rgba(C.comet, 0.55 * k);
     c.lineWidth = 2 + k * (R * 1.2);
@@ -925,6 +925,29 @@ function reverseBadge(c, x, y, color, scale = 1) {
   c.fill();
 }
 
+/** The 2× or ½× mark beside a ghost, and on its timeline lane, when it replays its take at double or half time. */
+function speedBadge(c, x, y, color, scale = 1, speed = 2) {
+  const s = 3.6 * scale;
+  c.fillStyle = theme.colors.badge;
+  c.beginPath();
+  c.roundRect(x - 2.1 * s, y - 1.25 * s, 4.2 * s, 2.5 * s, 1.25 * s);
+  c.fill();
+  c.fillStyle = color;
+  c.font = `800 ${(2.3 * s).toFixed(1)}px system-ui`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(speedText(speed), x, y + 0.15 * s);
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+}
+
+export const speedText = (speed) => (speed === 2 ? '2×' : '½×');
+
+/** A looper ring's lit span in its ghost's own time: at double time it sweeps twice as fast (at most once round), at half time half as fast. */
+export function ringSpan(from, to, speed, span) {
+  return [from * speed, Math.min(to * speed, from * speed + span - 1)];
+}
+
 /** Two left-pointing triangles centred on (x, y), each `s` wide, as a path for the caller to fill or stroke. */
 export function rewindGlyph(c, x, y, s) {
   c.beginPath();
@@ -973,9 +996,9 @@ function partIcon(g, type, color) {
 /**
  * The loop pedal in an S×S canvas: a ring per take (n of them, k the one being played) around a playhead at tick t
  * of span. A kept take's ring lights from its arming (`rec.armedAt`) to its muting; `running` flashes a fresh arming.
- * `reversed(i)` says ghost i replays backwards, so its ring runs counter-clockwise.
+ * `reversed(i)` says ghost i replays backwards, so its ring runs counter-clockwise; `speed(i)` is its replay speed (see ringSpan).
  */
-function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false }) {
+function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => false, speed = () => 1 }) {
   const C = theme.colors;
   const f = span > 1 ? Math.min(1, t / (span - 1)) : 0;
   const a0 = -Math.PI / 2;
@@ -1008,6 +1031,7 @@ function looper(c, S, { n, k, rec, span, t, running, mutedAt, reversed = () => f
       }
     }
     if (to <= from) continue;
+    if (i < k) [from, to] = ringSpan(from, to, speed(i), span);
     c.strokeStyle = color;
     c.beginPath();
     ringArc(c, S / 2, S / 2, r, at(from), at(to), i < k && reversed(i));
@@ -1102,6 +1126,7 @@ export default {
     bumper,
     takeBadge,
     reverseBadge,
+    speedBadge,
     marble,
     mutedMarble,
     trail,

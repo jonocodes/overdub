@@ -28,6 +28,7 @@ function asDraft(lv) {
     seesaws: lv.seesaws || [],
     mutes: lv.mutes || [],
     reverse: lv.reverse || [],
+    speed: lv.speed || {},
     solution: lv.solution,
   };
 }
@@ -38,6 +39,7 @@ test('every built-in board survives draft -> link -> level and replays bit for b
     assert.ok(d, lv.id);
     const level = toLevel(d);
     for (const key of ['scaffold', 'belts', 'seesaws', 'mutes', 'gates', 'reverse']) assert.deepEqual(level[key], lv[key] || [], `${lv.id} ${key}`);
+    assert.deepEqual(level.speed, lv.speed || {}, `${lv.id} speed`);
     assert.deepEqual(level.fans, (lv.fans || []).map((f) => ({ ...f })), lv.id);
     assert.deepEqual(level.solution, lv.solution.map((t) => t.map(({ type, x, y, angle }) => ({ type, x, y, angle }))), lv.id);
     assert.ok(verifySolution(level, d.solution), lv.id);
@@ -232,6 +234,25 @@ test('reverse takes survive the link; junk, the last take and boards with mute p
   const muted = sanitizeDraft({ takes: 3, reverse: [0], mutes: [{ x: 10, y: 10, w: 50, h: 50, take: 0 }] });
   assert.deepEqual(muted.reverse, [], 'reverse and mute pads do not mix');
   assert.equal(decodeBoard(encodeBoard(muted)).mutes.length, 1);
+});
+
+test('ghost speeds survive the link; junk, the last take, other values and boards with mute pads get none', () => {
+  const d = sanitizeDraft({ takes: 4, speed: { 0: 2, 1: 0.5, 2: 2, 3: 2, x: 2, '-1': 0.5, 1.5: 2, __proto__: 2 } });
+  assert.deepEqual(d.speed, { 0: 2, 1: 0.5, 2: 2 }, 'only ghosts: never the last take');
+  assert.deepEqual(sanitizeDraft({ takes: 3, speed: { 0: 3, 1: '2', 2: 0.5 } }).speed, {}, 'only 2 and 0.5, and only ghosts');
+  assert.deepEqual(decodeBoard(encodeBoard(d)).speed, { 0: 2, 1: 0.5, 2: 2 });
+  assert.deepEqual(toLevel(d).speed, { 0: 2, 1: 0.5, 2: 2 });
+  assert.deepEqual(toLevel({ ...d, takes: 2 }).speed, { 0: 2 }, 'lowering Takes drops a speed that is now the last take');
+  for (const junk of ['abc', [2, 2], null, 7]) assert.deepEqual(sanitizeDraft({ takes: 3, speed: junk }).speed, {});
+  assert.deepEqual(sanitizeDraft({}).speed, {});
+  const muted = sanitizeDraft({ takes: 3, speed: { 0: 2 }, mutes: [{ x: 10, y: 10, w: 50, h: 50, take: 0 }] });
+  assert.deepEqual(muted.speed, {}, 'speed and mute pads do not mix');
+  assert.ok(!('sp' in JSON.parse(Buffer.from(encodeBoard(sanitizeDraft({ takes: 3 })), 'base64url').toString())), 'a board at normal speed keeps its old link');
+  const link = (sp) => Buffer.from(JSON.stringify({ v: 1, n: 'S', k: 3, t: [1], s: [100, 60], g: [50, 480, 100, 96], w: [20, 580, 780, 580], sp })).toString('base64url');
+  assert.deepEqual(decodeBoard(link([1, 0.5, 0, 2, 2, 2, 9, 2, 'x', 2])).speed, { 0: 2, 1: 0.5 });
+  assert.deepEqual(decodeBoard(link('junk')).speed, {});
+  const both = sanitizeDraft({ takes: 3, reverse: [0], speed: { 0: 2 } });
+  assert.deepEqual([toLevel(both).reverse, toLevel(both).speed], [[0], { 0: 2 }], 'a ghost can be reversed and retimed');
 });
 
 test('toggle plates survive the link and the level; junk is a hold plate, and a board without toggles keeps its old link', () => {

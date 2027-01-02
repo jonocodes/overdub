@@ -260,18 +260,39 @@ function echoVel(rec, t) {
   const i = t * 2;
   const dx = rec.frames[i] - rec.frames[i - 2];
   const dy = rec.frames[i + 1] - rec.frames[i - 1];
-  if (hypot(dx, dy) > JUMP) return echoVel(rec, t - 1);
+  if (jumped(rec, t)) return echoVel(rec, t - 1);
   return [dx / DT, dy / DT];
 }
 
+/**
+ * Whether `rec` went through a portal between ticks t-1 and t. A retimed replay lists its jumps, since at double
+ * time an ordinary step can be longer than JUMP.
+ */
+export function jumped(rec, t) {
+  if (rec.jumps) return rec.jumps.has(t);
+  return hypot(rec.frames[2 * t] - rec.frames[2 * t - 2], rec.frames[2 * t + 1] - rec.frames[2 * t - 1]) > JUMP;
+}
+
 const reversed = new WeakMap();
+const retimed = new WeakMap();
 
 /**
- * Ghost `k` as it replays on `level`: its recording, or on a board that lists `k` in `reverse`,
- * the recording played backwards, so it starts where its take ended and finishes at the spout.
+ * Ghost `k` as it replays on `level`: its recording, played backwards if the board lists `k` in `reverse` (it starts
+ * where its take ended and finishes at the spout), then retimed if `speed[k]` is 2 or 0.5 (double or half time).
  */
 export function playback(level, rec, k) {
-  if (!level.reverse?.includes(k)) return rec;
+  const view = level.reverse?.includes(k) ? backwards(rec) : rec;
+  const speed = speedOf(level, k);
+  return speed === 1 ? view : retime(view, speed);
+}
+
+/** The speed ghost `k` replays at on `level`: 2 (double time), 0.5 (half time) or 1. */
+export function speedOf(level, k) {
+  const s = level.speed?.[k];
+  return s === 2 || s === 0.5 ? s : 1;
+}
+
+function backwards(rec) {
   if (!reversed.has(rec)) {
     const n = rec.ticks;
     const frames = new Array(2 * n);
@@ -287,6 +308,44 @@ export function playback(level, rec, k) {
     reversed.set(rec, { ticks: n, frames, events, seesaws, reversed: true });
   }
   return reversed.get(rec);
+}
+
+/**
+ * Double time keeps every second frame (and the last); half time splits each step in two at its midpoint, except
+ * a portal jump, where the ghost carries on half a step before it jumps. A portal event stays on the first frame
+ * past its jump; half time is cut off at MAX_TICKS.
+ */
+function retime(view, speed) {
+  if (!retimed.has(view)) retimed.set(view, {});
+  const cache = retimed.get(view);
+  if (cache[speed]) return cache[speed];
+  const n = view.ticks;
+  const src = view.frames;
+  const jumpAt = new Set(view.events.filter((e) => e.kind === 'portal').map((e) => e.t));
+  const fast = speed === 2;
+  const m = fast ? Math.floor(n / 2) + 1 : Math.min(2 * n - 1, MAX_TICKS);
+  const at = fast ? (j) => Math.min(2 * j, n - 1) : (j) => j >> 1;
+  const frames = new Array(2 * m);
+  for (let j = 0; j < m; j++) {
+    const i = at(j);
+    for (let a = 0; a < 2; a++) {
+      const v = src[2 * i + a];
+      if (fast || j % 2 === 0) frames[2 * j + a] = v;
+      else if (!jumpAt.has(i + 1)) frames[2 * j + a] = (v + src[2 * i + 2 + a]) / 2;
+      else frames[2 * j + a] = i > 0 && !jumpAt.has(i) ? v + (v - src[2 * i - 2 + a]) / 2 : v;
+    }
+  }
+  const tick = (e) => (!fast ? 2 * e.t : e.kind === 'portal' ? Math.ceil(e.t / 2) : Math.floor(e.t / 2));
+  const events = view.events.map((e) => ({ ...e, t: tick(e) })).filter((e) => e.t < m);
+  const seesaws = (view.seesaws || []).map((s) => ({
+    id: s.id,
+    angles: Array.from({ length: m }, (_, j) => {
+      const i = Math.min(at(j), s.angles.length - 1);
+      return fast || j % 2 === 0 || i + 1 >= s.angles.length ? s.angles[i] : (s.angles[i] + s.angles[i + 1]) / 2;
+    }),
+  }));
+  const jumps = new Set(events.filter((e) => e.kind === 'portal').map((e) => e.t));
+  return (cache[speed] = { ticks: m, frames, events, seesaws, jumps, reversed: !!view.reversed, speed });
 }
 
 /** The board's walls as they stand in `take`: scaffolding exists only in the first. */
