@@ -3374,6 +3374,24 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Headcount: two ghosts break the glass over plate A, and the no-parts ghost knocks the golden take 4 through the open door', async (open) => {
+  const { page, errors } = await open(board('headcount'));
+  await playGolden(page, { keepLast: false });
+  await page.waitForFunction(() => window.game.state.rec?.success, null, { timeout: 30000 });
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    g.finish();
+    const rec = g.state.rec;
+    const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
+    const touchedBy = rec.events.filter((e) => e.kind === 'tally-touch').map((e) => e.echo);
+    return { brokeAt: rec.tallyBrokenAt[0], touchedBy, knockAt: knock?.t, aAtGoal: rec.platesDown[rec.successTick], success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  expect([...got.touchedBy].sort().join() === '1,2' && got.brokeAt > 0, `the glass should break for ghosts 2 and 3: ${JSON.stringify(got)}`);
+  expect(got.knockAt > got.brokeAt && got.aAtGoal?.includes('A'), JSON.stringify(got));
+  expect(got.success && got.saved?.includes('headcount'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
