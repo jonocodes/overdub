@@ -142,6 +142,17 @@ const STEPS = {
     { label: 'cheese: seesaw first', prior: [[{ type: 'plank', x: 350, y: 90, angle: 30 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 3, no fan', prior: 'golden:2', type: 'plank', goal: 'success', level: { fans: [] } },
   ],
+  retrograde: [
+    { label: 'take 1 -> plate B', prior: [], type: 'plank', goal: 'B' },
+    { label: 'take 2 -> plate A', prior: 'golden:1', type: 'plank', goal: 'A' },
+    { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 1 presses A', prior: [], type: 'plank', goal: 'pass A' },
+    { label: 'cheese: take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
+    { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
+    { label: 'cheese: take 3, empty 2', prior: [[{ type: 'plank', x: 370, y: 170, angle: 165 }], []], type: 'plank', goal: 'success' },
+    { label: 'cheese: no reverse', prior: 'golden:2', type: 'plank', goal: 'success', level: { reverse: [] } },
+  ],
   'echo-of-an-echo': [
     { label: 'take 3 solve', prior: 'golden:2', type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
