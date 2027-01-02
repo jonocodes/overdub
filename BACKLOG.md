@@ -260,6 +260,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 24 (2027-01-01 22:00, Jono: "make more boards", heavy CPU allowed until 08:00)
 
 - [ ] **Boards batch 1** (workflow wf_8eea3e02-1b4: five boards in parallel, each built, independently reviewed and fixed, then one integrator merges them onto main as `iter/boards-batch-1`): toggle + reverse, toggle + mute (parity), two switches, a difficulty-gap filler, a late finale for the attract loop.
+- [ ] **Boards batch 3** (workflow wf_764ec156-58c, `iter/boards-batch-3`, started 01:35): a half-time hold, a double-time relay that reorders two ghosts, a ghost both reversed and double-time, reverse + glass, and a gentle early-game step for new players.
 - [ ] **Boards batch 2** (workflow wf_906d887d-16c, same shape, `iter/boards-batch-2`): portal + reverse, Headcount (a 4-take tally lock), fan + delay-gate timing, a 2-take breather in the back half, a seesaw relay on the emergent ghost pin.
 
 ## Archive tags
