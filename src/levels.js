@@ -25,7 +25,7 @@ export const LEVELS = [
   {
     id: 'call-and-response',
     name: 'Call and Response',
-    hint: 'Take 1 needs no parts: run it, watch the marble roll onto plate A, and keep it. In take 2 its ghost holds A, so the trapdoor opens. Tip the marble the other way.',
+    hint: 'Take 1 needs no parts: let the marble stop on plate A and keep it. Its ghost then holds the trapdoor open.',
     takes: 2,
     difficulty: 2,
     spout: { x: 400, y: 30 },
@@ -44,7 +44,7 @@ export const LEVELS = [
     noBuild: [{ x: 0, y: 275, w: 800, h: 325 }],
     plates: [{ id: 'A', x: 44, y: 522, w: 122, h: 36 }],
     gates: [{ wall: [330, 480, 170, 500], opensWhen: ['A'] }],
-    goal: { x: 176, y: 508, w: 150, h: 48 },
+    goal: { x: 176, y: 532, w: 150, h: 24 },
     tray: { plank: 2 },
     star: { x: 580, y: 200 },
     par: 1,
