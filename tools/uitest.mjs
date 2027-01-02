@@ -3375,16 +3375,17 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('Doorstop: an empty take 1 rests on plate A, and its ghost holds the gate open for the golden take 2', async (open) => {
+await test('Doorstop: an empty take 1 lands on plate A and stays pressed, and its ghost holds the gate open for the golden take 2', async (open) => {
   const { page, errors } = await open(board('doorstop'));
   const one = await page.evaluate(() => {
     const g = window.game;
     g.run();
     g.finish();
     const rec = g.state.rec;
-    return { parts: g.state.level.solution[0].length, onA: rec.platesDown[rec.ticks - 1].includes('A'), success: rec.success };
+    const first = rec.platesDown.findIndex((down) => down.includes('A'));
+    return { parts: g.state.level.solution[0].length, held: first >= 0 && rec.platesDown.slice(first, rec.ticks).every((down) => down.includes('A')), success: rec.success };
   });
-  expect(one.parts === 0 && one.onA && !one.success, JSON.stringify(one));
+  expect(one.parts === 0 && one.held && !one.success, JSON.stringify(one));
   await page.evaluate(() => game.keep());
   const two = await page.evaluate(() => {
     const g = window.game;
@@ -3395,6 +3396,31 @@ await test('Doorstop: an empty take 1 rests on plate A, and its ghost holds the 
     return { success: rec.success, aAtGoal: rec.platesDown[rec.successTick]?.includes('A'), saved: localStorage.getItem('overdub.solved') };
   });
   expect(two.success && two.aAtGoal && two.saved?.includes('doorstop'), JSON.stringify(two));
+  expect(errors.length === 0, errors.join('; '));
+});
+
+await test('Doorstop: a take 1 that spends a plank and still ends on A leaves a plank for take 2 to solve with', async (open) => {
+  const { page, errors } = await open(board('doorstop'));
+  const one = await page.evaluate(() => {
+    const g = window.game;
+    g.place([{ type: 'plank', x: 100, y: 240, angle: 30 }]);
+    g.run();
+    g.finish();
+    const rec = g.state.rec;
+    return rec.platesDown[rec.ticks - 1].includes('A');
+  });
+  expect(one, 'take 1 with a plank did not end on A');
+  await page.evaluate(() => game.keep());
+  const tray = await page.evaluate(() => { const b = document.querySelector('#tray button[data-type="plank"]'); return { text: b.textContent, disabled: b.disabled }; });
+  expect(tray.text.includes('1 left') && !tray.disabled, JSON.stringify(tray));
+  const success = await page.evaluate(() => {
+    const g = window.game;
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    return g.state.rec.success;
+  });
+  expect(success, 'take 2 did not solve after a plank in take 1');
   expect(errors.length === 0, errors.join('; '));
 });
 
