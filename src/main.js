@@ -2568,7 +2568,7 @@ function renderSelect() {
 }
 
 /** Boards added after the last release without `overdub.seen`; a returning player from then sees them as new. */
-const ADDED_BEFORE_SEEN = ['call-and-response', 'rewind', 'fast-forward', 'light-switch', 'porch-light', 'left-on', 'retrograde', 'two-switches', 'round-trip', 'return-ticket', 'headcount', 'slow-fuse', 'hairpin', 'seesaw-relay'];
+const ADDED_BEFORE_SEEN = ['call-and-response', 'rewind', 'fast-forward', 'light-switch', 'porch-light', 'left-on', 'retrograde', 'two-switches', 'round-trip', 'return-ticket', 'headcount', 'slow-fuse', 'hairpin', 'seesaw-relay', 'half-time', 'pre-echo', 'fast-rewind', 'double-relay'];
 const returning = load('overdub.solved', null, Array.isArray) || load('overdub.tips', null, (v) => v != null);
 /** Boards the player has opened. A first visit counts every board as seen, so only later additions get a NEW ribbon. */
 const seen = new Set(load('overdub.seen', null, Array.isArray) ?? LEVELS.map((l) => l.id).filter((id) => !returning || !ADDED_BEFORE_SEEN.includes(id)));
