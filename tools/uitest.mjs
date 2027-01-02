@@ -3374,7 +3374,7 @@ await test('picker: maker times are kept in localStorage after the picker fills 
   expect(errors.length === 0, errors.join('; '));
 });
 
-await test('Round Trip: ghost 1 plays backwards through the portal, in at the exit ring and out of the entrance, and knocks the golden take 2 up the tube', async (open) => {
+await test('Round Trip: ghost 1 plays backwards through the portal, in at the exit ring and out of the entrance, and knocks the golden take 2 up the tube onto the goal shelf', async (open) => {
   const { page, errors } = await open(board('round-trip'));
   await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); });
   expect((await cardText(page)).includes('replays backwards as ghost 1'), await cardText(page));
@@ -3389,11 +3389,14 @@ await test('Round Trip: ghost 1 plays backwards through the portal, in at the ex
     const rec = g.state.rec;
     const knock = rec.events.find((e) => e.kind === 'echo-hit' && e.echo === 0);
     const { a, b } = g.state.level.portals[0];
-    return { reversed: !!ghost.reversed, inAtExit: jump && jump.x === b[0] && jump.y === b[1] && jump.tx === a[0] && jump.ty === a[1], jumpAt: jump?.t, knockAt: knock?.t, goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+    const { x, y, w, h } = g.state.level.goal;
+    const [ex, ey] = rec.frames.slice(-2);
+    return { restsInGoal: ex > x && ex < x + w && ey > y && ey < y + h, reversed: !!ghost.reversed, inAtExit: jump && jump.x === b[0] && jump.y === b[1] && jump.tx === a[0] && jump.ty === a[1], jumpAt: jump?.t, knockAt: knock?.t, goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
   });
   expect(got.reversed && got.inAtExit, `ghost 1 should go in at the exit ring and out of the entrance: ${JSON.stringify(got)}`);
   expect(got.jumpAt < got.knockAt && got.knockAt < got.goalAt, JSON.stringify(got));
   expect(got.success && got.saved?.includes('round-trip'), `not solved: ${JSON.stringify(got)}`);
+  expect(got.restsInGoal, `the winning marble should come to rest on the goal's shelf: ${JSON.stringify(got)}`);
   expect(errors.length === 0, errors.join('; '));
 });
 
