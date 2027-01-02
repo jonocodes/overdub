@@ -2634,6 +2634,52 @@ await test('studio: the REC tag beside the live marble keeps off the goal, and g
   expect(!errors.length, errors.join('; '));
 });
 
+await test('keyboard only: Hold the Door solves with Tab, Enter, arrows, E and F, no mouse', async (open) => {
+  const { page, errors } = await open(board('hold-the-door'));
+  await page.keyboard.press('Escape');
+  const focusTo = async (sel) => {
+    for (let i = 0; i < 60; i++) {
+      if (await page.evaluate((sel) => document.activeElement?.matches(sel), sel)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error(`Tab never reached ${sel}`);
+  };
+  const held = () => page.evaluate(() => { const p = game.state.selected; return p && { x: p.x, y: p.y, angle: p.angle }; });
+  const build = async ({ x, y, angle }) => {
+    await focusTo('#tray button');
+    await page.keyboard.press('Enter');
+    for (let steps = 0; steps < 120; steps++) {
+      const p = await held();
+      const dx = x - p.x, dy = y - p.y;
+      if (!dx && !dy) break;
+      const big = Math.abs(dx) >= 50 || Math.abs(dy) >= 50;
+      const key = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'ArrowLeft' : 'ArrowRight') : dy < 0 ? 'ArrowUp' : 'ArrowDown';
+      await page.keyboard.press(big ? `Shift+${key}` : key);
+      const q = await held();
+      if (q.x === p.x && q.y === p.y) {
+        const other = Math.abs(dx) >= Math.abs(dy) ? (dy < 0 ? 'ArrowUp' : 'ArrowDown') : dx < 0 ? 'ArrowLeft' : 'ArrowRight';
+        await page.keyboard.press(other);
+      }
+    }
+    for (let turns = 0; turns < 24 && (await held()).angle !== angle; turns++) await page.keyboard.press('e');
+    expect(JSON.stringify(await held()) === JSON.stringify({ x, y, angle }), `placed ${JSON.stringify(await held())}, wanted ${JSON.stringify({ x, y, angle })}`);
+    await focusTo('#run');
+    await page.keyboard.press('Enter');
+    await page.keyboard.down('f');
+    await page.waitForFunction(() => game.state.mode === 'result', null, { timeout: 20000 });
+    await page.keyboard.up('f');
+  };
+  const [t1, t2] = LEVELS.find((l) => l.id === 'hold-the-door').solution;
+  const golden = (p) => ({ x: p.x - (p.x % 10), y: p.y - (p.y % 10), angle: p.angle });
+  await build(golden(t1[0]));
+  await focusTo('#keep');
+  await page.keyboard.press('Enter');
+  await build(golden(t2[0]));
+  const end = await page.evaluate(() => ({ success: game.state.rec.success, parts: game.state.committed.flat().length, mode: game.state.mode }));
+  expect(end.success, `not solved: ${JSON.stringify(end)} ${await cardText(page)}`);
+  expect(!errors.length, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
