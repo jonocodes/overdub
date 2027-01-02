@@ -101,6 +101,8 @@ nav button { font-size: 12px; padding: 4px 8px; }
 .board-card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .board-card .name { font-weight: 600; }
 .board-card .meta { font-size: 11px; color: var(--dim); }
+.board-card .row.meta { flex-wrap: wrap; row-gap: 0; }
+.board-card .row.meta > span { white-space: nowrap; }
 .board-card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-card .solved-mark { flex: none; margin: 0 auto 0 -2px; color: var(--board-goal); font-weight: 600; }
 .board-card.current { border-color: var(--accent); }

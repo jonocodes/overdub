@@ -2940,6 +2940,25 @@ await test('labels: a ghost resting on a toggle plate puts its label clear of th
   expect(!out.length, out.join(' | '));
 });
 
+await test('picker cards: "2 takes · par 2" and "best 2 parts" never break mid-phrase, in every theme', async (open) => {
+  const best = Object.fromEntries(LEVELS.slice(0, 9).map((l) => [l.id, { parts: 2, takes: 2, stars: 2, time: 1000 }]));
+  const seed = `localStorage.setItem('overdub.solved', ${JSON.stringify(JSON.stringify(Object.keys(best)))}); localStorage.setItem('overdub.best', ${JSON.stringify(JSON.stringify(best))});`;
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    const { page, errors } = await open(`?theme=${theme}`, seed);
+    await themed(page, theme);
+    const broken = await page.evaluate(() => [...document.querySelectorAll('#select-grid .board-card .row.meta > span')]
+      .filter((s) => {
+        if (!s.textContent) return false;
+        const r = document.createRange();
+        r.selectNodeContents(s);
+        return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1;
+      }).map((s) => s.textContent));
+    if (broken.length || errors.length) out.push(`${theme}: ${broken.slice(0, 3).join(', ')} ${errors.join('; ')}`);
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

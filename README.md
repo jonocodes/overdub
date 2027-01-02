@@ -10,12 +10,15 @@ This is a hobby project for the browser only, with no build step and no dependen
 
 | | |
 |---|---|
-| ![Quartet in the default Space theme, four takes mid-run](docs/screenshots/space-quartet-desktop.jpg) | ![Chord in the Steampunk theme](docs/screenshots/steampunk-chord-desktop.jpg) |
-| ![Echo of an Echo in the Studio theme](docs/screenshots/studio-echo-of-an-echo-desktop.jpg) | ![Bellows in the Chalkboard theme](docs/screenshots/chalk-bellows-desktop.jpg) |
+| ![Quartet in the default Space theme, four takes mid-run](docs/screenshots/space-quartet-desktop.jpg) | ![Light Switch in the Steampunk theme: ghost 1 has flipped switch A on](docs/screenshots/steampunk-light-switch-desktop.jpg) |
+| ![Rewind in the Studio theme: ghost 1 plays its take backwards](docs/screenshots/studio-rewind-desktop.jpg) | ![Bellows in the Chalkboard theme](docs/screenshots/chalk-bellows-desktop.jpg) |
+
+![The board picker in the Studio theme, with a returning player's stats and their machines on solved boards](docs/screenshots/studio-picker-desktop.jpg)
 
 <p>
-  <img src="docs/screenshots/space-relay-race-phone.jpg" width="240" alt="Relay Race on a phone, Space theme">
-  <img src="docs/screenshots/chalk-quartet-phone.jpg" width="240" alt="Quartet on a phone, Chalkboard theme">
+  <img src="docs/screenshots/space-relay-race-phone.jpg" width="200" alt="Relay Race on a phone, Space theme">
+  <img src="docs/screenshots/chalk-quartet-phone.jpg" width="200" alt="Quartet on a phone, Chalkboard theme">
+  <img src="docs/screenshots/steampunk-picker-phone.jpg" width="200" alt="The board picker on a phone, Steampunk theme">
 </p>
 
 The screenshots are regenerated with `just readme-shots` and the animation with `just demo-gif` (both need `just serve`).
@@ -165,7 +168,7 @@ Each theme has its own sound kit, so the ears match the eyes. The engine (`src/a
 | `prototypes/themes/` | Throwaway visual-theme mockups (workshop, steampunk, studio, papercraft, chalk). Each renders the real Quartet board mid-run from `src/levels.js` and `src/sim.js` in its own style, at desktop and phone landscape (`?layout=phone`). `index.html` compares them side by side. Screenshots live in the git-ignored `shots/`. Not used by the game. |
 | `src/icons/`, `manifest.webmanifest`, `docs/og.jpg` | The app icon (`icon.svg`, the looper's take rings round a marble) and its PNG sizes, the web manifest that makes the game installable, and the 1200×630 link-preview card. `just icons` re-renders the PNGs and the card with `tools/icons.mjs`. |
 | `sw.js` | The service worker for offline play: network first, falling back to the last copy of each file. The page hands it the files it loaded before the worker took over, and it precaches the few the page only fetches on demand (`LATER`), which a uitest keeps in step with `git ls-files`. |
-| `tools/readme-shots.mjs` | The README screenshots: one board per theme mid-run with its golden solution, plus two phones, written as JPEGs to `docs/screenshots/` by `just readme-shots`. |
+| `tools/readme-shots.mjs` | The README screenshots: one board per theme mid-run with its golden solution (Light Switch and Rewind show the newest pieces), two phones, and the picker on a desktop and a phone after solving the first nine boards through the game, written as JPEGs to `docs/screenshots/` by `just readme-shots`. |
 | `tools/demo-gif.mjs` | The README animation: plays Quartet's golden takes, records the final take through a Chrome DevTools screencast, and encodes a looping GIF cropped to the board with ffmpeg to `docs/demo.gif`. Set `FFMPEG` if the ffmpeg on `PATH` doesn't run. |
 | `tools/cvd.mjs` | The colour-vision check: Machado et al.'s simulation of the three colour blindnesses and CIEDE2000, run on every listed theme's marble colours. |
 | `tools/contact.mjs` | One contact sheet of every board mid-run (golden solution, final take at 60%) in a 6-column grid, for reviewing a look across all boards at once. `just contact [theme]` writes `/tmp/overdub-contact[-theme].png`. |
