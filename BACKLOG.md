@@ -233,7 +233,7 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 
 - [x] **Landscape picker compaction** (1,4,3,4 = 12): the portrait phone picker fix didn't reach landscape phones, where the board grid started 200–250px down a 375px screen. Same one-row stats for returning players, and the picker heading hidden on small landscape phones.
 - [x] **Drop the prototype label** (0,3,1,5 = 9, asked by Jono): public on Pages with 21+ boards and four themes, it's past being a throwaway.
-- [ ] **Toggle + reverse board** (4,4,3,2 = 13): a reversed ghost un-flips a switch it flipped going forward. After the second reverse board and varispeed land.
+- [ ] **Toggle + reverse board** (folded into Boards batch 1) (4,4,3,2 = 13): a reversed ghost un-flips a switch it flipped going forward. After the second reverse board and varispeed land.
 - [x] **README screenshot refresh** (0,3,4,4 = 11): the README grid predates toggle plates, Rewind and the new picker.
 - [x] **Haptics on toggle flips** (2,3,0,5 = 10): a short `navigator.vibrate` on phones when a switch latches, behind the sound toggle.
 
@@ -248,6 +248,11 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 23 (2027-01-01 night, from the Retrograde review)
 
 - [x] **Label pass** (0,4,3,3 = 10): ghost labels only avoid other labels and the right edge, and `gateLabelAt` doesn't check walls; on Retrograde "ghost 2" crosses plate A's slot post and "gate: A" overlaps the tube wall. Try each label's candidate spots against `obstacles()` with `crosses()`, and take the first clear one. The five new boards will benefit.
+
+### Queue 24 (2027-01-01 22:00, Jono: "make more boards", heavy CPU allowed until 08:00)
+
+- [ ] **Boards batch 1** (workflow wf_8eea3e02-1b4: five boards in parallel, each built, independently reviewed and fixed, then one integrator merges them onto main as `iter/boards-batch-1`): toggle + reverse, toggle + mute (parity), two switches, a difficulty-gap filler, a late finale for the attract loop.
+- [ ] **Boards batch 2** (workflow wf_906d887d-16c, same shape, `iter/boards-batch-2`): portal + reverse, Headcount (a 4-take tally lock), fan + delay-gate timing, a 2-take breather in the back half, a seesaw relay on the emergent ghost pin.
 
 ## Archive tags
 
