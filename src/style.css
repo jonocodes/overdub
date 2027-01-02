@@ -336,6 +336,8 @@ body.picking.editing aside { display: none; }
 #ed-inspect button { font-size: 12px; padding: 2px 8px; }
 .ed-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); }
 .ed-chips .ed-label { min-width: 56px; }
+#ed-reverse { margin-top: 6px; }
+#ed-reverse[hidden] { display: none; }
 #ed-inspect .stepper output { min-width: 50px; }
 .ed-note { color: var(--dim); line-height: 1.35; }
 .ed-note.warn { color: var(--board-star); }

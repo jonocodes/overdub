@@ -2559,6 +2559,30 @@ await test('reverse takes on a phone: the ◀◀ stays readable, and ghost 1 fad
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('editor: Backwards toggles a ghost to replay in reverse, and mute pads rule it out', async (open) => {
+  const { page, errors } = await open('#edit');
+  const rev = () => page.evaluate(() => ({ hidden: document.getElementById('ed-reverse').hidden, buttons: [...document.querySelectorAll('#ed-reverse button')].map((b) => [b.textContent, b.getAttribute('aria-pressed'), b.disabled]), draft: game.editor.draft.reverse }));
+  const takes = await page.evaluate(() => game.editor.draft.takes);
+  for (let k = takes; k > 1; k--) await page.click('[aria-label="Decrease takes"]');
+  expect((await rev()).hidden, 'Backwards shows on a one-take board');
+  await page.click('[aria-label="Increase takes"]');
+  await page.click('[aria-label="Increase takes"]');
+  let r = await rev();
+  expect(!r.hidden && r.buttons.length === 2 && r.buttons.every(([, on, off]) => on === 'false' && !off), JSON.stringify(r));
+  await page.click('#ed-reverse button:has-text("ghost 2")');
+  r = await rev();
+  expect(JSON.stringify(r.draft) === '[1]' && r.buttons[1][1] === 'true', JSON.stringify(r));
+  const level = await page.evaluate(async () => (await import('./src/custom.js')).toLevel(game.editor.draft).reverse);
+  expect(JSON.stringify(level) === '[1]', `toLevel reverse ${JSON.stringify(level)}`);
+  await page.keyboard.press('Control+z');
+  expect(JSON.stringify((await rev()).draft) === '[]', 'undo did not clear it');
+  await page.evaluate(() => game.editor.draft.mutes.push({ x: 300, y: 300, w: 80, h: 40, take: 0 }));
+  await page.click('[aria-label="Increase takes"]');
+  r = await rev();
+  expect(r.buttons.every(([, , off]) => off), `toggles enabled beside a mute pad: ${JSON.stringify(r)}`);
+  expect(!errors.length, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

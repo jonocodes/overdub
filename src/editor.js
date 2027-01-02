@@ -3,7 +3,7 @@
 import { W, H, R, PART_TYPES, PORTAL_R, segDistance, wallSegment, seesawSweep } from './sim.js';
 import { estimateBoard } from './estimate.js';
 import { theme, onThemeChange } from './themes/index.js';
-import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest } from './custom.js';
+import { LIMITS, TYPE_ORDER, FAN_PUSH, BELT_SPEEDS, ARM, GATE_DELAYS, delayText, ALL, NONE, plateId, starterDraft, sanitizeDraft, toLevel, encodeBoard, decodeBoard, verifySolution, autoPar, cleanName, seesawProblem, seesawClips, seesawRest, reachableMutes } from './custom.js';
 
 const KEY = 'overdub.boards';
 const OLD_KEY = 'overdub.draft';
@@ -741,6 +741,7 @@ export function createEditor(api) {
       <span class="ed-pair">Takes <span class="stepper" data-step="takes"></span></span>
       <span class="ed-pair"><span>Par <small id="ed-par-auto"></small></span><span class="stepper" data-step="par"></span></span>
     </div>
+    <div class="ed-chips" id="ed-reverse" hidden></div>
     <div id="ed-estimate"><button id="ed-est">📊 Estimate difficulty</button><p id="ed-est-out" aria-live="polite"></p></div>
     <h2>Parts tray</h2>
     <div id="ed-tray"></div>`;
@@ -958,6 +959,27 @@ export function createEditor(api) {
     return TOOLS.find((t) => t.id === tool).help;
   }
 
+  /** A toggle per ghost that plays backwards; mute pads rule it out. */
+  function renderReverse() {
+    const el = $('ed-reverse');
+    el.hidden = draft.takes < 2;
+    if (el.hidden) return;
+    const blocked = reachableMutes(draft).length > 0;
+    el.replaceChildren(span('Backwards', 'ed-label'));
+    for (let k = 0; k < draft.takes - 1; k++) {
+      const b = document.createElement('button');
+      const on = !blocked && draft.reverse.includes(k);
+      b.textContent = `◀◀ ghost ${k + 1}`;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+      b.disabled = blocked;
+      b.title = `Ghost ${k + 1} replays its take backwards, from where it ended to the spout`;
+      b.onclick = () => change(() => (draft.reverse = on ? draft.reverse.filter((r) => r !== k) : [...draft.reverse, k].sort((a, c) => a - c)));
+      el.append(b);
+    }
+    if (blocked) el.append(span('Not with mute pads: a backwards ghost would replay its mutings at the wrong time.', 'ed-note'));
+  }
+
   function render() {
     if (!active) return;
     $('board-num').textContent = 'Editor';
@@ -979,6 +1001,7 @@ export function createEditor(api) {
     par.minus.disabled = p <= 0;
     par.plus.disabled = p >= LIMITS.par;
     $('ed-par-auto').textContent = draft.par == null ? '(auto)' : '';
+    renderReverse();
     for (const type of TYPE_ORDER) {
       const n = draft.tray[type] || 0;
       trays[type].out.textContent = n;

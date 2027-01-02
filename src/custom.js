@@ -190,7 +190,7 @@ export function sanitizeDraft(v) {
 
 export const trayTotal = (d) => Object.values(d.tray).reduce((a, b) => a + b, 0);
 export const autoPar = (d) => (d.solution ? d.solution.flat().length : trayTotal(d));
-const reachableMutes = (d) => d.mutes.filter((m) => m.take < d.takes - 1);
+export const reachableMutes = (d) => d.mutes.filter((m) => m.take < d.takes - 1);
 /** The ghosts that replay backwards. A board can't have both: a reversed ghost would replay its mutings at the wrong ticks. */
 const reachableReverse = (d) => (reachableMutes(d).length ? [] : (d.reverse ?? []).filter((k) => k < d.takes - 1));
 
