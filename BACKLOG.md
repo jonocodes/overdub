@@ -252,7 +252,9 @@ This is the handoff doc. Read it first when picking this work up, and update it 
 ### Queue 25 (scored 2027-01-02 00:30: fun, fits the brief, looks cool, cheapness)
 
 - [x] **Picker opens without freezing** (1,5,1,3 = 10): measured on a 4×-slowed phone, opening the picker was one long task of 5.3 s with nothing solved and 8.2 s with 20 solved, growing with every board.
-- [ ] **What's-new card for returning players** (2,3,2,4 = 11): tonight adds varispeed, a second reverse board and ten boards; a one-time card listing the new pieces. Maybe: NEW ribbons may be enough.
+- [ ] ~~**What's-new card for returning players**~~ (dropped: a modal interruption, against Jono's "too many flashy animations can be distracting"; NEW ribbons, the new-board count and each piece's first-time tip already cover it) (2,3,2,4 = 11).
+- [ ] ~~**Keyboard focus rings**~~ (dropped: checked in all four themes, Chromium's default two-tone ring shows clearly on cards and buttons, and nothing in the CSS removes it) (0,3,1,5 = 9).
+- [ ] ~~**Defer the attract loop**~~ (dropped after profiling: with lazy thumbnails, the cold load's first long task is ~230 ms unthrottled, then ~100 ms slices; little left to win) (0,2,0,4 = 6).
 - [ ] **README refresh after the board batches** (0,4,3,4 = 11): board count, piece list and a screenshot of a new board once batches 1 and 2 land.
 
 ### Queue 24 (2027-01-01 22:00, Jono: "make more boards", heavy CPU allowed until 08:00)
