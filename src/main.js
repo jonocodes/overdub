@@ -186,11 +186,30 @@ function score() {
 }
 
 const makerTicks = new Map();
-/** The golden solution's goal tick: the time to beat. */
-function makerTime(lv) {
+let storedTicks = null;
+/** A short fingerprint of a board and its golden solution, so a stored maker time is dropped when either changes. */
+const boardSig = (lv) => {
+  let h = 2166136261;
+  for (const ch of JSON.stringify(lv)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36);
+};
+/** The golden solution's goal tick: the time to beat. Kept in localStorage, since replaying every solved board's golden run held up the picker. */
+function makerTime(lv, { cachedOnly = false } = {}) {
   if (!lv.solution?.length) return null;
-  if (!makerTicks.has(lv.id)) makerTicks.set(lv.id, runAll(lv, lv.solution).at(-1).successTick);
-  return makerTicks.get(lv.id);
+  if (makerTicks.has(lv.id)) return makerTicks.get(lv.id);
+  storedTicks ??= load('overdub.maker', {}, (v) => v && typeof v === 'object' && !Array.isArray(v));
+  const sig = boardSig(lv);
+  const kept = storedTicks[lv.id];
+  if (Array.isArray(kept) && kept[0] === sig && Number.isInteger(kept[1])) {
+    makerTicks.set(lv.id, kept[1]);
+    return kept[1];
+  }
+  if (cachedOnly) return undefined;
+  const tick = runAll(lv, lv.solution).at(-1).successTick;
+  makerTicks.set(lv.id, tick);
+  storedTicks[lv.id] = [sig, tick];
+  save('overdub.maker', storedTicks);
+  return tick;
 }
 
 /** What each ghost did in the winning run, in time order: the machine told as a story. */
@@ -2355,13 +2374,37 @@ function watchCards(grid) {
   cardWatch?.disconnect();
   if (!touchOnly.matches || !('IntersectionObserver' in window)) return;
   const shown = new Set();
-  cardWatch = new IntersectionObserver((entries) => {
-    for (const e of entries) e.intersectionRatio >= 0.99 ? shown.add(e.target) : shown.delete(e.target);
-    const pick = [...grid.children].find((c) => shown.has(c));
+  const pickOne = () => {
+    const pick = [...grid.children].find((c) => shown.has(c) && c.play);
     for (const c of grid.querySelectorAll('.card-run')) if (c.parentElement !== pick) c.remove();
     pick?.play();
+  };
+  cardWatch = new IntersectionObserver((entries) => {
+    for (const e of entries) e.intersectionRatio >= 0.99 ? shown.add(e.target) : shown.delete(e.target);
+    pickOne();
   }, { threshold: [0.99] });
-  for (const c of grid.querySelectorAll('.has-machine')) cardWatch.observe(c);
+  grid.pickOne = pickOne;
+  for (const c of grid.children) cardWatch.observe(c);
+}
+
+/** Drawing every card's picture (and re-running every solved machine) at once froze phones for seconds, so pictures fill in a few milliseconds at a time: cards on screen first, filtered-out ones last. */
+let fillRun = 0;
+function fillThumbs(grid) {
+  const run = ++fillRun;
+  const onScreen = (c) => { const r = c.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0; };
+  const slice = () => {
+    if (run !== fillRun) return;
+    const todo = [...grid.children].filter((c) => c.fill);
+    if (!todo.length) return grid.pickOne?.();
+    todo.sort((a, b) => (b.hidden ? -1 : onScreen(b) ? 1 : 0) - (a.hidden ? -1 : onScreen(a) ? 1 : 0));
+    const end = performance.now() + 12;
+    for (const c of todo) {
+      c.fill();
+      if (performance.now() > end) break;
+    }
+    setTimeout(slice, 0);
+  };
+  slice();
 }
 
 /** A solved board's card shows the player's own last winning machine: its parts and every take's path. */
@@ -2435,14 +2478,20 @@ function renderSelect() {
     const stars = best?.stars || (state.solved.has(l.id) ? 1 : 0);
     b.title = l.name;
     const diff = l.difficulty ? `<span class="diff" title="Difficulty ${l.difficulty} of 5" aria-label="Difficulty ${l.difficulty} of 5">${'●'.repeat(l.difficulty)}<span class="dim">${'●'.repeat(5 - l.difficulty)}</span></span>` : '';
-    const mine = best?.machine && state.solved.has(l.id) ? machineThumbnail(i, best.machine) : null;
-    if (mine) {
+    const machine = best?.machine && state.solved.has(l.id) ? best.machine : null;
+    b.fill = () => {
+      b.fill = null;
+      const mine = machine && machineThumbnail(i, machine);
+      const img = b.querySelector('img');
+      img.src = mine || thumbnail(i);
+      if (!mine) return;
+      img.title = 'Your machine';
       b.classList.add('has-machine');
-      b.addEventListener('mouseenter', () => playCard(b, l, best.machine));
-      b.play = () => playCard(b, l, best.machine);
-    }
+      b.addEventListener('mouseenter', () => playCard(b, l, machine));
+      b.play = () => playCard(b, l, machine);
+    };
     const firsts = NEW_PIECES[i].length ? `<span class="new-piece" title="First board with ${NEW_PIECES[i].join(' and ')}">first: ${NEW_PIECES[i].join(', ')}</span>` : '';
-    b.innerHTML = `${diff}${fresh(l) ? '<span class="fresh-tag">NEW</span>' : ''}${firsts}<img src="${mine || thumbnail(i)}" alt="" draggable="false"${mine ? ' title="Your machine"' : ''}><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
+    b.innerHTML = `${diff}${fresh(l) ? '<span class="fresh-tag">NEW</span>' : ''}${firsts}<img alt="" draggable="false"><div class="row"><span class="name">${i + 1}. ${l.name}</span>${state.solved.has(l.id) ? SOLVED_MARK : ''}${stars ? `<span class="stars">${starString(stars)}</span>` : ''}</div><div class="row meta"><span>${takes} · par ${l.par}</span><span>${best?.parts != null && best.parts !== Infinity ? `best ${best.parts} part${best.parts === 1 ? '' : 's'}` : ''}</span></div>`;
     b.onclick = () => {
       const same = i === state.levelIndex && !state.custom && !state.attract;
       closeSelect();
@@ -2450,6 +2499,7 @@ function renderSelect() {
     };
     grid.append(b);
   });
+  fillThumbs(grid);
   watchCards(grid);
   const total = LEVELS.reduce((n, l) => n + (state.best[l.id]?.stars || (state.solved.has(l.id) ? 1 : 0)), 0);
   const added = LEVELS.filter(fresh).length;
@@ -2514,7 +2564,10 @@ function renderStats() {
   if (!done.length) return;
   const best = (l) => state.best[l.id] || {};
   const atPar = done.filter((l) => best(l).parts <= l.par).length;
-  const fast = done.filter((l) => best(l).time != null && l.solution?.length && best(l).time <= makerTime(l)).length;
+  const timed = done.filter((l) => best(l).time != null && l.solution?.length);
+  const unknown = timed.filter((l) => makerTime(l, { cachedOnly: true }) === undefined);
+  if (unknown.length) setTimeout(() => (makerTime(unknown[0]), renderStats()), 0);
+  const fast = timed.filter((l) => !unknown.includes(l) && best(l).time <= makerTime(l, { cachedOnly: true })).length;
   const ghosts = done.reduce((n, l) => n + Math.max(0, (best(l).machine?.length || 1) - 1), 0);
   const stat = (icon, n, text, title) => `<span class="stat" title="${title}">${icon} <b>${n}</b> <span class="stat-text">${text}</span></span>`;
   el.innerHTML = [

@@ -42,6 +42,7 @@ const themed = async (page, id) => {
   await page.waitForTimeout(450);
 };
 const storage = (page) => page.evaluate(() => ({ solved: localStorage.getItem('overdub.solved'), best: localStorage.getItem('overdub.best') }));
+const filled = (page) => page.waitForFunction(() => { const cards = [...document.querySelectorAll('#select-grid .board-card')]; return cards.length && !cards.some((c) => c.fill); }, null, { timeout: 20000 });
 const cardText = (page) => page.evaluate(() => document.getElementById('card-text').textContent);
 const status = (page) => page.evaluate(() => document.getElementById('status').textContent);
 
@@ -288,6 +289,7 @@ await test('a link to an unknown board says so in the picker', async (open) => {
 await test('picker thumbnails are small JPEGs, one machine thumbnail per board', async (open) => {
   const { page } = await open('');
   await page.waitForFunction(() => !document.getElementById('select').hidden);
+  await filled(page);
   const st = await page.evaluate(() => {
     const srcs = [...document.querySelectorAll('#select-grid img')].map((i) => i.src);
     return { jpeg: srcs.every((s) => s.startsWith('data:image/jpeg')), mb: srcs.reduce((n, s) => n + s.length, 0) / 1e6 };
@@ -1444,6 +1446,7 @@ await test('solved cards show your own winning machine; a machine that no longer
   const seed = `localStorage.setItem('overdub.solved', JSON.stringify(['relay', 'catapult']));
     localStorage.setItem('overdub.best', JSON.stringify({ relay: { parts: 2, takes: 3, stars: 2, time: 1000, machine: ${JSON.stringify(golden)} }, catapult: { parts: 1, takes: 2, stars: 1, time: 900, machine: [[], []] } }));`;
   const { page, errors } = await open('', seed);
+  await filled(page);
   const card = (name) => page.locator('#select-grid .board-card').filter({ has: page.locator('.name', { hasText: new RegExp(`^\\d+\\. ${name}$`) }) });
   expect(await card('Relay').evaluate((c) => c.classList.contains('has-machine')), 'Relay card does not show the machine');
   expect(!(await card('Catapult').evaluate((c) => c.classList.contains('has-machine'))), 'a failing machine was drawn');
@@ -1550,6 +1553,7 @@ await test('stats strip: lifetime numbers and a jump to the first unsolved board
     localStorage.setItem('overdub.solved', JSON.stringify(['first-take', 'hold-the-door']));
     localStorage.setItem('overdub.best', JSON.stringify({ 'first-take': { parts: 1, takes: 1, stars: 3, time: 1 }, 'hold-the-door': { parts: 3, takes: 2, stars: 1, time: 99999, machine: [[], []] } }));
   });
+  await page.waitForFunction(() => /⏱ 1 beat/.test(document.getElementById('select-stats').textContent), null, { timeout: 10000 }).catch(() => {});
   const text = await page.evaluate(() => document.getElementById('select-stats').textContent);
   expect(/🎯 1 at par/.test(text) && /⏱ 1 beat/.test(text) && /👻 1 ghost/.test(text) && text.includes('3. Vanishing Bridge'), text);
   await page.locator('#select-stats .continue').click();
@@ -1610,6 +1614,7 @@ await test('keeping a take sweeps its path in its colour; undoing it rewinds', a
 await test('hovering a solved card plays your machine in it, and leaving stops it', async (open) => {
   const golden = LEVELS.find((l) => l.id === 'hold-the-door').solution;
   const { page, errors } = await open('', `localStorage.setItem('overdub.solved', '["hold-the-door"]'); localStorage.setItem('overdub.best', JSON.stringify({ 'hold-the-door': { parts: 2, takes: 2, stars: 2, time: 500, machine: ${JSON.stringify(golden)} } }));`);
+  await filled(page);
   const card = page.locator('#select-grid .board-card.has-machine');
   await card.hover();
   await page.waitForTimeout(300);
@@ -3354,6 +3359,21 @@ await test('editor: Speed sets each ghost to ½×, 1× or 2×, undoes, survives 
   expect(!errors.length, errors.join('; '));
 });
 
+await test('picker: maker times are kept in localStorage after the picker fills in, and a stale one is ignored', async (open) => {
+  const seed = () => {
+    localStorage.setItem('overdub.solved', JSON.stringify(['first-take', 'hold-the-door']));
+    localStorage.setItem('overdub.best', JSON.stringify({ 'first-take': { parts: 1, takes: 1, stars: 3, time: 1 }, 'hold-the-door': { parts: 3, takes: 2, stars: 1, time: 99999 } }));
+    localStorage.setItem('overdub.maker', JSON.stringify({ 'first-take': ['stale', 0] }));
+  };
+  const { page, errors } = await open('', seed);
+  await filled(page);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('overdub.maker') || '{}')).length >= 2, null, { timeout: 10000 }).catch(() => {});
+  const got = await page.evaluate(() => ({ maker: JSON.parse(localStorage.getItem('overdub.maker')), stats: document.getElementById('select-stats').textContent }));
+  expect(got.maker['first-take'][0] !== 'stale' && got.maker['first-take'][1] > 0 && got.maker['hold-the-door'][1] > 0, JSON.stringify(got.maker));
+  expect(/⏱ 1 beat/.test(got.stats), got.stats);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -3598,6 +3618,7 @@ await test('themes: switching redraws the picker thumbnails, your machine and yo
   await playGolden(page);
   await page.evaluate(() => game.finish());
   await page.evaluate(() => game.openSelect());
+  await filled(page);
   expect(await page.locator('#mine-grid img').count() === 1, 'your board is not listed');
   expect(await page.locator('#select-grid .has-machine').count() === 1, 'no machine thumbnail for the solved board');
   const srcs = () => page.evaluate(() => [...document.querySelectorAll('#select-grid img, #mine-grid img')].map((i) => i.src));
@@ -3616,6 +3637,7 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   const { page, errors } = await open('?theme=test-mono', null, phone);
   expect(await page.locator('#theme-btn').isHidden(), 'the header 🎨 should make room on a narrow phone');
   const first = () => page.evaluate(() => document.querySelector('#select-grid img').src);
+  await filled(page);
   const before = await first();
   await page.locator('#theme-btn-picker').tap();
   expect((await themeState(page)).menu.join() === 'space,steampunk,studio,chalk,test-mono*', 'the menu did not open from the picker');
@@ -3623,6 +3645,7 @@ await test('themes: on a narrow phone the 🎨 lives in the board picker', async
   await themed(page, 'space');
   expect((await themeState(page)).body.join() === 'theme-space', 'tapping Space did not switch');
   expect(!(await page.locator('#select').isHidden()), 'picking a theme closed the board picker');
+  await filled(page);
   expect((await first()) !== before, 'the picker thumbnails were not redrawn');
   expect(errors.length === 0, errors.join('; '));
 });
