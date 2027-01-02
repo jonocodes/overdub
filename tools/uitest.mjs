@@ -3546,6 +3546,27 @@ await test('Headcount: two ghosts break the glass over plate A, and the no-parts
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('Slow Fuse: ghost 1 landing on A starts the fan at once and drops the bridge 2s later, and the golden take 2 rides the air most of the way over it in between', async (open) => {
+  const { page, errors } = await open(board('slow-fuse'));
+  await page.evaluate(() => { const g = window.game; g.place(g.state.level.solution[0]); g.run(); g.finish(); g.keep(); });
+  const got = await page.evaluate(() => {
+    const g = window.game;
+    g.place(g.state.level.solution[1]);
+    g.run();
+    g.finish();
+    const { rec, level } = g.state;
+    const fan = level.fans[0];
+    const [bx0, , bx1] = level.gates[0].wall;
+    const dropAt = rec.gateOpen.findIndex((m) => m);
+    const lifted = rec.fanOn.some((on, t) => on && rec.frames[2 * t] >= fan.x && rec.frames[2 * t] <= fan.x + fan.w && rec.frames[2 * t + 1] >= fan.y && rec.frames[2 * t + 1] <= fan.y + fan.h);
+    return { pressAt: rec.platesDown.findIndex((d) => d.includes('A')), fanAt: rec.fanOn.findIndex((m) => m), dropAt, xAtDrop: rec.frames[2 * dropAt], bridgeMid: (bx0 + bx1) / 2, delay: level.gates[0].delay, lifted, goalAt: rec.successTick, success: rec.success, saved: localStorage.getItem('overdub.solved') };
+  });
+  expect(got.pressAt > 0 && got.fanAt === got.pressAt && got.dropAt === got.pressAt + got.delay, `fan and bridge timing: ${JSON.stringify(got)}`);
+  expect(got.lifted && got.xAtDrop < got.bridgeMid && got.goalAt > got.dropAt - 60, `not lifted and most of the way across when the bridge drops: ${JSON.stringify(got)}`);
+  expect(got.success && got.saved?.includes('slow-fuse'), `not solved: ${JSON.stringify(got)}`);
+  expect(errors.length === 0, errors.join('; '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
