@@ -8,7 +8,7 @@ import { GALLERY } from './gallery.js';
 import { createAudio } from './audio.js';
 import { goalNear } from './atmosphere.js';
 import { theme, themeList, setTheme, onThemeChange } from './themes/index.js';
-import { line, rgba } from './themes/space.js';
+import { line, rgba, latchAt } from './themes/space.js';
 
 const GRID = 10;
 const TICKS_PER_FRAME = 2;
@@ -1107,7 +1107,7 @@ function drawBase(c, t, thumb = false) {
   for (const p of lv.plates || []) {
     const from = labels.length;
     D.plate(c, p, { on: down.includes(p.id) }, labels);
-    if (p.toggle) D.latch(c, p, { on: down.includes(p.id), thumb, scale: thumb ? 1 : Math.min(1.6, Math.max(1, (0.75 * W) / (canvas.clientWidth || W))) }, labels);
+    if (p.toggle) D.latch(c, p, { on: down.includes(p.id), thumb, scale: thumb ? 1 : latchScale() }, labels);
     if ((lv.gates || []).some((g) => segDistance(p.x + p.w / 2, p.y - 8, wallSegment(g.wall)) < 14)) for (const l of labels.slice(from)) l.y += p.h / 2 + 10;
   }
   for (const m of lv.mutes || []) D.mute(c, m, { t, at: t == null ? -1 : mutedAt(m.take), thumb }, labels);
@@ -1352,11 +1352,20 @@ function draw() {
   }
 }
 
+/** A toggle plate's latch grows on a small board so it stays legible. */
+const latchScale = () => Math.min(1.6, Math.max(1, (0.75 * W) / (canvas.clientWidth || W)));
+
 /** Marks where the board's own labels sit, so ghost labels step around them. */
 function reserveLabels(lv) {
   placedLabels.length = 0;
   const add = (x, y, w) => placedLabels.push({ x, y, w });
-  for (const p of lv.plates || []) add(p.x + p.w / 2 - 6, p.y - 4, 14);
+  for (const p of lv.plates || []) {
+    add(p.x + p.w / 2 - 6, p.y - 4, p.toggle ? 28 : 14);
+    if (!p.toggle) continue;
+    const [cx, cy] = latchAt(p);
+    const w = 30 * latchScale();
+    add(cx - w / 2, cy, w);
+  }
   for (const m of lv.mutes || []) add(m.x + m.w / 2 - 24, m.y + 42, 48);
   for (const gt of lv.gates || []) {
     const { x, y, align } = gateLabelAt(lv, gt.wall);

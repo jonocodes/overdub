@@ -2907,6 +2907,39 @@ await test('editor: ⇄ Toggle turns a plate into a switch, undoes, and survives
   expect(errors.length === 0, errors.join('; '));
 });
 
+await test('labels: a ghost resting on a toggle plate puts its label clear of the latch, in every theme', async (open) => {
+  const out = [];
+  for (const theme of ['space', 'steampunk', 'studio', 'chalk']) {
+    const { page, errors } = await open(`${board('light-switch')}&theme=${theme}`);
+    const got = await page.evaluate(async () => {
+      const { theme } = await import('./src/themes/index.js');
+      const { latchAt } = await import('./src/themes/space.js');
+      const g = window.game;
+      const sol = g.state.level.solution;
+      g.place(sol[0]); g.run(); g.finish(); g.keep(); g.place(sol[1]); g.run(); g.finish();
+      const real = theme.draw.ghostLabel;
+      const seen = [];
+      theme.draw.ghostLabel = (c, x, y, text, color, place) => real(c, x, y, text, color, (w) => { const at = place(w); seen.push({ text, x: at[0], y: at[1], w }); return at; });
+      const plate = g.state.level.plates.find((p) => p.toggle);
+      const [cx, cy] = latchAt(plate);
+      const ghost = g.state.committed[0].view;
+      let worst = null;
+      for (let t = 0; t < g.state.rec.ticks; t += 6) {
+        const x = ghost.frames[Math.min(t, ghost.ticks - 1) * 2], y = ghost.frames[Math.min(t, ghost.ticks - 1) * 2 + 1];
+        if (Math.hypot(x - cx, y - cy) > 80) continue;
+        g.state.tick = t; g.state.paused = true;
+        seen.length = 0;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (const l of seen) if (l.x < cx + 15 && l.x + l.w > cx - 15 && Math.abs(l.y - cy) < 10) worst = { t, ...l, cx, cy };
+      }
+      theme.draw.ghostLabel = real;
+      return worst;
+    });
+    if (got || errors.length) out.push(`${theme}: ${JSON.stringify(got)} ${errors.join('; ')}`);
+  }
+  expect(!out.length, out.join(' | '));
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LANDSCAPE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
