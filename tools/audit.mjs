@@ -220,6 +220,7 @@ const STEPS = {
     { label: 'take 1 -> plate A', prior: [], type: 'plank', goal: 'A' },
     { label: 'take 2 solve', prior: 'golden:1', type: 'plank', goal: 'success' },
     { label: 'take 2, slow take 1', prior: [[{ type: 'plank', x: 400, y: 140, angle: 165 }]], type: 'plank', goal: 'success' },
+    { label: 'take 2, fast take 1', prior: [[{ type: 'plank', x: 430, y: 140, angle: 60 }]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 1 solve', prior: [], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2, empty 1', prior: [[]], type: 'plank', goal: 'success' },
     { label: 'cheese: take 2, no delay', prior: 'golden:1', type: 'plank', goal: 'success', level: { gates: [{ wall: [660, 177, 550, 183], opensWhen: ['A'] }] } },
